@@ -482,8 +482,11 @@ def download_vendor_libs(output_dir, cache_dir):
             # never left behind to be trusted on existence later.
             _check_vendor_hash(filename, resp.content, cached)
             # Cache entries are trusted on existence alone, so the file
-            # must appear complete or not at all.
-            tmp = cached + ".tmp"
+            # must appear complete or not at all. The name is per
+            # process: builds running side by side on a cold cache each
+            # download the file, and a shared name had one truncate the
+            # other's write and lose the rename.
+            tmp = f"{cached}.{os.getpid()}.tmp"
             try:
                 with open(tmp, "wb") as f:
                     f.write(resp.content)
@@ -501,7 +504,9 @@ def download_vendor_libs(output_dir, cache_dir):
 
     for name in os.listdir(vendor_cache):
         path = os.path.join(vendor_cache, name)
-        if name not in cache_names and os.path.isfile(path):
+        # A .tmp is another build's download in flight, not a stale entry.
+        if (name not in cache_names and not name.endswith(".tmp")
+                and os.path.isfile(path)):
             os.remove(path)
             console.detail(f"Removed stale vendor cache entry {name}")
 
