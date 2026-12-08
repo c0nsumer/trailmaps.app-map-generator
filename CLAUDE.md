@@ -28,7 +28,8 @@ python scripts/serve.py build/example   # http://localhost:8090
 python -m pytest scripts/tests/ -q
 ruff check scripts/ tools/ map_generator/
 
-# Template lint (ESLint no-undef over templates/app.js + sw.js). The
+# Template lint (ESLint no-undef plus a short list of bug-only rules,
+# see eslint.config.mjs, over templates/app.js + sw.js). The
 # templates have no build step, so an undefined identifier parses fine
 # and only fails at runtime, killing the app at boot; this catches it
 # statically. One-time setup: `corepack pnpm install` (or npm install).
