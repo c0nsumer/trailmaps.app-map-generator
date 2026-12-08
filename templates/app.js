@@ -3750,9 +3750,15 @@ function setSeasonForShareLink(season) {
 // target is hidden there but the other season shows it (a link made
 // before links carried the season), the receiver gets that season; a
 // target neither season shows opens plain, as any stale link does. A
-// route that only the Emergency row hides turns that row on. A map
-// with no season switch has no season to honor.
-function applyShareSeason(linkSeason) {
+// map with no season switch has no season to honor.
+//
+// Emergency Access rides the same way: a link sent with the row on
+// turns it on, so a spot on an access road ("meet me here") opens with
+// the road drawn. A link without the letter leaves the receiver's row
+// as it is, except that a target only the row would show (a link made
+// before links carried the letter, or sent with the row off) turns it
+// on; if that does not show the target either, the row goes back off.
+function applyShareSeason(linkSeason, linkEmergency) {
     const h = _pendingShareHighlight;
     const wanted = h && highlightHasKey(h) ? h : null;
     if (seasonButton(linkSeason)) {
@@ -3762,12 +3768,21 @@ function applyShareSeason(linkSeason) {
             if (!shareTargetShown(wanted)) setSeasonForShareLink(linkSeason);
         }
     }
-    if (wanted && wanted.kind === "route" && !visibleRoutes.has(wanted.key)
-            && CONFIG.routes[wanted.key] && CONFIG.routes[wanted.key].emergency) {
-        const pill = document.querySelector(
-            '#toggle-emergency-routes:not(.hidden)[data-on="false"] .opt-toggle-pill');
-        if (pill) pressForShareLink(pill);
+    const pill = emergencyPill("false");
+    if (!pill) return;
+    if (linkEmergency) {
+        pressForShareLink(pill);
+    } else if (wanted && !shareTargetShown(wanted)) {
+        pressForShareLink(pill);
+        if (!shareTargetShown(wanted)) pressForShareLink(emergencyPill("true"));
     }
+}
+
+// The Emergency Access row's pill while the row reads `on` ("true" or
+// "false"), or null: a map with no emergency routes hides the row.
+function emergencyPill(on) {
+    return document.querySelector(
+        `#toggle-emergency-routes:not(.hidden)[data-on="${on}"] .opt-toggle-pill`);
 }
 
 // A restored spot that missed at apply time, held for one retry from
@@ -3898,6 +3913,9 @@ function buildShareUrl() {
     // The receiver opens in the sender's season (applyShareSeason), so a
     // winter route or a place by a groomed loop is on their map too.
     if (seasonMode === "winter" && seasonButton("winter")) path += "/w";
+    // And with Emergency Access on when the sender has it on, so what
+    // they point at on an access road is drawn for the receiver too.
+    if (emergencyOn && emergencyPill("true")) path += "/e";
     const h = currentViewHighlight();
     if (h) {
         // Unrated ("") travels as a word: an empty last segment would
@@ -4103,9 +4121,9 @@ function isViewInRange(lon, lat, zoom) {
         && Number.isFinite(zoom) && zoom >= 0 && zoom <= 24;
 }
 
-// Parse a "#share=zoom/lat/lon[/w][/r/<routeId>|/t/<trailName>|/s/<spotKey>|/d/<rating>|/p/<poiRef>]"
+// Parse a "#share=zoom/lat/lon[/w][/e][/r/<routeId>|/t/<trailName>|/s/<spotKey>|/d/<rating>|/p/<poiRef>]"
 // hash and return {center: [lon, lat], zoom, highlight: {kind, key} | null,
-// season: "summer" | "winter"} or
+// season: "summer" | "winter", emergency: boolean} or
 // null if no share hash is present / parseable. Side effect: strips
 // any share hash, parseable or not, from the URL via
 // history.replaceState so that
@@ -4138,9 +4156,16 @@ function consumeShareHash() {
     // be read as a kind letter. No letter is the default season.
     let season = "summer";
     let at = 3;
-    if (parts[3] === "w") {
+    if (parts[at] === "w") {
         season = "winter";
-        at = 4;
+        at++;
+    }
+    // "e" after the season letter: sent with Emergency Access on. Like
+    // "w" it is not a kind letter, so it cannot be read as a highlight.
+    let emergency = false;
+    if (parts[at] === "e") {
+        emergency = true;
+        at++;
     }
     let highlight = null;
     if (parts.length >= at + 2) {
@@ -4176,6 +4201,7 @@ function consumeShareHash() {
         zoom,
         highlight,
         season,
+        emergency,
     };
 }
 
@@ -5288,7 +5314,7 @@ async function init() {
             // exists (e.g. the map has been rebuilt since the link was
             // shared and the relation changed).
             finish("share link", () => {
-                if (shareState) applyShareSeason(shareState.season);
+                if (shareState) applyShareSeason(shareState.season, shareState.emergency);
                 if (_pendingShareHighlight) applyPendingShareHighlight();
                 // A shared view opens without a camera move, so no
                 // moveend stores it, and a reload that fires no hide
