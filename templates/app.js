@@ -15855,7 +15855,30 @@ function attachOffScreenIndicatorHandler() {
         // initial fitBounds is then the no-op MapLibre wants (we're
         // already at the user) and the cancel handler harmlessly
         // suppresses it.
+        //
+        // The flight takes half a second, and the rider can do
+        // something else inside it: put a finger on the map, or tap
+        // the Locate button. Either way the arrival is no longer
+        // theirs to get. A drag mid-flight ended in the beyond-edge
+        // toast and a re-follow that pulled the map out from under the
+        // finger. A Locate tap was worse: its own re-engage ends this
+        // flight from inside trigger(), and the trigger() below then
+        // ran re-entrantly on a half-updated control and turned Locate
+        // off. The press is read from the document, not from map
+        // events, so it covers the buttons too and does not depend on
+        // the order MapLibre announces things in. userLocation can
+        // also go null mid-flight (an out-of-bounds fix).
+        let interrupted = false;
+        const onPress = () => { interrupted = true; };
+        const pressEvents = ["pointerdown", "wheel"];
+        for (const type of pressEvents) {
+            document.addEventListener(type, onPress, { capture: true, passive: true });
+        }
         map.once("moveend", () => {
+            for (const type of pressEvents) {
+                document.removeEventListener(type, onPress, { capture: true });
+            }
+            if (interrupted || !userLocation) return;
             const pt = map.project(userLocation);
             const cv = map.getCanvas();
             const offScreenAfterPan =
