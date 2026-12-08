@@ -2,9 +2,9 @@
 """Generate self-hosted terrain/hillshade tiles as PMTiles.
 
 Extracts pre-built Terrarium terrain tiles for the configured bounding
-box from the Mapterhorn project using ``pmtiles extract``. Terrain is
-optional: when the extract fails, the build warns and the map ships
-without hillshade.
+box from the Mapterhorn project using ``pmtiles extract``. A failed
+extract returns False and build.py fails the build; ``--no-terrain`` or
+``show_terrain: false`` is how a map goes without hillshade.
 
 Internal build sub-stage: build.py imports and calls fetch_terrain()
 directly; the ``__main__`` CLI exists only for standalone debugging.
@@ -29,12 +29,9 @@ def extract_from_mapterhorn(bbox, output_path, maxzoom=TERRAIN_MAXZOOM, minzoom=
     RGB tiles in Terrarium encoding, packaged as PMTiles. We just extract
     the bounding box we need.
     """
-    # Missing CLI is a soft failure, NOT sys.exit: terrain is non-fatal
-    # by design (build.py continues without hillshade), and an exit
-    # here killed the whole build - or re-raised SystemExit out of the
-    # parallel-fetch thread pool - when only the terrain layer was at
-    # stake. Returning False reaches fetch_terrain's could-not-generate
-    # warning.
+    # A missing CLI returns False instead of calling sys.exit: this runs
+    # in the parallel-fetch thread pool, and build.py's _do_terrain owns
+    # the decision to fail the build and the message that says why.
     pmtiles_cli = find_pmtiles_cli()
     if not pmtiles_cli:
         console.error("pmtiles CLI not found - cannot extract terrain.")
@@ -76,7 +73,6 @@ def fetch_terrain(config_or_path, output_path):
         return True
 
     console.warn("Could not generate terrain tiles.")
-    console.info("The map will work without terrain - hillshade will be disabled.")
     return False
 
 

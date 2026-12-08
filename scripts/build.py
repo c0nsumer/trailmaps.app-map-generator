@@ -1796,22 +1796,27 @@ def _do_terrain(config, terrain_path, terrain_sig):
     _clear_signature(terrain_path)
     if fetch_terrain(config, terrain_path):
         _save_signature(terrain_path, terrain_sig)
-    elif had_file:
+        return
+    # Any failed extract fails the build, with or without an earlier file.
+    # A build into a clean --output-dir always looks like a first build, so
+    # a soft failure there exits 0 and lets a mirror deploy (--delete) drop
+    # the server's good terrain.pmtiles. --no-terrain is the way to build
+    # without hillshade on purpose.
+    if had_file:
         # The extract writes a temp name and renames on success, so a
         # failed one leaves the previous archive untouched. Keep it and
         # its signature: the signature still names what that file is, and
-        # it keeps the next build retrying the regen. Then fail like a
-        # failed basemap extract: exiting 0 would let a deploy mirror a
-        # tree whose hillshade is stale or about to be dropped.
+        # it keeps the next build retrying the regen.
         if old_sig is not None:
             _save_signature(terrain_path, old_sig)
         console.error(
             f"terrain extract failed; kept the previous {os.path.basename(terrain_path)} "
             "as it was. Check the network and rerun the build.")
-        sys.exit(1)
-    # No earlier file: the map never had hillshade, so the soft
-    # failure (warning already printed, build ships without it) loses
-    # nothing a deploy could drop.
+    else:
+        console.error(
+            "terrain extract failed, so there is no terrain.pmtiles. Check the network "
+            "and rerun the build, or pass --no-terrain to build without hillshade.")
+    sys.exit(1)
 
 
 class _TileNote(NamedTuple):

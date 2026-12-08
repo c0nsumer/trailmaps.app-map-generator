@@ -62,12 +62,27 @@ def test_failed_terrain_regen_keeps_the_old_file_and_fails(tmp_path, monkeypatch
     assert not (tmp_path / "terrain.pmtiles.tmp").exists()
 
 
-def test_failed_first_terrain_extract_stays_soft(tmp_path, monkeypatch):
+def test_failed_first_terrain_extract_fails_the_build(tmp_path, monkeypatch):
     monkeypatch.setattr(fetch_terrain, "find_pmtiles_cli", lambda: _failing_pmtiles(tmp_path))
     terrain = tmp_path / "terrain.pmtiles"
-    build._do_terrain({"name": "T", "bbox": [0, 0, 1, 1]}, str(terrain), "sig")
+    with pytest.raises(SystemExit) as exc:
+        build._do_terrain({"name": "T", "bbox": [0, 0, 1, 1]}, str(terrain), "sig")
+    assert exc.value.code != 0
     assert not terrain.exists()
     assert not (tmp_path / "terrain.pmtiles.sig").exists()
+
+
+def test_successful_terrain_extract_saves_the_signature(tmp_path, monkeypatch):
+    def fake_extract(config, path):
+        with open(path, "wb") as f:
+            f.write(b"new archive")
+        return True
+
+    monkeypatch.setattr(build, "fetch_terrain", fake_extract)
+    terrain = tmp_path / "terrain.pmtiles"
+    build._do_terrain({"name": "T", "bbox": [0, 0, 1, 1]}, str(terrain), "sig")
+    assert terrain.read_bytes() == b"new archive"
+    assert (tmp_path / "terrain.pmtiles.sig").read_text().strip() == "sig"
 
 
 # --- bbox / points -----------------------------------------------------------
