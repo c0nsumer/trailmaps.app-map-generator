@@ -142,11 +142,12 @@ def svg_script_problem(path):
     An SVG is copied into the build unchanged. Inside the page it sits in
     an <img>, where script does not run, but opened directly it is a
     document on the map's own origin and its script runs there. So an SVG
-    that carries script, an event handler, a foreignObject, or a
-    javascript: link is refused. The file is parsed with the same expat
-    XML parser the .osm loader uses, and elements and attributes are read
-    case-insensitively with namespaces stripped, so a prefix or odd casing
-    cannot hide one.
+    that carries script, an event handler, a foreignObject, an iframe,
+    embed, or object (an XHTML one inside the SVG is a nested document
+    on the map's origin), or a javascript: link is refused. The file is
+    parsed with the same expat XML parser the .osm loader uses, and
+    elements and attributes are read case-insensitively with namespaces
+    stripped, so a prefix or odd casing cannot hide one.
     """
     try:
         root = ET.parse(path).getroot()
@@ -156,7 +157,7 @@ def svg_script_problem(path):
         if not isinstance(el.tag, str):
             continue
         name = el.tag.rsplit("}", 1)[-1].lower()
-        if name in ("script", "foreignobject"):
+        if name in ("script", "foreignobject", "iframe", "embed", "object"):
             return f"contains a <{name}> element"
         for attr, val in el.attrib.items():
             attr = attr.rsplit("}", 1)[-1].lower()

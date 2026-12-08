@@ -139,6 +139,11 @@ def _svg_cfg(tmp_path, body, key="logo"):
         '<svg xmlns="http://www.w3.org/2000/svg"><SVG:Script xmlns:SVG="http://www.w3.org/2000/svg"/></svg>',
         '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>',
         '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject/></svg>',
+        '<svg xmlns="http://www.w3.org/2000/svg"><iframe src="x.html"/></svg>',
+        '<svg xmlns="http://www.w3.org/2000/svg"><embed src="x.svg"/></svg>',
+        '<svg xmlns="http://www.w3.org/2000/svg"><OBJECT data="x.svg"/></svg>',
+        '<svg xmlns="http://www.w3.org/2000/svg">'
+        '<html:iframe xmlns:html="http://www.w3.org/1999/xhtml" srcdoc="&lt;b&gt;x&lt;/b&gt;"/></svg>',
         '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
         '<a xlink:href="JaVa\tscript:alert(1)"><rect/></a></svg>',
         '<svg xmlns="http://www.w3.org/2000/svg"><a href="javascript:alert(1)"/></svg>',
