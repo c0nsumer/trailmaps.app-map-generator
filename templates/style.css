@@ -4877,9 +4877,24 @@ body.modal-open .qr-overlay.is-open {
     }
 }
 
+/* A sideways phone with its keyboard up leaves about 160 px. Every
+ * pixel of padding given back here is result list: these three put a
+ * second full row above the keyboard on a 360 px tall phone. */
 @media (max-height: 260px) {
     .search-overlay-filters {
         display: none;
+    }
+
+    .search-overlay-header {
+        padding-block: 2px;
+    }
+
+    .search-overlay-results {
+        padding-top: 0;
+    }
+
+    .finder-section-header {
+        padding-top: 4px;
     }
 }
 
