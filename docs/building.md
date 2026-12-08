@@ -605,6 +605,10 @@ basemap and terrain tiles still download on the first build. After that,
 rebuilds are offline. For a build with no network at all, add
 `--no-basemap --no-terrain`.
 
+If you save the `.osm` file, the next build re-reads it. You don't need
+`--refresh-trails`, as the build notices the file's new size or
+modification time.
+
 All other config options (`clipped_relations`, `winter_relations`,
 `summer_relations`, `emergency_access_relations`, `dashed_relations`,
 etc.) work the same way: they reference IDs found in the file instead

@@ -100,9 +100,12 @@ def _trails_fetch_fingerprint(config):
     custom routes into the (cached or fresh) trails.geojson, so adding
     a custom route doesn't require an Overpass refetch.
 
-    File-path-based inputs (osm_file) hash the path string only, not
-    file content; the curator's --refresh-trails flag remains the explicit
-    tool when a file's contents change without the path changing.
+    osm_file hashes the path plus the file's size and mtime when it
+    exists, so a saved edit re-derives the trails with no network (the
+    file is local). The basemap paths and the POI stage already re-read
+    the same file on every build; leaving the trails keyed to the path
+    alone paired their new data with stale trails. A missing file hashes
+    as the path alone, leaving the "not found" report to the build.
     """
     inputs = {
         "relations": sorted(config.get("relations") or []),
@@ -116,6 +119,14 @@ def _trails_fetch_fingerprint(config):
         # cached Overpass data; no refetch).
         "difficulty_scale": config.get("difficulty_scale") or "imba",
     }
+    try:
+        st = os.stat(inputs["osm_file"]) if inputs["osm_file"] else None
+    except (OSError, ValueError):
+        st = None
+    if st is not None:
+        # Only for an existing file, so every Overpass map keeps the
+        # fingerprint it already has and none refetches.
+        inputs["osm_file_stat"] = [st.st_size, st.st_mtime_ns]
     blob = json.dumps(inputs, sort_keys=True, default=str)
     return "trails-fp=" + hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
 
