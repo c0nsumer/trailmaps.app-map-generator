@@ -700,7 +700,10 @@ function showColorScheme(rawScheme) {
     // from the current style, swaps in the new flavor's basemap,
     // and stitches the overlays back in via setStyle({diff: true}).
     // It also re-registers icons and re-applies map paint tokens.
-    if (map) rebuildBasemapLayers();
+    if (map) {
+        rebuildBasemapLayers();
+        resetMarkerDimForScheme();
+    }
 }
 
 // Sync the <meta name="theme-color"> tag with the current scheme so
@@ -7237,9 +7240,17 @@ function isVisibleCssColor(value) {
 // "dimmed" icon, which reads as a rendering glitch rather than a
 // deliberate recede. Resolved colors are cached per marker element
 // the first time it's dimmed, createPoiMarkers never restyles a
-// marker's DOM after building it, so the bright values are stable for
-// the marker's lifetime and repeated highlight changes just swap
-// between two known strings instead of re-parsing colors every time.
+// marker's DOM after building it, so repeated highlight changes just
+// swap between two known strings instead of re-parsing colors every
+// time.
+//
+// Undimming puts back the part's own inline value (usually none)
+// rather than the resolved bright color: several of these colors come
+// from the stylesheet's per-scheme tokens, and a resolved value
+// written inline would outrank them and pin the marker to the scheme
+// it was first dimmed in. The dim strings are scheme-bound for the
+// same reason, so a scheme switch drops the cache
+// (resetMarkerDimForScheme).
 //
 // The cache must NOT be built while rootEl is detached from the
 // document: a POI category that starts hidden (no default_visible
@@ -7258,7 +7269,8 @@ function washMarkerElement(rootEl, type, dimmed) {
     if (!spec) return;
     let cached = _markerDimCache.get(rootEl);
     if (!cached) {
-        if (!rootEl.isConnected) return;
+        // Never dimmed: nothing to put back.
+        if (!dimmed || !rootEl.isConnected) return;
         cached = [];
         for (const { sel, props } of spec) {
             const el = sel ? rootEl.querySelector(sel) : rootEl;
@@ -7277,14 +7289,30 @@ function washMarkerElement(rootEl, type, dimmed) {
                     if (!isVisibleCssColor(bright)) continue;
                     dim = washDim(bright);
                 }
-                cached.push({ el, prop, bright, dim });
+                cached.push({ el, prop, own: el.style[prop], dim });
             }
         }
         _markerDimCache.set(rootEl, cached);
     }
-    for (const { el, prop, bright, dim } of cached) {
-        el.style[prop] = dimmed ? dim : bright;
+    for (const { el, prop, own, dim } of cached) {
+        el.style[prop] = dimmed ? dim : own;
     }
+}
+
+// A scheme switch changes the colors the dim strings were washed from.
+// Undim every cached marker first, so the rebuild resolves the new
+// scheme's own colors and not the old scheme's dim, then dim again.
+function resetMarkerDimForScheme() {
+    for (const arr of Object.values(POI_MARKER_ARRAYS)) {
+        for (const marker of arr) {
+            const rootEl = marker.getElement();
+            const cached = _markerDimCache.get(rootEl);
+            if (!cached) continue;
+            for (const { el, prop, own } of cached) el.style[prop] = own;
+            _markerDimCache.delete(rootEl);
+        }
+    }
+    updateMarkerDimState();
 }
 
 // Recolor markers that aren't adjacent to the highlighted route or rating
