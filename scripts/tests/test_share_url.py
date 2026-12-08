@@ -34,6 +34,7 @@ FUNCTIONS = [
     "sharedSpotKey",
     "parseSpotKey",
     "seasonButton",
+    "emergencyPill",
 ]
 
 # Each case sets the stub state, then either builds a link and consumes
@@ -46,9 +47,14 @@ const results = [];
 for (const c of src.cases) {
     const ctx = {
         URL,
-        // Only a winter case has a season switch to find.
-        document: { querySelector: (q) => (c.winter && q.includes("season-field") ? {} : null) },
+        // Only a winter case has a season switch to find, and only an
+        // emergency case an Emergency Access row that reads on.
+        document: { querySelector: (q) => (
+            (c.winter && q.includes("season-field"))
+            || (c.emergency && q.includes('toggle-emergency-routes') && q.includes('data-on="true"'))
+                ? {} : null) },
         seasonMode: c.winter ? "winter" : "summer",
+        emergencyOn: !!c.emergency,
         isRouteMode: () => true,
         map: { getCenter: () => ({ lng: c.lng, lat: c.lat }), getZoom: () => c.zoom },
         highlight: c.highlight || null,
@@ -115,6 +121,9 @@ def test_valid_links_round_trip():
         {**base, "spot": {"anchor": [-87.123456, 45.678912], "name": None}},
         {**base, "winter": True, "highlight": {"kind": "route", "key": "12345"}},
         {**base, "winter": True},
+        {**base, "emergency": True},
+        {**base, "emergency": True, "spot": {"anchor": [-87.123456, 45.678912], "name": None}},
+        {**base, "winter": True, "emergency": True, "highlight": {"kind": "route", "key": "12345"}},
     ]
     expected = [
         {"kind": "trail", "key": "Bob's / Loop"},
@@ -125,11 +134,15 @@ def test_valid_links_round_trip():
         {"kind": "spot", "key": "45.67891,-87.12346"},
         {"kind": "route", "key": "12345"},
         None,
+        None,
+        {"kind": "spot", "key": "45.67891,-87.12346"},
+        {"kind": "route", "key": "12345"},
     ]
     for c, res, want in zip(cases, _run(cases), expected, strict=True):
         assert res["view"] == {
             "center": [-87.12345, 45.67891], "zoom": 14.5, "highlight": want,
             "season": "winter" if c.get("winter") else "summer",
+            "emergency": bool(c.get("emergency")),
         }
         assert res["stripped"]
 
@@ -156,5 +169,25 @@ def test_malformed_spot_keeps_the_view_and_drops_the_highlight(hash_):
     [res] = _run([{"hash": hash_, "lng": 0, "lat": 0, "zoom": 0}])
     assert res["view"] == {
         "center": [-87, 45], "zoom": 14, "highlight": None, "season": "summer",
+        "emergency": False,
     }
     assert res["stripped"]
+
+
+@pytest.mark.parametrize("hash_, season, emergency, highlight", [
+    ("#share=14/45/-87/e", "summer", True, None),
+    ("#share=14/45/-87/w/e", "winter", True, None),
+    ("#share=14/45/-87/e/r/123", "summer", True, {"kind": "route", "key": "123"}),
+    ("#share=14/45/-87/w/e/t/Loop", "winter", True, {"kind": "trail", "key": "Loop"}),
+    # The letters have one order. Out of it, "e" is not a mode letter and
+    # "w" is not a kind, so the link keeps its view and drops the rest.
+    ("#share=14/45/-87/e/w", "summer", True, None),
+    # A trail whose name is the letter still parses as a trail.
+    ("#share=14/45/-87/t/e", "summer", False, {"kind": "trail", "key": "e"}),
+])
+def test_mode_letters_parse_ahead_of_the_highlight(hash_, season, emergency, highlight):
+    [res] = _run([{"hash": hash_, "lng": 0, "lat": 0, "zoom": 0}])
+    assert res["view"] == {
+        "center": [-87, 45], "zoom": 14, "highlight": highlight, "season": season,
+        "emergency": emergency,
+    }
