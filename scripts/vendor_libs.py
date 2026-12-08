@@ -84,8 +84,9 @@ VENDOR_SHA256 = {
 # MIT and BSD-3-Clause both ask that the copyright notice and the license
 # travel with copies, most of these files ship without a header, and each
 # built map is a copy. The build joins the texts into vendor/LICENSES.txt
-# (the About panel links to it). A library added above without an entry
-# here fails the tests, so a new one cannot ship without its notice.
+# beside the libraries (the About panel does not link to it). A library
+# added above without an entry here fails the tests, so a new one cannot
+# ship without its notice.
 VENDOR_LICENSES = {
     "maplibre-gl.css": "maplibre-gl.txt",
     "maplibre-gl.mjs": "maplibre-gl.txt",
