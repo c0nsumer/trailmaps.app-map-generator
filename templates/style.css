@@ -4844,6 +4844,36 @@ body.modal-open .qr-overlay.is-open {
     }
 }
 
+/* A phone held sideways is about 390 px tall, and with the keyboard up
+ * (interactive-widget=resizes-content shrinks the viewport to what is
+ * left above it) about 170. 60% of that is less than the input row and
+ * the filter chips need, so the results list got no height at all: the
+ * rider typed and saw nothing. On a short screen the sheet takes the
+ * whole height and its two fixed rows tighten, and once there is not
+ * room for two result rows under them the chips step aside until the
+ * keyboard goes. After the 768 px block so it also undoes that block's
+ * height and bottom margin: a sideways phone is wider than 768. */
+@media (max-height: 500px) {
+    .search-overlay-panel {
+        height: calc(100dvh - var(--safe-top));
+        margin-bottom: 0;
+    }
+
+    .search-overlay-header {
+        padding-block: 6px;
+    }
+
+    .search-overlay-filters {
+        padding-block: 4px;
+    }
+}
+
+@media (max-height: 260px) {
+    .search-overlay-filters {
+        display: none;
+    }
+}
+
 /* ----- POI search highlight --------------------------------------
  * A found POI's marker is outlined in its own shape, the way a route
  * highlight outlines the route line: 3px highlighter yellow outside the
