@@ -3245,8 +3245,9 @@ button.highlight-chip::after {
 }
 
 /* The drawn button is 22 px, too small for a gloved finger. The tap
- * area reaches the toast's top, bottom, and right edges, and half of
- * the gap toward the action button so it never takes that one's taps. */
+ * area is 44 px tall, reaches the toast's right edge, and takes half
+ * of the gap toward the action button so it never takes that one's
+ * taps. */
 .map-toast-close::after {
     content: "";
     position: absolute;
@@ -4857,6 +4858,8 @@ body.modal-open .qr-overlay.is-open {
     .search-overlay-panel {
         height: calc(100dvh - var(--safe-top));
         margin-bottom: 0;
+        /* Edge to edge top and bottom, so no corners to round there. */
+        border-radius: 0;
     }
 
     .search-overlay-header {
@@ -4865,6 +4868,12 @@ body.modal-open .qr-overlay.is-open {
 
     .search-overlay-filters {
         padding-block: 4px;
+    }
+
+    /* The chips' hit area is sized to the row's padding and must not
+     * reach past it, or the row scrolls up and down. */
+    .search-filter-chip::after {
+        inset-block: -5px;
     }
 }
 
