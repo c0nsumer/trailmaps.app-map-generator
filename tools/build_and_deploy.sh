@@ -401,10 +401,16 @@ for name in "${configs[@]}"; do
         # --delete-excluded also purges any that earlier deploys left
         # behind, so the server tree carries only runtime files. Keep these patterns in sync with
         # _is_build_only_artifact() in scripts/build.py.
+        # --delay-updates stages every changed file and renames the lot
+        # into place at the end, and --delete-delay holds deletions until
+        # then. Without them rsync swaps files one at a time in sorted
+        # order, so a new sw.js goes live before terrain.pmtiles and
+        # trails.geojson, and a browser that checks for a service worker
+        # update in that gap precaches new app code beside old trail data.
         if $DRY_RUN; then
-            echo "[dry-run] rsync -avz --delete --delete-excluded --exclude='*.sig' --exclude='*.src.geojson' --exclude='*.tmp' ${build_dir}/ ${DEPLOY_DEST}/${slug}/"
+            echo "[dry-run] rsync -avz --delete --delete-delay --delay-updates --delete-excluded --exclude='*.sig' --exclude='*.src.geojson' --exclude='*.tmp' ${build_dir}/ ${DEPLOY_DEST}/${slug}/"
         else
-            if ! rsync -avz --delete --delete-excluded \
+            if ! rsync -avz --delete --delete-delay --delay-updates --delete-excluded \
                 --exclude='*.sig' --exclude='*.src.geojson' --exclude='*.tmp' \
                 "${build_dir}/" "${DEPLOY_DEST}/${slug}/"; then
                 echo "ERROR: rsync failed for ${name}" >&2
