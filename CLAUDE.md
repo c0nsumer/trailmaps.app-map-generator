@@ -24,7 +24,7 @@ python scripts/build.py configs/example/example.yaml --dry-run
 # Preview output (Range-request-capable dev server)
 python scripts/serve.py build/example   # http://localhost:8090
 
-# Tests (offline, run in seconds); both must pass before committing
+# Tests (offline, about a minute); both must pass before committing
 python -m pytest scripts/tests/ -q
 ruff check scripts/ tools/ map_generator/
 
@@ -34,7 +34,10 @@ ruff check scripts/ tools/ map_generator/
 # and only fails at runtime, killing the app at boot; this catches it
 # statically. One-time setup: `corepack pnpm install` (or npm install).
 # Also runs inside pytest (test_eslint.py; skips if Node/ESLint absent).
-# test_boot_smoke.py boots the example map headless; skips without the tooling.
+# test_boot_smoke.py boots the example map headless, and
+# test_runtime_behaviors.py drives it (Back/Escape, marker dim, the
+# off-screen arrow, Search with a keyboard up, the toast close); both
+# skip without the tooling.
 corepack pnpm lint
 
 # Single test file / single test

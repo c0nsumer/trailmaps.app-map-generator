@@ -443,6 +443,13 @@ It never downloads a browser. Set `TRAILMAPS_CHROMIUM` to use a specific
 executable. The same one-time `corepack pnpm install` installs
 `playwright-core`.
 
+A third, `scripts/tests/test_runtime_behaviors.py`, drives that same build
+through the behaviors only a browser can check. It covers Android Back and
+Escape closing one layer at a time, dimmed markers across a light/dark
+switch, the off-screen arrow's flight, Search with a sideways phone's
+keyboard up, and the toast's close button. It skips under the same
+conditions, and adds about half a minute to the test run.
+
 ## Validate a config without building
 
 ```bash

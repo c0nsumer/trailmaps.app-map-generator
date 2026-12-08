@@ -1,0 +1,183 @@
+"""Runtime behaviors of the built example map, checked in headless Chromium.
+
+These are the fixes that only a browser can hold in place: they depend on
+real events, layout, or the camera, so nothing static sees them break.
+One driver run (runtime_behaviors.mjs) observes everything; each test
+here judges one behavior from its observations.
+
+Skips under the same conditions as test_boot_smoke.py, whose helpers it
+borrows: Node, playwright-core, and a cached Chromium are optional dev
+tooling.
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from test_boot_smoke import (
+    PLAYWRIGHT,
+    REPO_ROOT,
+    _build_example,
+    _find_chromium,
+    _free_port,
+    _wait_for_port,
+)
+
+DRIVER = Path(__file__).with_name("runtime_behaviors.mjs")
+
+
+@pytest.fixture(scope="module")
+def seen(tmp_path_factory):
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js not installed; runtime tests are optional dev tooling")
+    if not PLAYWRIGHT.exists():
+        pytest.skip("playwright-core not installed (run `corepack pnpm install`)")
+    chromium = _find_chromium()
+    if chromium is None:
+        pytest.skip("no cached Chromium under ~/.cache/ms-playwright "
+                    "(set TRAILMAPS_CHROMIUM to an executable)")
+
+    out_dir = _build_example(tmp_path_factory.mktemp("runtime"))
+    port = _free_port()
+    server = subprocess.Popen(
+        [sys.executable, str(REPO_ROOT / "scripts" / "serve.py"), out_dir,
+         "--port", str(port)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        assert _wait_for_port(port, server), "dev server did not start"
+        proc = subprocess.run(
+            [node, str(DRIVER), f"http://127.0.0.1:{port}/", chromium],
+            cwd=REPO_ROOT, capture_output=True, text=True, timeout=180)
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+    if proc.returncode == 2:
+        pytest.skip(f"Chromium would not launch here:\n{proc.stderr}")
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout)
+
+
+def _group(seen, name):
+    group = seen[name]
+    assert "crashed" not in group, group.get("crashed")
+    return group, json.dumps(group, indent=2)
+
+
+def _open(state):
+    return [k for k in ("welcome", "about", "options", "search") if state[k]]
+
+
+def test_back_closes_the_top_overlay_one_layer_at_a_time(seen):
+    g, shown = _group(seen, "back")
+    if not g["hasCloseWatcher"]:
+        pytest.skip("this Chromium has no CloseWatcher")
+    assert g["errors"] == [], shown
+    # (step, overlays left open): a watcher is held exactly while one is.
+    expected = [
+        ("firstVisit", ["welcome"]),
+        ("backOnWelcome", []),
+        ("optionsOpen", ["options"]),
+        ("backOnOptions", []),
+        ("aboutOverOptions", ["about", "options"]),
+        ("backOnAbout", ["options"]),
+        ("backOnOptionsAgain", []),
+        ("backOnSearchWithQuery", []),
+        ("closeButton", []),
+    ]
+    for step, still_open in expected:
+        assert _open(g[step]) == still_open, f"{step}\n{shown}"
+        assert g[step]["watcher"] is bool(still_open), f"{step}\n{shown}"
+    # With nothing open there is no watcher, so Back leaves the page.
+    assert g["backWithNothingOpen"] is False, shown
+
+
+def test_escape_closes_one_layer_per_press(seen):
+    g, shown = _group(seen, "back")
+    assert _open(g["escapeOnAbout"]) == ["options"], shown
+    assert _open(g["escapeOnOptions"]) == [], shown
+    # Search's own two stages: the first press clears the query only.
+    assert _open(g["escapeOnQuery"]) == ["search"], shown
+    assert g["escapeOnQuery"]["query"] == "", shown
+    assert _open(g["escapeOnSearch"]) == [], shown
+
+
+def test_escape_works_without_closewatcher(seen):
+    g, shown = _group(seen, "backWithoutCloseWatcher")
+    assert g["errors"] == [], shown
+    assert _open(g["escapeOnAbout"]) == ["options"], shown
+    assert _open(g["escapeOnOptions"]) == [], shown
+
+
+def test_dimmed_markers_follow_a_scheme_switch(seen):
+    g, shown = _group(seen, "markerDim")
+    assert g["errors"] == [], shown
+    assert g["parts"] > 0 and g["dimChanges"] > 0, shown
+    # The markers take the stylesheet's color for the scheme at all: an
+    # inline value left by the dim pass would pin them to one scheme
+    # (and without a scheme-driven color the rest proves nothing).
+    assert g["schemeChanges"] > 0, shown
+    # Dimmed in dark, then switched to light: the dim is the one a
+    # highlight made in light gives, not a wash of the dark colors.
+    assert g["dimStranded"] == [], shown
+    # Undimmed: every part is back at its first-load value, and dark
+    # again matches the first dark.
+    assert g["lightStranded"] == [], shown
+    assert g["darkStranded"] == [], shown
+
+
+def _arrived(state):
+    return state["following"] and state["distPx"] < 40 and state["toast"] is None
+
+
+def test_off_screen_arrow_flies_to_the_dot_and_follows(seen):
+    g, shown = _group(seen, "arrowArrives")
+    assert g["errors"] == [], shown
+    assert g["before"]["arrowShown"] and g["before"]["distPx"] > 500, shown
+    assert _arrived(g["after"]), shown
+
+
+def test_a_drag_during_the_arrow_flight_keeps_the_map(seen):
+    g, shown = _group(seen, "arrowDragMidFlight")
+    assert g["errors"] == [], shown
+    assert not g["after"]["following"], shown
+    assert g["after"]["distPx"] > 60 and g["after"]["toast"] is None, shown
+
+
+def test_locate_tapped_during_the_arrow_flight_stays_on(seen):
+    g, shown = _group(seen, "arrowThenLocateButton")
+    assert g["errors"] == [], shown
+    assert _arrived(g["after"]), shown
+
+
+def test_a_second_arrow_tap_does_not_arrive_early(seen):
+    g, shown = _group(seen, "arrowDoubleTap")
+    assert g["errors"] == [], shown
+    assert g["landed"], shown
+    assert g["mid"]["toast"] is None and not g["mid"]["following"], shown
+    assert _arrived(g["after"]), shown
+
+
+def test_search_shows_two_results_above_a_landscape_keyboard(seen):
+    g, shown = _group(seen, "searchLandscapeKeyboard")
+    for size, m in g.items():
+        assert m["errors"] == [], f"{size}\n{shown}"
+        assert m["panelTop"] >= 0, f"{size}\n{shown}"
+        assert m["panelBottom"] <= m["viewportHeight"] + 1, f"{size}\n{shown}"
+        assert m["rows"] >= 2, f"{size}: the example map has too few rows\n{shown}"
+        assert m["rowsFullyVisible"] >= 2, f"{size}\n{shown}"
+        # The chips' hit areas must not make the row scroll up and down.
+        assert m["chipRow"]["scrollHeight"] == m["chipRow"]["clientHeight"], f"{size}\n{shown}"
+
+
+def test_toast_close_takes_taps_beyond_its_drawn_x(seen):
+    g, shown = _group(seen, "toastClose")
+    assert g["errors"] == [], shown
+    assert g["drawnHeight"] < 44, shown
+    assert g["above"] == "close" and g["below"] == "close", shown
+    assert g["actionEdge"] == "action", shown
+    assert g["dismissedByTapAbove"], shown
