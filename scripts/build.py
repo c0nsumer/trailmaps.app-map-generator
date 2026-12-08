@@ -504,9 +504,11 @@ def download_vendor_libs(output_dir, cache_dir):
 
     for name in os.listdir(vendor_cache):
         path = os.path.join(vendor_cache, name)
-        # A .tmp is another build's download in flight, not a stale entry.
-        if (name not in cache_names and not name.endswith(".tmp")
-                and os.path.isfile(path)):
+        # A fresh .tmp is another build's download in flight, not a stale
+        # entry. An old one is what a killed build left behind.
+        if name.endswith(".tmp") and time.time() - os.path.getmtime(path) < 3600:
+            continue
+        if name not in cache_names and os.path.isfile(path):
             os.remove(path)
             console.detail(f"Removed stale vendor cache entry {name}")
 
@@ -1990,8 +1992,8 @@ def _run_tiles(fetch_tasks, post_messages):
         if note.verbose:
             console.step(note.verbose, detail=True)
         # The size is read now, not at planning time: a task that just ran
-        # wrote the file. A missing file means a soft failure (terrain),
-        # whose warning is already on screen.
+        # wrote the file. A failed extract exits the build before this,
+        # so a missing file here is unexpected and is said plainly.
         if note.path and os.path.exists(note.path):
             console.summary(f"{note.summary} ({_fmt_size(os.path.getsize(note.path))})")
         elif note.path:

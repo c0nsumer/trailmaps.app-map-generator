@@ -44,9 +44,9 @@ def extract_from_mapterhorn(bbox, output_path, maxzoom=TERRAIN_MAXZOOM, minzoom=
 
     terrain_url = os.environ.get("MAPTERHORN_URL", MAPTERHORN_URL)
 
-    # Atomicity matters more here than for the basemap: terrain failure
-    # is NON-fatal, so a partial file would not stop the build and would
-    # be precached and shipped.
+    # extract() writes a temp name and renames on success, so a failed
+    # extract never leaves a partial archive to be precached and shipped,
+    # and build.py can keep the previous file when one exists.
     return extract(pmtiles_cli, terrain_url, output_path, padded, maxzoom, minzoom)
 
 
