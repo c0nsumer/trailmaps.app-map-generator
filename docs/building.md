@@ -407,8 +407,10 @@ plain JavaScript with no build step, so nothing ever compiles them.
 A reference to an identifier that doesn't exist parses fine, ships
 silently, and throws at runtime. (Say, a refactor removed a helper
 another code path still calls.) One runtime exception can take out
-the whole app boot. An ESLint pass with only the `no-undef` rule
-enabled catches that class of mistake statically.
+the whole app boot. An ESLint pass catches that class of mistake
+statically. It runs `no-undef` and a few rules of the same kind (a
+duplicate key, unreachable code, a `let` read above its declaration
+in the same scope).
 
 This is optional dev tooling for people editing the templates. It is
 **never required to build maps**, and the Python test suite passes
@@ -425,7 +427,7 @@ corepack pnpm lint       # or: npm run lint
 Once installed, it also runs automatically as part of
 `python -m pytest scripts/tests/` (via `test_eslint.py`). On machines
 without Node.js or without the install step, that test skips cleanly.
-The rule set is deliberately minimal (`no-undef` only, configured in
+The rule set is deliberately minimal (bug rules only, configured in
 `eslint.config.mjs`), so it never argues about style. `CONFIG` and
 `SW_CONFIG` are declared there as known globals because the build
 injects them into the templates at build time.

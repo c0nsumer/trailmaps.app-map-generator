@@ -3,9 +3,13 @@
 // JS toolchain. This exists because the templates ship with no build
 // step, so a runtime ReferenceError (a refactor dropping a helper
 // another code path still calls) parses fine, ships silently, and
-// kills the app at boot. `no-undef` catches that class statically;
-// every other rule stays off so a large plain-JS file doesn't
-// drown in style opinions.
+// kills the app at boot. `no-undef` catches that class statically.
+// The few rules beside it are the same kind: each names code that is
+// wrong whenever it appears (a duplicate key, an unreachable line, a
+// same-scope read of a `let` above its declaration, which throws).
+// All of them were silent on the templates when they were turned on.
+// Style rules stay off so a large plain-JS file doesn't drown in
+// opinions.
 //
 // scripts/tests/test_eslint.py runs this via pytest when Node and
 // the installed eslint are available, and skips cleanly otherwise,
@@ -28,6 +32,26 @@ const shared = {
 // unused here.
 const linterOptions = { reportUnusedDisableDirectives: "off" };
 
+const rules = {
+    "no-undef": "error",
+    // Same scope only (`variables: false`): a function reading a
+    // top-level `let` declared further down is the file's normal shape
+    // and runs after the script has finished evaluating. Whether one is
+    // CALLED too early is a runtime question this cannot answer; the
+    // boot smoke test covers the boot path.
+    "no-use-before-define": ["error", { functions: false, classes: false, variables: false }],
+    "no-redeclare": "error",
+    "no-dupe-keys": "error",
+    "no-dupe-else-if": "error",
+    "no-unreachable": "error",
+    "no-constant-binary-expression": "error",
+    "no-self-assign": "error",
+    "no-unsafe-optional-chaining": "error",
+    "no-cond-assign": "error",
+    "no-fallthrough": "error",
+    "valid-typeof": "error",
+};
+
 export default [
     {
         files: ["templates/app.js"],
@@ -43,7 +67,7 @@ export default [
             },
         },
         linterOptions,
-        rules: { "no-undef": "error" },
+        rules,
     },
     {
         files: ["templates/sw.js"],
@@ -56,6 +80,6 @@ export default [
             },
         },
         linterOptions,
-        rules: { "no-undef": "error" },
+        rules,
     },
 ];
