@@ -50,6 +50,10 @@ from validate_config import (
 SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
+# Every filename copy_assets can write for a brand or sponsor logo.
+_LOGO_FILE_RE = re.compile(r"logo(-\d+)?(-dark)?\.(svg|webp)")
+
+
 def ship(config, *rel_paths):
     """Record output paths this build produced for the map to use.
 
@@ -1251,6 +1255,17 @@ def copy_assets(config, output_dir):
                 console.warn(f"Additional dark logo not found: {dark}")
         rendered_additional.append(rendered)
     config["_additional_logos_rendered"] = rendered_additional
+
+    # Unlike gpx/ and webfonts/, the logos land loose in the output root, so
+    # nothing clears them. A dropped sponsor, a dropped dark variant, or a
+    # switch between .svg and raster would leave the old file in place, and
+    # the deploy mirrors it to the public server. Sweep only the logo naming
+    # scheme. Precompressed sidecars of a removed file go with the build's
+    # clear_precompressed_sidecars pass, which runs after this.
+    shipped = config.get("_shipped") or set()
+    for fname in os.listdir(output_dir):
+        if _LOGO_FILE_RE.fullmatch(fname) and fname not in shipped:
+            os.remove(os.path.join(output_dir, fname))
 
     # Icons - generated from the resolved source image. Source resolution
     # (icon: → logo: → none) is shared with the HTML icons-block strip in
