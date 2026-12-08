@@ -4847,7 +4847,7 @@ body.modal-open .qr-overlay.is-open {
 
 /* A phone held sideways is about 390 px tall, and with the keyboard up
  * (interactive-widget=resizes-content shrinks the viewport to what is
- * left above it) about 170. 60% of that is less than the input row and
+ * left above it) far less. 60% of that is less than the input row and
  * the filter chips need, so the results list got no height at all: the
  * rider typed and saw nothing. On a short screen the sheet takes the
  * whole height and its two fixed rows tighten, and once there is not
@@ -4877,9 +4877,11 @@ body.modal-open .qr-overlay.is-open {
     }
 }
 
-/* A sideways phone with its keyboard up leaves about 160 px. Every
- * pixel of padding given back here is result list: these three put a
- * second full row above the keyboard on a 360 px tall phone. */
+/* A very short window. Every pixel of padding given back here is
+ * result list: at 160 px of height these three fit a second full row.
+ * A sideways phone with its keyboard up can leave far less: a Pixel 11
+ * Pro in a Chrome tab left about 64 px (2026-Dec-08), room for the
+ * input and nothing else, and no layout fixes that. */
 @media (max-height: 260px) {
     .search-overlay-filters {
         display: none;

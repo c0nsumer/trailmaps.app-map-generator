@@ -299,11 +299,13 @@ group("arrowDoubleTap", async () => {
   return { landed, mid, after, errors };
 });
 
-// ---- Search with a sideways phone's keyboard up ----------------------
+// ---- Search in a very short window -----------------------------------
 lane = "layout";
 // Chromium on Android resizes the layout viewport for the keyboard
-// (interactive-widget=resizes-content), so a shorter viewport stands in.
-group("searchLandscapeKeyboard", async () => {
+// (interactive-widget=resizes-content), so a shorter viewport stands in
+// for one. The heights here are a guess at a small keyboard, not a
+// measured phone: they hold the layout rules in place at 160 to 170 px.
+group("searchShortWindow", async () => {
   const r = {};
   for (const [w, h, keyboard] of [[844, 390, 220], [740, 360, 200]]) {
     const { context, page, errors } = await open({

@@ -36,7 +36,7 @@ ruff check scripts/ tools/ map_generator/
 # Also runs inside pytest (test_eslint.py; skips if Node/ESLint absent).
 # test_boot_smoke.py boots the example map headless, and
 # test_runtime_behaviors.py drives it (Back/Escape, marker dim, the
-# off-screen arrow, Search with a keyboard up, the toast close); both
+# off-screen arrow, Search in a short window, the toast close); both
 # skip without the tooling.
 corepack pnpm lint
 

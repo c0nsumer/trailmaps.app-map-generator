@@ -162,8 +162,10 @@ def test_a_second_arrow_tap_does_not_arrive_early(seen):
     assert _arrived(g["after"]), shown
 
 
-def test_search_shows_two_results_above_a_landscape_keyboard(seen):
-    g, shown = _group(seen, "searchLandscapeKeyboard")
+def test_search_shows_two_results_in_a_160_px_tall_window(seen):
+    # Not a claim about a real phone: a sideways Pixel with its keyboard
+    # up in a Chrome tab leaves about 64 px, which fits the input alone.
+    g, shown = _group(seen, "searchShortWindow")
     for size, m in g.items():
         assert m["errors"] == [], f"{size}\n{shown}"
         assert m["panelTop"] >= 0, f"{size}\n{shown}"
