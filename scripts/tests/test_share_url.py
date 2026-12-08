@@ -81,7 +81,7 @@ for (const c of src.cases) {
     ctx.window.location.href = "https://example.test/map/" + hash;
     ctx.window.location.hash = hash;
     const view = vm.runInContext("consumeShareHash()", ctx);
-    results.push({ view, stripped: ctx.window.location.hash === "" });
+    results.push({ view, hash, stripped: ctx.window.location.hash === "" });
 }
 process.stdout.write(JSON.stringify(results));
 """
@@ -175,19 +175,33 @@ def test_malformed_spot_keeps_the_view_and_drops_the_highlight(hash_):
 
 
 @pytest.mark.parametrize("hash_, season, emergency, highlight", [
-    ("#share=14/45/-87/e", "summer", True, None),
-    ("#share=14/45/-87/w/e", "winter", True, None),
-    ("#share=14/45/-87/e/r/123", "summer", True, {"kind": "route", "key": "123"}),
-    ("#share=14/45/-87/w/e/t/Loop", "winter", True, {"kind": "trail", "key": "Loop"}),
-    # The letters have one order. Out of it, "e" is not a mode letter and
-    # "w" is not a kind, so the link keeps its view and drops the rest.
-    ("#share=14/45/-87/e/w", "summer", True, None),
-    # A trail whose name is the letter still parses as a trail.
+    ("#share=14e/45/-87", "summer", True, None),
+    ("#share=14.5e/45/-87/w", "winter", True, None),
+    ("#share=14e/45/-87/r/123", "summer", True, {"kind": "route", "key": "123"}),
+    ("#share=14e/45/-87/w/t/Loop", "winter", True, {"kind": "trail", "key": "Loop"}),
+    # Only a bare "e" on the zoom is the letter; an exponent is a number.
+    ("#share=1.4e1/45/-87", "summer", False, None),
+    # A trail whose name is the letter is still a trail.
     ("#share=14/45/-87/t/e", "summer", False, {"kind": "trail", "key": "e"}),
 ])
-def test_mode_letters_parse_ahead_of_the_highlight(hash_, season, emergency, highlight):
+def test_emergency_letter_rides_on_the_zoom(hash_, season, emergency, highlight):
     [res] = _run([{"hash": hash_, "lng": 0, "lat": 0, "zoom": 0}])
-    assert res["view"] == {
-        "center": [-87, 45], "zoom": 14, "highlight": highlight, "season": season,
+    view = dict(res["view"])
+    zoom = view.pop("zoom")
+    assert zoom in (14, 14.5)
+    assert view == {
+        "center": [-87, 45], "highlight": highlight, "season": season,
         "emergency": emergency,
     }
+
+
+def test_the_letter_adds_no_segment():
+    # Riders' cached pages parse new links until they update. Their
+    # parser reads the zoom with parseFloat, which stops at the letter,
+    # and skips only "w" ahead of the highlight. So the letter must ride
+    # on the zoom: a segment of its own would be read there as an
+    # unknown kind and the highlight dropped.
+    [res] = _run([{"lng": -87.12345, "lat": 45.67891, "zoom": 14.5, "emergency": True,
+                   "highlight": {"kind": "route", "key": "12345"}}])
+    assert res["hash"] == "#share=14.5e/45.67891/-87.12345/r/12345"
+    assert res["view"]["emergency"] is True

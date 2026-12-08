@@ -3755,12 +3755,17 @@ function setSeasonForShareLink(season) {
 // Emergency Access rides the same way: a link sent with the row on
 // turns it on, so a spot on an access road ("meet me here") opens with
 // the road drawn. A link without the letter leaves the receiver's row
-// as it is, except that a target only the row would show (a link made
-// before links carried the letter, or sent with the row off) turns it
-// on; if that does not show the target either, the row goes back off.
+// as it is, except that a target neither season shows and the row
+// would (a link made before links carried the letter, or sent with the
+// row off) turns it on; if that does not show the target either, the
+// row goes back off.
 function applyShareSeason(linkSeason, linkEmergency) {
     const h = _pendingShareHighlight;
     const wanted = h && highlightHasKey(h) ? h : null;
+    // The sender's row first: the season fallback below asks "is the
+    // target shown", and a target on an access road would otherwise
+    // send the receiver to the other season to find it.
+    if (linkEmergency && emergencyPill("false")) pressForShareLink(emergencyPill("false"));
     if (seasonButton(linkSeason)) {
         setSeasonForShareLink(linkSeason);
         if (wanted && !shareTargetShown(wanted)) {
@@ -3769,10 +3774,7 @@ function applyShareSeason(linkSeason, linkEmergency) {
         }
     }
     const pill = emergencyPill("false");
-    if (!pill) return;
-    if (linkEmergency) {
-        pressForShareLink(pill);
-    } else if (wanted && !shareTargetShown(wanted)) {
+    if (pill && wanted && !shareTargetShown(wanted)) {
         pressForShareLink(pill);
         if (!shareTargetShown(wanted)) pressForShareLink(emergencyPill("true"));
     }
@@ -3909,13 +3911,19 @@ function buildShareUrl() {
     const zoom = map.getZoom().toFixed(2).replace(/\.?0+$/, "");
     const lat = c.lat.toFixed(5);
     const lon = c.lng.toFixed(5);
-    let path = `share=${zoom}/${lat}/${lon}`;
+    // Emergency Access on rides as an "e" on the zoom ("14.5e"), so
+    // what the sender points at on an access road is drawn for the
+    // receiver too. On the zoom and not a segment of its own because of
+    // the pages already in riders' caches: their parser reads the zoom
+    // with parseFloat, which stops at the letter, and so still opens
+    // the view and the highlight. A new segment ahead of the highlight
+    // would have been read there as an unknown kind letter, and the
+    // highlight dropped, until that page updated.
+    const mode = emergencyOn && emergencyPill("true") ? "e" : "";
+    let path = `share=${zoom}${mode}/${lat}/${lon}`;
     // The receiver opens in the sender's season (applyShareSeason), so a
     // winter route or a place by a groomed loop is on their map too.
     if (seasonMode === "winter" && seasonButton("winter")) path += "/w";
-    // And with Emergency Access on when the sender has it on, so what
-    // they point at on an access road is drawn for the receiver too.
-    if (emergencyOn && emergencyPill("true")) path += "/e";
     const h = currentViewHighlight();
     if (h) {
         // Unrated ("") travels as a word: an empty last segment would
@@ -4121,7 +4129,7 @@ function isViewInRange(lon, lat, zoom) {
         && Number.isFinite(zoom) && zoom >= 0 && zoom <= 24;
 }
 
-// Parse a "#share=zoom/lat/lon[/w][/e][/r/<routeId>|/t/<trailName>|/s/<spotKey>|/d/<rating>|/p/<poiRef>]"
+// Parse a "#share=zoom[e]/lat/lon[/w][/r/<routeId>|/t/<trailName>|/s/<spotKey>|/d/<rating>|/p/<poiRef>]"
 // hash and return {center: [lon, lat], zoom, highlight: {kind, key} | null,
 // season: "summer" | "winter", emergency: boolean} or
 // null if no share hash is present / parseable. Side effect: strips
@@ -4160,13 +4168,9 @@ function consumeShareHash() {
         season = "winter";
         at++;
     }
-    // "e" after the season letter: sent with Emergency Access on. Like
-    // "w" it is not a kind letter, so it cannot be read as a highlight.
-    let emergency = false;
-    if (parts[at] === "e") {
-        emergency = true;
-        at++;
-    }
+    // An "e" on the zoom: sent with Emergency Access on (buildShareUrl
+    // says why it sits there). parseFloat above already read past it.
+    const emergency = /^[\d.]+e$/.test(parts[0]);
     let highlight = null;
     if (parts.length >= at + 2) {
         const kindCode = parts[at];
