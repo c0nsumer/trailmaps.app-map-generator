@@ -15925,13 +15925,23 @@ function attachOffScreenIndicatorHandler() {
         // events, so it covers the buttons too and does not depend on
         // the order MapLibre announces things in. userLocation can
         // also go null mid-flight (an out-of-bounds fix).
+        //
+        // The arrival answers only this flight's own moveend, told
+        // apart by the event data flyTo is given below: a second
+        // flyTo, or anything else that moves the camera, ends this one
+        // first, and a plain once("moveend") took that for the arrival.
+        // (A second tap on the arrow is such a press too, and starts
+        // its own flight.)
         let interrupted = false;
         const onPress = () => { interrupted = true; };
         const pressEvents = ["pointerdown", "wheel"];
         for (const type of pressEvents) {
             document.addEventListener(type, onPress, { capture: true, passive: true });
         }
-        map.once("moveend", () => {
+        const flight = {};
+        const onArrive = (ev) => {
+            if (ev.offScreenArrowFlight !== flight) return;
+            map.off("moveend", onArrive);
             for (const type of pressEvents) {
                 document.removeEventListener(type, onPress, { capture: true });
             }
@@ -15964,8 +15974,9 @@ function attachOffScreenIndicatorHandler() {
                     geolocateControl.trigger();
                 }
             }
-        });
-        map.flyTo({ center: userLocation, duration: 500 });
+        };
+        map.on("moveend", onArrive);
+        map.flyTo({ center: userLocation, duration: 500 }, { offScreenArrowFlight: flight });
     });
 }
 
