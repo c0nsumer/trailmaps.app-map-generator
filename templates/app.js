@@ -5906,6 +5906,53 @@ function initAbout() {
     buildAboutModalContent();
 }
 
+// ----- Android Back closes what is open --------------------------------
+// The page has one history entry, so on Android the system Back gesture
+// with Options or Search filling the screen left the map: the browser
+// went to the previous page and an installed map went to the launcher.
+// A CloseWatcher is the platform's way to say "something dismissable
+// is up": while one exists, Back (and Escape) is delivered to it
+// instead. It adds no history entry, so the share hash, the saved
+// view, and replaceState are untouched. Browsers without it (Safari,
+// Firefox) keep today's behavior; iOS has no system Back to catch.
+//
+// One watcher stands for the whole stack, held only while a modal or
+// sheet is open, so Back with just a popup or a highlight up still
+// leaves the page as it always did. A watcher is spent when it fires,
+// so after closing the top layer the sync makes a fresh one if another
+// layer is still up (About over Options).
+//
+// The top open modal or sheet's own close function, or null. The same
+// order the Escape handler has always used: Welcome, About, then the
+// sheets, whose list lives in setupFloatingChrome.
+let _topSheetCloser = () => null;
+function topOverlayCloser() {
+    if (isWelcomeOpen()) return dismissWelcomeModal;
+    if (isAboutOpen()) return closeAboutModal;
+    return _topSheetCloser();
+}
+
+let _backWatcher = null;
+function syncBackWatcher() {
+    if (typeof window.CloseWatcher !== "function") return;
+    const open = !!topOverlayCloser();
+    if (open && !_backWatcher) {
+        const watcher = new window.CloseWatcher();
+        watcher.onclose = () => {
+            if (_backWatcher === watcher) _backWatcher = null;
+            const closer = topOverlayCloser();
+            // The closer's own path runs this sync again, which arms a
+            // new watcher for a layer still open underneath.
+            if (closer) closer();
+        };
+        _backWatcher = watcher;
+    } else if (!open && _backWatcher) {
+        const watcher = _backWatcher;
+        _backWatcher = null;
+        watcher.destroy();
+    }
+}
+
 // Mirror "an About/Welcome modal is on screen" onto <body class="modal-
 // open"> so the single-scrim CSS can suppress the Search/Options overlay
 // scrim underneath it. Both modals share the .about-modal styling and
@@ -5918,6 +5965,7 @@ function syncModalOpenClass() {
     // The in-map wash yields to a modal (see refreshSpotlightDim), so its
     // opacity + .has-spotlight depend on modal state, refresh them here.
     refreshSpotlightDim();
+    syncBackWatcher();
 }
 
 function openAboutModal() {
@@ -12263,6 +12311,9 @@ function setupFloatingChrome() {
                 }
             }, ms);
         }
+        // Every sheet open and close passes through here, including a
+        // sheet replaced by another (closeOtherOverlays).
+        syncBackWatcher();
     }
 
     // Single-overlay invariant: opening a sheet closes whichever other
@@ -12629,21 +12680,23 @@ function setupFloatingChrome() {
     // outranks About only nominally - the two modals never stack -
     // but both must outrank the overlays: either can be opened from
     // the Options rows and sit over the still-open panel.
+    _topSheetCloser = () => {
+        for (const sheet of [optionsSheet, gpxSheet, qrSheet, searchSheet]) {
+            if (sheet.isOpen()) return sheet.close;
+        }
+        return null;
+    };
     document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape") return;
-        if (isWelcomeOpen()) {
-            dismissWelcomeModal();
+        const closer = topOverlayCloser();
+        if (closer) {
+            // Canceled so the browser does not also hand this Escape to
+            // the Back watcher (syncBackWatcher): with About over
+            // Options, the watcher re-armed for Options would close it
+            // on the same keystroke.
+            e.preventDefault();
+            closer();
             return;
-        }
-        if (isAboutOpen()) {
-            closeAboutModal();
-            return;
-        }
-        for (const sheet of [optionsSheet, gpxSheet, qrSheet, searchSheet]) {
-            if (sheet.isOpen()) {
-                sheet.close();
-                return;
-            }
         }
         // A trail popup is a look at one trail, the most recent thing
         // the rider asked for, so it outranks a still-standing
