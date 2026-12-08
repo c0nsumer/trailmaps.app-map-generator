@@ -92,12 +92,12 @@ def derive_accent(image_path):
     when the logo is vector.
     """
     try:
-        from PIL import Image
+        from PIL import Image, ImageOps
     except ImportError:
         console.warn("Pillow not installed - cannot derive accent_color")
         return None
     try:
-        img = Image.open(image_path).convert("RGBA")
+        img = ImageOps.exif_transpose(Image.open(image_path)).convert("RGBA")
     except Exception as exc:
         console.warn(f"could not open {image_path} for accent derivation: {exc}")
         return None

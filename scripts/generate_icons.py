@@ -25,7 +25,7 @@ import console
 from colors import FRAMEWORK_DEFAULT_ACCENT
 
 try:
-    from PIL import Image, ImageChops
+    from PIL import Image, ImageChops, ImageOps
 except ImportError:
     Image = None
 
@@ -436,7 +436,8 @@ def generate_icons(source_path, output_dir, config):
         return []
 
     try:
-        img = Image.open(source_path)
+        # Upright before the squareness check and padding below read the size.
+        img = ImageOps.exif_transpose(Image.open(source_path))
     except Exception as e:
         # Pillow raises UnidentifiedImageError for SVG / PDF / other
         # vector formats, plus a handful of image-format-specific

@@ -23,6 +23,22 @@ def test_indexed_png_logo_is_resampled_smoothly(tmp_path):
     assert len(alpha.getcolors()) > 2
 
 
+def test_exif_rotated_jpeg_logo_ships_upright(tmp_path):
+    # A phone-shot JPEG is stored sideways with Orientation 6 (rotate 90
+    # clockwise to view). The output must carry the rotated shape, not the
+    # stored one, or the page's width/height attributes squash it.
+    src = tmp_path / "phone.jpg"
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    Image.new("RGB", (80, 40), (200, 30, 30)).save(src, exif=exif)
+
+    out = tmp_path / "logo.webp"
+    w, h = process_logo(str(src), str(out))
+
+    assert h > w
+    assert Image.open(out).size == (w, h)
+
+
 def test_corner_ratio_rounds_the_corners_and_keeps_the_middle(tmp_path):
     # The bundled placeholder is a full-bleed square; its on-page copy
     # gets rounded corners while the edges' midpoints stay opaque.

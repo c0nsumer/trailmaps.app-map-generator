@@ -343,14 +343,17 @@ def process_logo(source_path, output_path, corner_ratio=None):
         return _copy_svg_with_intrinsic_size(source_path, output_path)
 
     try:
-        from PIL import Image
+        from PIL import Image, ImageOps
     except ImportError:
         console.warn(f"Pillow not installed - copying logo verbatim to {output_path}")
         shutil.copy2(source_path, output_path)
         return (None, None)
 
     try:
-        img = Image.open(source_path)
+        # Before any size read: a phone-shot JPEG stores its rotation as
+        # an EXIF tag, and an unrotated read ships it sideways with
+        # width and height swapped.
+        img = ImageOps.exif_transpose(Image.open(source_path))
         src_w, src_h = img.size
         if src_w <= 0 or src_h <= 0:
             raise ValueError(f"invalid logo dimensions {src_w}x{src_h}")
