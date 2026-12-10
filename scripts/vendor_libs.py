@@ -58,7 +58,12 @@ VENDOR_LIBS = {
     # lanes are built again for the zoom the map rests on, and a dashed
     # route's old pattern dissolves into the new one. An older build
     # ignores both, and dashes sit stretched and uneven after a zoom.
-    "maplibre-gl-lanes.js": "https://unpkg.com/maplibre-gl-lanes@1.7.0/dist/maplibre-gl-lanes.js",
+    #
+    # 1.8.0 holds a single lane to its path at a sharp corner, so a
+    # one-way arrow at a switchback sits on the lane, and joins lanes
+    # both ways across a merged junction. No app.js option goes with
+    # it; it is pinned for the look.
+    "maplibre-gl-lanes.js": "https://unpkg.com/maplibre-gl-lanes@1.8.0/dist/maplibre-gl-lanes.js",
 }
 
 # SHA-256 of each file above, checked after a download and on every cache
@@ -77,7 +82,7 @@ VENDOR_SHA256 = {
     "basemaps.js": "551864f01da1bfe3005e99987197f22f56d0c35f9a10fa1727a889e2434af16d",
     "maplibre-contour.js": "055e45d0a76aaeaaf5a96765b8ce524abba3272456be75e715081e235ebd1262",
     "uqr.mjs": "7f0e61c2f13bb3724edee7bfb876e13c54ac9ee4fcfa283c9fa93cfb1241c325",
-    "maplibre-gl-lanes.js": "e56e6f43affcddcbfd992adde8b29ca5e1c9f5c0444dbe967cceca4fd5f4ba0f",
+    "maplibre-gl-lanes.js": "87b7b3db741261b11cf303e016f94f9c64dbf925b3978c19e03f70895507cf76",
 }
 
 # The license text for every file above, by file under assets/licenses/.
