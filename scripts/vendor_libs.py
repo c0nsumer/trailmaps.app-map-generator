@@ -86,6 +86,30 @@ VENDOR_SHA256 = {
     "maplibre-gl-lanes.js": "87b7b3db741261b11cf303e016f94f9c64dbf925b3978c19e03f70895507cf76",
 }
 
+# Local fixes to a file above, as (old, new) text pairs, applied to the
+# build's copy after the pristine download passed its hash. Each `old`
+# must occur exactly once or the build fails, so a pin bump that moves
+# the code cannot ship unpatched without anyone noticing. Keep this to
+# fixes that are waiting on an upstream release, and drop each one when
+# the pinned version has it.
+VENDOR_PATCHES = {
+    # Hillshade seam after a light/dark switch. The switch reloads the
+    # terrain tiles in place. A raster-dem tile's record of which
+    # neighbors have filled its 1 px border is reset when its request
+    # starts, so a neighbor that finishes first fills the border of the
+    # data about to be replaced and marks it done, and the new data
+    # keeps its own edge: a faint line along the tile edge. The fix
+    # resets the record again when the new data arrives. Not fixed
+    # upstream as of 6.21.0; remove when a pinned release has it.
+    "maplibre-gl.mjs": [
+        (
+            "e.dem=await e.actor.sendAsync({type:`LDT`,data:i}),e.needsHillshadePrepare=!0",
+            "e.dem=await e.actor.sendAsync({type:`LDT`,data:i}),"
+            "e.neighboringTiles=this._getNeighboringTiles(e.tileID),e.needsHillshadePrepare=!0",
+        ),
+    ],
+}
+
 # The license text for every file above, by file under assets/licenses/.
 # MIT and BSD-3-Clause both ask that the copyright notice and the license
 # travel with copies, most of these files ship without a header, and each

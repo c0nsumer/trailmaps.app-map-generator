@@ -93,6 +93,7 @@ from vendor_libs import (
     VENDOR_LIBS,
     VENDOR_LICENSES,
     VENDOR_LICENSES_FILE,
+    VENDOR_PATCHES,
     VENDOR_SHA256,
 )
 
@@ -375,6 +376,17 @@ def _copy_vendor_script(src, dst):
         data = f.read()
     # dst, not src: a cached download is named <file>.js.<url hash>
     stripped = _SOURCE_MAP_COMMENT.sub(b"\n", data) if dst.endswith((".js", ".mjs")) else data
+    for old, new in VENDOR_PATCHES.get(os.path.basename(dst), ()):
+        found = stripped.count(old.encode())
+        if found != 1:
+            console.error(
+                f"the local patch for vendor/{os.path.basename(dst)} in "
+                f"scripts/vendor_libs.py expected its text once and found it {found} "
+                "times. The pinned version changed that code: check whether upstream "
+                "fixed it, then update or remove the patch."
+            )
+            sys.exit(1)
+        stripped = stripped.replace(old.encode(), new.encode())
     if stripped == data:
         shutil.copy2(src, dst)
         return
