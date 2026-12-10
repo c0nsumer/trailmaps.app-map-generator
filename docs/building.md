@@ -672,9 +672,9 @@ The generated map has
 server. This ensures the map continues to work even if upstream CDNs
 go offline or change.
 
-MapLibre GL JS 6 ships as three module files: `maplibre-gl.mjs`,
-`maplibre-gl-shared.mjs`, and `maplibre-gl-worker.mjs`. They must keep
-their upstream names, because they import each other by those names.
+MapLibre GL JS 6 ships as two module files: `maplibre-gl.mjs` and
+`maplibre-gl-worker.mjs`. They must keep their upstream names, because
+`maplibre-gl.mjs` starts the worker by that name.
 
 ## Font trimming
 

@@ -9,18 +9,20 @@ gallery date the same way a templates/ commit does.
 # CDN libraries to bundle locally for offline/PWA support.
 # Update versions here when upgrading dependencies.
 VENDOR_LIBS = {
-    # MapLibre GL JS 6 is ESM only: an entry module, a chunk it shares
-    # with its worker, and the worker, which the entry starts as a module
-    # worker from a URL beside itself. All three must sit in vendor/
-    # under their upstream names, because they import each other by
-    # those names. index.html loads the entry with a module script that
-    # sets window.maplibregl for the classic scripts after it. A file
-    # missing here still works online and fails offline, since the
-    # service worker precaches only what the build wrote to vendor/.
-    "maplibre-gl.css": "https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl.css",
-    "maplibre-gl.mjs": "https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl.mjs",
-    "maplibre-gl-shared.mjs": "https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl-shared.mjs",
-    "maplibre-gl-worker.mjs": "https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl-worker.mjs",
+    # MapLibre GL JS 6 is ESM only: an entry module and the worker,
+    # which the entry starts as a module worker from a URL beside itself
+    # (with a ?v=<version> query, which sw.js drops when it matches the
+    # precache). Both must sit in vendor/ under their upstream names.
+    # Since 6.13.0 the worker is self-contained. Upstream still ships
+    # maplibre-gl-shared.mjs, but as an empty file that nothing imports,
+    # so it is not bundled. index.html loads the entry with a module
+    # script that sets window.maplibregl for the classic scripts after
+    # it. A file missing here still works online and fails offline,
+    # since the service worker precaches only what the build wrote to
+    # vendor/.
+    "maplibre-gl.css": "https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.css",
+    "maplibre-gl.mjs": "https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.mjs",
+    "maplibre-gl-worker.mjs": "https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl-worker.mjs",
     "pmtiles.js": "https://unpkg.com/pmtiles@4.4.1/dist/pmtiles.js",
     "basemaps.js": "https://unpkg.com/@protomaps/basemaps@5.7.2/dist/basemaps.js",
     # Client-side contour isolines from the terrain raster-dem
@@ -74,10 +76,9 @@ VENDOR_LIBS = {
 # registry tarball for that version, then paste its `sha256sum`. A build
 # fails on any mismatch, so a forgotten hash cannot ship quietly.
 VENDOR_SHA256 = {
-    "maplibre-gl.css": "8e2dbbab312dc57656fbb76e9fa5308c75c9d7c7ba5808a7d55bcdb64cc813fa",
-    "maplibre-gl.mjs": "454e0bbb16c721cfbf952a92ff3e4362130346ed59a5bff56ae5d6fbebb651f7",
-    "maplibre-gl-shared.mjs": "0996a0ff2ecb2807afc3f053992539ff7fe45c1678a02304b2b33120136f81f3",
-    "maplibre-gl-worker.mjs": "7d5ebf88ec25a72cc48cc320d374f41d921e5105d2f1fc774d463a4b68164227",
+    "maplibre-gl.css": "a90798a1953017790e590f7e1bd35ff103a8a4263972cb47290b78adf86f8c20",
+    "maplibre-gl.mjs": "4e2ae64b895d3e7830fafb50b17a3ef4a11ccd648e5ddcc7c35d6263a4e4b8f1",
+    "maplibre-gl-worker.mjs": "ca8f8620e73ccfbb761624c9a54773630c7e2cff6ce1d2db52839a801aaddba8",
     "pmtiles.js": "36bcbe1ba97cc07b3fc90cee9cba11729b04e25ec8790cf65a0787d5b38e091b",
     "basemaps.js": "551864f01da1bfe3005e99987197f22f56d0c35f9a10fa1727a889e2434af16d",
     "maplibre-contour.js": "055e45d0a76aaeaaf5a96765b8ce524abba3272456be75e715081e235ebd1262",
@@ -95,7 +96,6 @@ VENDOR_SHA256 = {
 VENDOR_LICENSES = {
     "maplibre-gl.css": "maplibre-gl.txt",
     "maplibre-gl.mjs": "maplibre-gl.txt",
-    "maplibre-gl-shared.mjs": "maplibre-gl.txt",
     "maplibre-gl-worker.mjs": "maplibre-gl.txt",
     "pmtiles.js": "pmtiles.txt",
     "basemaps.js": "protomaps-basemaps.txt",
