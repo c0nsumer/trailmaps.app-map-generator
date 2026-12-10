@@ -77,7 +77,9 @@ def _clear_signature(output_path):
 #      exposure-only splits merge back (2026-Nov-02)
 #   9: ways fuse from the lowest way id, so a shared trail fuses the same
 #      way under every relation (2026-Nov-10)
-TRAILS_BASE_FORMAT = 9
+#  10: a clipped route's isolated piece, cut at both ends, is dropped
+#      when the route is drawn elsewhere on the map (2026-Dec-09)
+TRAILS_BASE_FORMAT = 10
 
 
 def _trails_fetch_fingerprint(config):

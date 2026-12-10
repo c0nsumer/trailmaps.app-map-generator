@@ -17,6 +17,7 @@ from fetch_trails import (
     clip_line_to_bbox,
     gather_relation_ids,
     merge_consecutive_ways,
+    orphan_clip_pieces,
 )
 
 BBOX = [0, 0, 10, 10]
@@ -199,6 +200,68 @@ def test_one_way_and_two_way_ways_stay_separate():
 
 def test_merging_nothing_returns_nothing():
     assert merge_consecutive_ways({}, {}) == []
+
+
+# --- orphan_clip_pieces ----------------------------------------------------
+#
+# Pieces are (route_id, coords, start_clipped, end_clipped) inside BBOX.
+
+def test_orphan_stub_beside_an_anchored_piece_is_dropped():
+    """The Hines Park case: the route leaves through the west edge, comes
+    back for a moment, and leaves again. Its main piece meets a core trail."""
+    core = [[[5, 5], [5, 8]]]
+    main = ("r", [[5, 10], [5, 8], [0, 6]], True, True)
+    stub = ("r", [[0, 3], [1, 2.5], [0, 2]], True, True)
+    assert orphan_clip_pieces([main, stub], core) == {1}
+
+
+def test_pass_through_route_keeps_its_only_piece():
+    """A rail trail that only crosses the map meets nothing and is cut at
+    both ends, but it is the whole of what the map shows of that route."""
+    assert orphan_clip_pieces([("r", [[0, 5], [10, 5]], True, True)], [[[2, 2], [3, 3]]]) == set()
+
+
+def test_pass_through_route_with_a_corner_stub_keeps_the_longer_group():
+    through = ("r", [[0, 5], [10, 5]], True, True)
+    corner = ("r", [[9, 0], [10, 1]], True, True)
+    assert orphan_clip_pieces([through, corner], []) == {1}
+
+
+def test_re_entry_that_meets_a_core_trail_stays():
+    core = [[[5, 5], [5, 8]], [[1, 2.5], [3, 3]]]
+    main = ("r", [[5, 10], [5, 8], [0, 6]], True, True)
+    stub = ("r", [[0, 3], [1, 2.5], [0, 2]], True, True)
+    assert orphan_clip_pieces([main, stub], core) == set()
+
+
+def test_piece_with_a_real_trail_end_stays():
+    """The route really ends inside the box, away from every other trail."""
+    core = [[[5, 5], [5, 8]]]
+    main = ("r", [[5, 10], [5, 8], [0, 6]], True, True)
+    spur = ("r", [[0, 3], [2, 2]], True, False)
+    assert orphan_clip_pieces([main, spur], core) == set()
+
+
+def test_stub_split_into_two_features_is_dropped_whole():
+    """A tag change mid-stub splits it into two features, each with one
+    uncut end. The shared vertex is a join, not a trail end."""
+    core = [[[5, 5], [5, 8]]]
+    main = ("r", [[5, 10], [5, 8], [0, 6]], True, True)
+    a = ("r", [[0, 3], [1, 2.5]], True, False)
+    b = ("r", [[1, 2.5], [0, 2]], False, True)
+    assert orphan_clip_pieces([main, a, b], core) == {1, 2}
+
+
+def test_stub_shared_by_two_relations_is_dropped_for_both():
+    core = [[[5, 5], [5, 8]]]
+    stub = [[0, 3], [1, 2.5], [0, 2]]
+    pieces = [
+        ("r", [[5, 10], [5, 8], [0, 6]], True, True),
+        ("s", [[5, 10], [5, 8], [0, 6]], True, True),
+        ("r", stub, True, True),
+        ("s", stub, True, True),
+    ]
+    assert orphan_clip_pieces(pieces, core) == {2, 3}
 
 
 # --- clip_line_to_bbox -----------------------------------------------------

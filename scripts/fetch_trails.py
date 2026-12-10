@@ -525,6 +525,103 @@ def clip_line_to_bbox(coords, bbox):
     return segments
 
 
+def orphan_clip_pieces(pieces, core_lines):
+    """Indexes of clipped pieces that would draw as a stray stub.
+
+    A clipped route that wanders across the box's edge, or cuts a
+    corner of it, leaves a short stretch with a continuation arrow at
+    each end and nothing around it. It reads as a trail of its own.
+
+    Pieces are grouped by the lines they meet (lines meet where they
+    share a vertex, which is how OSM ways join). A group floats when it
+    holds no unclipped trail and every loose end in it was made by the
+    clip: no junction with the map's own trails, and no real trail end.
+    A route's floating pieces are dropped when the route is drawn
+    somewhere that does not float.
+
+    A route that floats everywhere (a rail trail that only passes
+    through) keeps the group holding most of its length, so it is never
+    dropped whole.
+
+    ``pieces`` is a list of (route_id, coords, start_clipped,
+    end_clipped); ``core_lines`` is the coords of every unclipped
+    feature. Two relations sharing a way give two pieces with the same
+    coords, so ends are judged by the vertex graph, not per piece.
+    """
+    def key(pt):
+        return (round(pt[0], 7), round(pt[1], 7))
+
+    n = len(pieces)
+    lines = [c for _, c, _, _ in pieces] + list(core_lines)
+    parent = list(range(len(lines)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    seen = {}
+    neighbors = {}
+    for i, coords in enumerate(lines):
+        keys = [key(pt) for pt in coords]
+        for k in keys:
+            j = seen.setdefault(k, i)
+            if j != i:
+                parent[find(i)] = find(j)
+        for a, b in zip(keys, keys[1:]):
+            if a != b:
+                neighbors.setdefault(a, set()).add(b)
+                neighbors.setdefault(b, set()).add(a)
+
+    cut = set()
+    for _, coords, start_clipped, end_clipped in pieces:
+        if start_clipped:
+            cut.add(key(coords[0]))
+        if end_clipped:
+            cut.add(key(coords[-1]))
+
+    # A group is anchored by a core line, by a loose end the clip did
+    # not make, or by having no cut end at all (a detached part of the
+    # route that lies whole inside the box).
+    anchored = {find(n + k) for k in range(len(core_lines))}
+    has_cut = set()
+    for i, (_, coords, _, _) in enumerate(pieces):
+        g = find(i)
+        for k in (key(pt) for pt in coords):
+            if k in cut:
+                has_cut.add(g)
+            elif len(neighbors.get(k, ())) == 1:
+                anchored.add(g)
+    floating = has_cut - anchored
+
+    def length(coords):
+        return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(coords, coords[1:]))
+
+    # Per route: the length it has in each floating group, and whether
+    # it is drawn anywhere else.
+    floating_len = {}
+    drawn_elsewhere = set()
+    for i, (route_id, coords, _, _) in enumerate(pieces):
+        g = find(i)
+        if g in floating:
+            by_group = floating_len.setdefault(route_id, {})
+            by_group[g] = by_group.get(g, 0.0) + length(coords)
+        else:
+            drawn_elsewhere.add(route_id)
+
+    keep = {
+        (route_id, max(by_group, key=by_group.get))
+        for route_id, by_group in floating_len.items()
+        if route_id not in drawn_elsewhere
+    }
+    return {
+        i
+        for i, (route_id, _, _, _) in enumerate(pieces)
+        if find(i) in floating and (route_id, find(i)) not in keep
+    }
+
+
 def _compass_bearing(p1, p2):
     """Compass bearing (degrees clockwise from north) FROM p1 TO p2.
 
@@ -940,44 +1037,56 @@ def fetch_trails(config_or_path, output_path, cache_dir="cache", refresh=False):
             f"Clipping {len(clip_features)} features to bbox {[round(v, 4) for v in bbox]}..."
         )
 
-        clipped_features = []
+        pieces = []
         for feature in clip_features:
-            coords = feature["geometry"]["coordinates"]
-            route_id = feature["properties"]["route_id"]
-            segments = clip_line_to_bbox(coords, bbox)
-            for seg_coords, start_clipped, end_clipped in segments:
-                clipped_feature = {
-                    "type": "Feature",
-                    "geometry": {"type": "LineString", "coordinates": seg_coords},
-                    "properties": dict(feature["properties"]),
-                }
-                clipped_features.append(clipped_feature)
+            for seg_coords, start_clipped, end_clipped in clip_line_to_bbox(
+                feature["geometry"]["coordinates"], bbox
+            ):
+                pieces.append((feature, seg_coords, start_clipped, end_clipped))
+        orphans = orphan_clip_pieces(
+            [(f["properties"]["route_id"], c, s, e) for f, c, s, e in pieces],
+            [f["geometry"]["coordinates"] for f in core_features],
+        )
+        if orphans:
+            console.detail(f"Dropped {len(orphans)} isolated piece(s) cut at both ends")
 
-                # Record continuation arrowhead points for any clip-created
-                # endpoints. Bearing points OUTWARD (the direction the
-                # trail is heading as it leaves the map).
-                if start_clipped and len(seg_coords) >= 2:
-                    clip_endpoints.append(
-                        {
-                            "type": "Feature",
-                            "geometry": {"type": "Point", "coordinates": list(seg_coords[0])},
-                            "properties": {
-                                "route_id": route_id,
-                                "bearing": _compass_bearing(seg_coords[1], seg_coords[0]),
-                            },
-                        }
-                    )
-                if end_clipped and len(seg_coords) >= 2:
-                    clip_endpoints.append(
-                        {
-                            "type": "Feature",
-                            "geometry": {"type": "Point", "coordinates": list(seg_coords[-1])},
-                            "properties": {
-                                "route_id": route_id,
-                                "bearing": _compass_bearing(seg_coords[-2], seg_coords[-1]),
-                            },
-                        }
-                    )
+        clipped_features = []
+        for i, (feature, seg_coords, start_clipped, end_clipped) in enumerate(pieces):
+            if i in orphans:
+                continue
+            route_id = feature["properties"]["route_id"]
+            clipped_feature = {
+                "type": "Feature",
+                "geometry": {"type": "LineString", "coordinates": seg_coords},
+                "properties": dict(feature["properties"]),
+            }
+            clipped_features.append(clipped_feature)
+
+            # Record continuation arrowhead points for any clip-created
+            # endpoints. Bearing points OUTWARD (the direction the
+            # trail is heading as it leaves the map).
+            if start_clipped and len(seg_coords) >= 2:
+                clip_endpoints.append(
+                    {
+                        "type": "Feature",
+                        "geometry": {"type": "Point", "coordinates": list(seg_coords[0])},
+                        "properties": {
+                            "route_id": route_id,
+                            "bearing": _compass_bearing(seg_coords[1], seg_coords[0]),
+                        },
+                    }
+                )
+            if end_clipped and len(seg_coords) >= 2:
+                clip_endpoints.append(
+                    {
+                        "type": "Feature",
+                        "geometry": {"type": "Point", "coordinates": list(seg_coords[-1])},
+                        "properties": {
+                            "route_id": route_id,
+                            "bearing": _compass_bearing(seg_coords[-2], seg_coords[-1]),
+                        },
+                    }
+                )
 
         # Dedup endpoints that coincide (same coord + bearing). Two clipped
         # relations sharing a boundary-crossing way produce identical points
