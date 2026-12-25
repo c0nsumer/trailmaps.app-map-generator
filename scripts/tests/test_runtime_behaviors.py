@@ -225,6 +225,36 @@ def test_a_long_dash_keeps_its_proportion_in_the_route_swatch(seen):
     assert g["swatchDashes"] == ["7 4", "6 6", "4 4", "4 6", "0 6"], shown
 
 
+def test_the_shoreline_is_the_generated_one_not_the_polygons_outline(seen):
+    g, shown = _group(seen, "ground")
+    # Outlining the water polygons draws a line across a river where
+    # its traced banks stop; the build's kind=shore lines do not.
+    assert g["shore"]["type"] == "line", shown
+    assert g["shore"]["filter"] == '["==","kind","shore"]', shown
+    assert g["waterOutline"] is None, shown
+    # Under the fill, which covers its inner half: twice the width of
+    # an edge that shows whole, so the two look the same weight.
+    area, river, stream = g["shoreWidths"]
+    assert area == 2 * river == 2 * stream, shown
+
+
+def test_a_stream_is_a_ribbon_with_edges_not_a_hairline(seen):
+    g, shown = _group(seen, "ground")
+    ribbon, gap = g["streamWidths"]
+    # The edges sit exactly on the ribbon at every zoom, and the ribbon
+    # is a hairline only where streams first appear.
+    assert ribbon == gap, shown
+    assert ribbon[0] <= 0.5 < 1 < ribbon[1] < ribbon[2] <= 4, shown
+    # The edges fade in as the ribbon opens, on the streams the ribbon
+    # draws and from the zoom it starts at, and wrap a dead end.
+    edge = g["streamEdge"]
+    assert edge["opacity"] == '["interpolate",["linear"],["zoom"],14,0,15,1]', shown
+    assert edge["filter"] == g["streamFilter"] and edge["minzoom"] == 14, shown
+    # A canal mapped as a way alone is water too; the flavor skips it.
+    assert g["streamFilter"] == '["in","kind","stream","canal"]', shown
+    assert edge["cap"] == "round", shown
+
+
 def test_an_unlabeled_trail_marker_is_marked_for_its_small_size(seen):
     g, shown = _group(seen, "ground")
     # the layer's "#" legend, a numbered post, a post with no ref or name
@@ -234,7 +264,9 @@ def test_an_unlabeled_trail_marker_is_marked_for_its_small_size(seen):
 def test_waterways_and_terrain_sit_under_the_water_in_order(seen):
     g, shown = _group(seen, "ground")
     present = [i for i in g["order"] if i >= 0]
-    assert g["order"][0] >= 0 and g["order"][6] >= 0 and g["order"][7] >= 0, shown
+    # Everything but the terrain (a map can be built without it) is
+    # always there.
+    assert all(i >= 0 for i in g["order"][:1] + g["order"][3:]), shown
     assert present == sorted(present), shown
 
 

@@ -38,6 +38,7 @@ import subprocess
 import tempfile
 from collections import Counter
 
+import basemap_water_joins
 import console
 import osm_parser
 import overpass
@@ -49,7 +50,7 @@ from shapely.strtree import STRtree
 
 # Bump when the generated features change shape for the same input, so
 # existing basemaps regenerate.
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 23
 
 # highway values Protomaps files under kind=path, with the min_zoom it
 # gives each (read off live Protomaps extracts, 2026-09-20). A feature
@@ -151,9 +152,9 @@ def require_tools():
     up front rather than partway through tile_and_join.
     """
     tippecanoe, tile_join = find_tools()
-    if not tippecanoe or not tile_join:
+    if not tippecanoe or not tile_join or not shutil.which("tippecanoe-decode"):
         raise BasemapPathsError(
-            "the basemap build needs tippecanoe and tile-join on PATH "
+            "the basemap build needs tippecanoe, tile-join and tippecanoe-decode on PATH "
             "(Debian/Ubuntu: apt install tippecanoe; macOS: brew install "
             "tippecanoe; others: https://github.com/felt/tippecanoe)."
         )
@@ -576,8 +577,15 @@ def archive_ok(path):
     return proc.returncode == 0
 
 
-def tile_and_join(features, extract_path, output_path, bounds, minzoom, maxzoom, work_root=None):
+def tile_and_join(
+    features, extract_path, output_path, bounds, minzoom, maxzoom, work_root=None, water_joins=None
+):
     """Fold `features` into a copy of the Protomaps extract at `output_path`.
+
+    `water_joins`, when given, is called with the path of the extract's
+    working copy and returns the shoreline and river funnel features to
+    fold into the `water` layer (basemap_water_joins.generate). Each
+    carries the tile zooms it belongs to.
 
     Runs in a temp directory with bare file names, because tippecanoe
     and tile-join write their command lines into the archive metadata
@@ -633,6 +641,52 @@ def tile_and_join(features, extract_path, output_path, bounds, minzoom, maxzoom,
             ],
             tmp,
         )
+        # The shoreline and river funnels, tiled and cut the same way,
+        # into `water`.
+        joined_inputs = ["stripped.pmtiles", "paths-cut.pmtiles"]
+        joins = water_joins(os.path.join(tmp, "protomaps.pmtiles")) if water_joins else []
+        joins_min = minzoom
+        if joins:
+            with open(os.path.join(tmp, "joins.geojson"), "w", encoding="utf-8") as f:
+                json.dump({"type": "FeatureCollection", "features": joins}, f)
+            # Tiny-polygon reduction turns a funnel too small for its
+            # zoom into a square placeholder, which here would be a
+            # blue pixel block beside the river. And nothing is
+            # simplified: the shoreline must land on the tile
+            # coordinates of the water areas it outlines, which
+            # Protomaps has already simplified for each zoom.
+            _run(
+                [
+                    tippecanoe,
+                    "-q",
+                    "-f",
+                    "-o",
+                    "joins.pmtiles",
+                    f"-Z{joins_min}",
+                    f"-z{maxzoom}",
+                    "-l",
+                    "water",
+                    "--no-feature-limit",
+                    "--no-tile-size-limit",
+                    "--no-tiny-polygon-reduction",
+                    "--no-line-simplification",
+                    "joins.geojson",
+                ],
+                tmp,
+            )
+            _run(
+                [
+                    pmtiles,
+                    "extract",
+                    "joins.pmtiles",
+                    "joins-cut.pmtiles",
+                    "--bbox=" + ",".join(f"{v}" for v in bounds),
+                    f"--minzoom={joins_min}",
+                    f"--maxzoom={maxzoom}",
+                ],
+                tmp,
+            )
+            joined_inputs.append("joins-cut.pmtiles")
         # Two steps: -j applies to every input, so stripping in the same
         # call as the join would strip the generated paths too.
         _run(
@@ -662,8 +716,7 @@ def tile_and_join(features, extract_path, output_path, bounds, minzoom, maxzoom,
                 "features generated from OpenStreetMap",
                 "-o",
                 "joined.pmtiles",
-                "stripped.pmtiles",
-                "paths-cut.pmtiles",
+                *joined_inputs,
             ],
             tmp,
         )
@@ -741,6 +794,16 @@ def generate(
         local = len(from_file)
         ways = merge_sources(ways, from_file)
     features, stats = build_features(ways, trails_geojson, bounds, minzoom, maxzoom)
+    funnels = 0
+
+    def water_joins(extract):
+        nonlocal funnels
+        try:
+            joins, funnels = basemap_water_joins.generate(extract, minzoom, maxzoom)
+        except basemap_water_joins.WaterJoinsError as e:
+            raise BasemapPathsError(str(e)) from None
+        return joins
+
     tile_and_join(
         features,
         extract_path,
@@ -749,7 +812,9 @@ def generate(
         minzoom,
         maxzoom,
         work_root=os.path.join(cache_dir, "basemap", "work"),
+        water_joins=water_joins,
     )
+    stats["river_funnels"] = funnels
     source = f"{fetched} ways from Overpass" + (
         f", {local} from {os.path.basename(osm_file_path)}" if local else ""
     )
@@ -758,4 +823,6 @@ def generate(
         f"{stats['pieces']} features, "
         f"{stats['drawn_m'] / 1000:.1f} km flagged as drawn by this map"
     )
+    if funnels:
+        console.detail(f"Basemap water: {funnels} river funnels where a river line meets an area")
     return stats

@@ -745,10 +745,31 @@ function drawGroundGrain(ctx, size, dark) {
 const BASEMAP_GRAIN_LAYER = "earth_grain";
 const BASEMAP_SHORE_LAYER = "water_shore";
 const BASEMAP_RIVER_SHORE_LAYER = "water_river_shore";
-const BASEMAP_WATERWAY_LAYERS = [BASEMAP_RIVER_SHORE_LAYER, "water_stream", "water_river"];
+const BASEMAP_STREAM_SHORE_LAYER = "water_stream_shore";
+// The shoreline is not the outline of the water polygons. The build
+// generates it (scripts/basemap_water_joins.py) as lines of kind=shore
+// in the `water` source-layer: one outline around the water areas
+// taken together with the river funnels, the short polygons (kind=join)
+// the build adds where a river drawn as a line meets water drawn as an
+// area. Outlining the polygons drew a line across a river wherever its
+// traced banks stopped or two traced sections met.
+//
+// Bottom to top, all under the water fill. The edges of the line
+// waterways come first, so no edge crosses a ribbon where two meet.
+// The shoreline is under the ribbons too: a funnel narrows to less
+// than the river's ribbon, and from where the ribbon is the wider of
+// the two it is the ribbon's edge that shows, not the funnel's.
+const BASEMAP_WATERWAY_LAYERS = [
+    BASEMAP_RIVER_SHORE_LAYER, BASEMAP_STREAM_SHORE_LAYER, BASEMAP_SHORE_LAYER,
+    "water_stream", "water_river"];
+// A stream's ribbon, in px by zoom. A hairline where streams first
+// appear, widening to a ribbon thinner than any river's: as a hairline
+// at every zoom a stream read as one more contour line.
+const STREAM_WIDTH = ["interpolate", ["linear"], ["zoom"], 14, 0.5, 15, 1.5, 18, 4];
 // Shoreline width by zoom. A hairline: at 0.6 and at full weight the
 // outline was the heaviest line on the map.
-const _shoreWidth = (k) => ["interpolate", ["linear"], ["zoom"], 10, 0.6 * k, 14, 1.6 * k, 17, 2.6 * k];
+const _shoreWidth = (k) => ["interpolate", ["linear"], ["zoom"],
+    10, 0.6 * k, 14, 1.6 * k, 17, 2.6 * k];
 
 // Edits to the flavor's layer list that colors alone cannot express.
 // Both style builders (buildStyle and rebuildBasemapLayers) run the
@@ -903,21 +924,46 @@ function styleBasemapLayers(layers, scheme) {
             paint: { "fill-pattern": GROUND_GRAIN[name] },
         });
 
-        // Shoreline. Water areas get an outline; a river or stream
-        // mapped as a way alone gets the same edge, so the two kinds of
-        // water read as one system: a stream is a shoreline-colored
-        // hairline, and a river line carries an edge on each side.
-        layers.splice(layers.indexOf(water) + 1, 0, {
+        // Shoreline. Water areas get an outline, and a river or stream
+        // mapped as a way alone gets the same edge on each side of its
+        // ribbon, so the two kinds of water read as one system. The
+        // water fill above covers the inner half of the outline, so it
+        // is drawn at twice the width it shows at.
+        layers.splice(layers.indexOf(water), 0, {
             id: BASEMAP_SHORE_LAYER,
             type: "line",
             source: water.source,
             "source-layer": "water",
-            filter: ["==", "$type", "Polygon"],
-            layout: { "line-join": "round" },
-            paint: { "line-color": g.shore, "line-width": _shoreWidth(0.35) },
+            filter: ["==", "kind", "shore"],
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: { "line-color": g.shore, "line-width": _shoreWidth(0.7) },
         });
         const stream = byId("water_stream");
-        if (stream) stream.paint["line-color"] = g.shore;
+        if (stream) {
+            // The flavor draws no canal mapped as a way alone, and a
+            // canal holds water like any stream.
+            stream.filter = ["in", "kind", "stream", "canal"];
+            layers.splice(layers.indexOf(stream), 0, {
+                id: BASEMAP_STREAM_SHORE_LAYER,
+                type: "line",
+                source: stream.source,
+                "source-layer": "water",
+                minzoom: stream.minzoom,
+                filter: stream.filter,
+                layout: { "line-join": "round", "line-cap": "round" },
+                paint: {
+                    "line-color": g.shore,
+                    "line-gap-width": STREAM_WIDTH,
+                    "line-width": _shoreWidth(0.35),
+                    // Fades in with the ribbon: where a stream first
+                    // appears it is one hairline, not three.
+                    "line-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, 1],
+                },
+            });
+            stream.layout = Object.assign({}, stream.layout, { "line-join": "round", "line-cap": "round" });
+            stream.paint["line-width"] = STREAM_WIDTH;
+            stream.paint["line-color"] = ["interpolate", ["linear"], ["zoom"], 14, g.shore, 15, g.water];
+        }
         const river = byId("water_river");
         if (river) {
             layers.splice(layers.indexOf(river), 0, {
@@ -930,7 +976,11 @@ function styleBasemapLayers(layers, scheme) {
                 paint: {
                     "line-color": g.shore,
                     "line-gap-width": river.paint["line-width"],
-                    "line-width": _shoreWidth(0.175),
+                    // The weight an area's shoreline shows at, so a
+                    // river keeps one outline from its line through a
+                    // funnel into its banks. (Half that, as it was,
+                    // showed as a fainter edge wherever the two met.)
+                    "line-width": _shoreWidth(0.35),
                 },
             });
             river.layout = Object.assign({}, river.layout, { "line-join": "round", "line-cap": "round" });

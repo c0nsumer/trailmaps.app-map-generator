@@ -192,7 +192,11 @@ The Protomaps basemap draws every path in the area as a pale line, every service
 
 A basemap label never draws under a route. Where a road name, a road shield, a one-way arrow, a waterway or lake name, or a contour label would overlap the lanes of a route that is on, the map leaves that label out. This covers major roads too, so a route along a county road does not run over the road's name. The road is still named beside the route and where the route leaves it. Place names and POI names are not affected.
 
-This step needs `tippecanoe` and `tile-join`, and it makes one Overpass query for the area. That query is cached like the trail data and refreshes with `--refresh` or `--refresh-trails`. For a map built from a local `.osm` file, a way that the file contains is taken from the file, so the basemap agrees with the routes where the file has been edited.
+OpenStreetMap maps a river as a way down the middle and, where someone has traced them, as its banks. The basemap draws the way as a thin line and the banks at their true width. Where the traced banks stop, the river would step from wide to thin, with a shoreline across it. The build adds a short funnel at each of those places, so the river narrows into its line and reads as one waterway. A river that leaves a lake gets a small flare the same way. The funnels are generated shapes, not surveyed ones.
+
+The build also generates the shoreline. It is one outline around the water areas and the funnels taken together, so no line crosses a river where its traced banks stop or where two traced sections meet. A stream or canal mapped as a way alone is drawn as a narrow ribbon of water with the same edge, from zoom 15 up, so it does not read as a contour line.
+
+This step needs `tippecanoe`, `tile-join`, and `tippecanoe-decode`, and it makes one Overpass query for the area. That query is cached like the trail data and refreshes with `--refresh` or `--refresh-trails`. For a map built from a local `.osm` file, a way that the file contains is taken from the file, so the basemap agrees with the routes where the file has been edited.
 
 #### The basemap's ground colors
 

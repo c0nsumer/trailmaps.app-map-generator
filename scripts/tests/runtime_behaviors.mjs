@@ -446,6 +446,19 @@ group("ground", async () => {
         [1, 1.5, "round"], [4, 1, "square"], [4, 2, "square"]]
         .map(([d, g, cap]) => dashDrawsBare([d, g], cap)),
       swatchCaps: ["butt", "square", "round"].map((c) => /stroke-linecap="(\w+)"/.exec(svg(c))[1]),
+      shore: ((l) => ({ type: l.type, filter: JSON.stringify(l.filter) }))(map.getLayer("water_shore")),
+      waterOutline: map.getStyle().layers.find((x) => x.id === "water").paint["fill-outline-color"] ?? null,
+      shoreWidths: ["water_shore", "water_river_shore", "water_stream_shore"].map((id) =>
+        map.getStyle().layers.find((x) => x.id === id).paint["line-width"][4]),
+      streamEdge: ((l) => ({ opacity: JSON.stringify(l.paint["line-opacity"]), cap: l.layout["line-cap"],
+        minzoom: l.minzoom, filter: JSON.stringify(l.filter) }))(
+        map.getStyle().layers.find((x) => x.id === "water_stream_shore")),
+      streamFilter: JSON.stringify(map.getStyle().layers.find((x) => x.id === "water_stream").filter),
+      streamWidths: ["water_stream", "water_stream_shore"].map((id) => [14, 15, 18].map((z) => {
+        const l = map.getStyle().layers.find((x) => x.id === id);
+        const w = l.paint[id === "water_stream" ? "line-width" : "line-gap-width"];
+        return w[w.indexOf(z) + 1];
+      })),
       markerSwatches: [undefined, "12", ""].map((label) => {
         const el = document.createElement("span");
         poiSwatchContent(el, "trail_marker", label);
@@ -453,8 +466,9 @@ group("ground", async () => {
       }),
       swatchDashes: [[4, 2, "butt"], [2, 2, "butt"], [1, 1, "butt"], [3, 2, "round"],
         [0, 1.5, "round"]].map((a) => dashOf(...a)),
-      order: ["earth_grain", "hillshade", "contour-lines", "water_river_shore", "water_stream",
-        "water_river", "water", "water_shore"].map((id) => order.indexOf(id)),
+      order: ["earth_grain", "hillshade", "contour-lines", "water_river_shore",
+        "water_stream_shore", "water_shore", "water_stream", "water_river", "water"]
+        .map((id) => order.indexOf(id)),
     };
   });
   r.errors = errors;

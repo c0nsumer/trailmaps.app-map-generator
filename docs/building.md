@@ -36,8 +36,9 @@ hosting the output, see [`deployment.md`](deployment.md).
   `requirements.txt` is a different thing and doesn't provide this CLI.
   The versions tested here are pmtiles 1.31 and tippecanoe 2.53.
 - [`tippecanoe`](https://github.com/felt/tippecanoe), which also
-  provides `tile-join`. The build needs both to generate the basemap's
-  path, service-road and minor-street lines.
+  provides `tile-join` and `tippecanoe-decode`. The build needs all
+  three to generate the basemap's path, service-road and minor-street
+  lines, its shoreline, and its river funnels.
   - Debian and Ubuntu: `apt install tippecanoe`
   - macOS: `brew install tippecanoe`
   - If they are not installed, the build stops with an error.

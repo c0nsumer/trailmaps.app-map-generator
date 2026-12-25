@@ -8,6 +8,7 @@ import json
 import subprocess
 
 import basemap_paths as bp
+import basemap_water_joins as wj
 import pytest
 from pmtiles_util import find_pmtiles_cli
 
@@ -519,3 +520,103 @@ def test_one_feature_per_attribute_group_and_no_ids():
     assert sorted(len(f["geometry"]["coordinates"]) for f in at15) == [1, 5]
     assert all("id" not in f for f in features)
     assert stats["lines"] > stats["pieces"]
+
+
+def _water_feature(kind, gtype, coords, **zooms):
+    return {
+        "type": "Feature",
+        "properties": {"kind": kind},
+        "tippecanoe": {"layer": "water", **zooms},
+        "geometry": {"type": gtype, "coordinates": coords},
+    }
+
+
+def _stand_in_extract(tmp_path, feats):
+    (tmp_path / "src.geojson").write_text(
+        json.dumps({"type": "FeatureCollection", "features": feats})
+    )
+    subprocess.run(
+        [bp.find_tools()[0], "-q", "-f", "-o", "extract.pmtiles", "-Z12", "-z15", "src.geojson"],
+        check=True,
+        cwd=tmp_path,
+    )
+    return tmp_path / "extract.pmtiles"
+
+
+def _decoded_water(path, zoom):
+    out = subprocess.run(
+        ["tippecanoe-decode", "-c", f"-z{zoom}", f"-Z{zoom}", "-l", "water", str(path)],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return [json.loads(line.rstrip(",")) for line in out.splitlines() if line.startswith("{")]
+
+
+@pytest.mark.skipif(
+    not all(bp.find_tools()) or not find_pmtiles_cli(),
+    reason="needs tippecanoe, tile-join and the pmtiles CLI",
+)
+def test_the_shoreline_and_the_funnels_are_tiled_into_the_water_layer(tmp_path):
+    # Traced banks 11 m wide that stop at x=0, the river's line running
+    # on east, and two ponds so that neither is at the edge of the data.
+    ring = lambda *pts: [_line(*pts, pts[0])]  # noqa: E731
+    feats = [
+        _water_feature("water", "Polygon", ring((-20, -0.5), (0, -0.5), (0, 0.5), (-20, 0.5))),
+        _water_feature("river", "LineString", _line((-20, 0), (0, 0), (20, 0))),
+        _water_feature("water", "Polygon", ring((-30, -30), (-29, -30), (-29, -29), (-30, -29))),
+        _water_feature("water", "Polygon", ring((30, 30), (31, 30), (31, 31), (30, 31))),
+    ]
+    extract = _stand_in_extract(tmp_path, feats)
+    out = tmp_path / "basemap.pmtiles"
+    seen = {}
+
+    def water_joins(path):
+        seen["features"], seen["funnels"] = wj.generate(path, 12, 15)
+        return seen["features"]
+
+    ways = {1: ({"highway": "path"}, [tuple(c) for c in _line((0, 5), (0, 15))])}
+    paths, _ = bp.build_features(ways, _trails([], {}), BOUNDS, 12, 15)
+    bp.tile_and_join(paths, str(extract), str(out), BOUNDS, 12, 15, water_joins=water_joins)
+    assert seen["funnels"] == 1
+
+    from shapely.geometry import LineString, shape
+
+    def kinds(zoom):
+        found = {}
+        for f in _decoded_water(out, zoom):
+            found.setdefault(f["properties"]["kind"], []).append(shape(f["geometry"]))
+        return found
+
+    for zoom in (12, 13, 14, 15):
+        found = kinds(zoom)
+        # The areas and the river's line are still there, the shoreline
+        # is at every zoom, and the funnel from the zoom funnels start.
+        assert {"water", "river", "shore"} <= set(found), zoom
+        assert all(g.geom_type == "LineString" for g in found["shore"]), zoom
+        assert ("join" in found) == (zoom >= wj.FUNNEL_MIN_TILE_ZOOM), zoom
+    # No shoreline across the river where its banks stop: the outline
+    # carries on round the funnel.
+    found = kinds(15)
+    (mid_a, mid_b) = _line((-2, 0), (1.5, 0))
+    assert not any(g.intersects(LineString([mid_a, mid_b])) for g in found["shore"])
+    assert all(g.geom_type == "Polygon" for g in found["join"])
+
+
+@pytest.mark.skipif(not all(bp.find_tools()), reason="needs tippecanoe")
+def test_water_only_in_the_shallow_tiles_still_gets_its_shoreline(tmp_path):
+    # The extract's tiles cover more ground the shallower they are: a
+    # lake can lie in a zoom 12 tile of a map with no water at zoom 15.
+    ring = [_line((2, 2), (40, 2), (40, 40), (2, 40), (2, 2))]
+    lake = _water_feature("lake", "Polygon", ring, maxzoom=13)
+    road = {
+        "type": "Feature",
+        "properties": {"kind": "major_road"},
+        "tippecanoe": {"layer": "roads"},
+        "geometry": {"type": "LineString", "coordinates": _line((-5, -5), (5, 5))},
+    }
+    extract = _stand_in_extract(tmp_path, [lake, road])
+    features, funnels = wj.generate(str(extract), 12, 15)
+    assert funnels == 0
+    assert {f["properties"]["kind"] for f in features} == {"shore"}
+    assert {f["tippecanoe"]["minzoom"] for f in features} == {12, 13}
