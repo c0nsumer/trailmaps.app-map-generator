@@ -183,3 +183,68 @@ def test_toast_close_takes_taps_beyond_its_drawn_x(seen):
     assert g["above"] == "close" and g["below"] == "close", shown
     assert g["actionEdge"] == "action", shown
     assert g["dismissedByTapAbove"], shown
+
+
+def test_the_ground_never_hides_more_trail_than_the_neutral_ground(seen):
+    g, shown = _group(seen, "ground")
+    assert g["errors"] == [], shown
+    for case in ("nearBlack", "white", "green", "translucent", "empty", "missing"):
+        for scheme in ("light", "dark"):
+            got = g[case][scheme]
+            assert got["earth"] and got["wood"] and got["water"], f"{case} {scheme}\n{shown}"
+    # Near-black trails are what the dark fallback is for: open ground
+    # still darkens, so the woods and water checks above are the test.
+    assert g["nearBlack"]["dark"]["night"] > 0, shown
+    assert g["white"]["dark"]["night"] > 0, shown
+
+
+def test_ground_colors_parse_without_dropping_a_drawn_trail(seen):
+    g, shown = _group(seen, "ground")
+    assert g["parsed"] == [
+        [170, 187, 204], [0, 0, 128], [1, 2, 3], [255, 0, 0], None, None,
+    ], shown
+
+
+def test_one_color_dashes_are_cased_unless_dots_or_tightly_spaced(seen):
+    g, shown = _group(seen, "ground")
+    # dots, [1,1] butt, [0.5,0.5] butt, [2,2] round, [1,1.5] round,
+    # [4,1] square, [4,2] square
+    assert g["bare"] == [True, False, True, False, True, True, False], shown
+
+
+def test_the_route_swatch_draws_each_cap_as_the_map_does(seen):
+    g, shown = _group(seen, "ground")
+    assert g["swatchCaps"] == ["butt", "square", "round"], shown
+
+
+def test_waterways_and_terrain_sit_under_the_water_in_order(seen):
+    g, shown = _group(seen, "ground")
+    present = [i for i in g["order"] if i >= 0]
+    assert g["order"][0] >= 0 and g["order"][6] >= 0 and g["order"][7] >= 0, shown
+    assert present == sorted(present), shown
+
+
+def test_the_label_blocker_sits_over_the_road_names_and_follows_the_drawn_routes(seen):
+    g, shown = _group(seen, "ground")
+    b = g["block"]
+    # Directly above the last road-name layer, under the place names:
+    # MapLibre places from the top down, so only what is under it yields.
+    assert b["below"] == "roads_labels_major", shown
+    assert b["above"] not in ("roads_labels_minor", "roads_shields"), shown
+    assert b["image"] and b["opacity"] == 0, shown
+    # An obstacle, not a label: always placed and never ignored, and
+    # the boxes no further apart than the narrowest box.
+    assert b["spacing"] == 16, shown
+    # One row per drawn way, each at least one lane wide, and none for a
+    # way whose routes are all hidden.
+    assert b["owners"] > 0 and b["lanesMin"] >= 1, shown
+    assert b["ownersHidden"] == 0, shown
+    # A rating lane is shared by every difficulty-mode parent; each
+    # route-mode parent has its own.
+    assert b["counts"][0] == 0 and b["counts"][1] == 1, shown
+    both_route = all(b["modes"]) and len(b["modes"]) == 2
+    both_rating = not any(b["modes"]) and len(b["modes"]) == 2
+    if both_route:
+        assert b["counts"][2] == 2, shown
+    if both_rating:
+        assert b["counts"][2] == 1, shown

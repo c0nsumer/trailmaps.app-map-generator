@@ -65,7 +65,13 @@ VENDOR_LIBS = {
     # one-way arrow at a switchback sits on the lane, and joins lanes
     # both ways across a merged junction. No app.js option goes with
     # it; it is pinned for the look.
-    "maplibre-gl-lanes.js": "https://unpkg.com/maplibre-gl-lanes@1.8.0/dist/maplibre-gl-lanes.js",
+    #
+    # app.js relies on 1.9.0 for the look of a one-color dashed route
+    # (dashDrawsBare): each dash is cased on its own with the gaps open
+    # to the map, `cap: square` draws real square caps, and a dashed
+    # lane ends in its dash's shape. An older build draws a solid
+    # casing under the whole pattern, which shows in the gaps as a line.
+    "maplibre-gl-lanes.js": "https://unpkg.com/maplibre-gl-lanes@1.9.0/dist/maplibre-gl-lanes.js",
 }
 
 # SHA-256 of each file above, checked after a download and on every cache
@@ -83,7 +89,7 @@ VENDOR_SHA256 = {
     "basemaps.js": "551864f01da1bfe3005e99987197f22f56d0c35f9a10fa1727a889e2434af16d",
     "maplibre-contour.js": "055e45d0a76aaeaaf5a96765b8ce524abba3272456be75e715081e235ebd1262",
     "uqr.mjs": "7f0e61c2f13bb3724edee7bfb876e13c54ac9ee4fcfa283c9fa93cfb1241c325",
-    "maplibre-gl-lanes.js": "87b7b3db741261b11cf303e016f94f9c64dbf925b3978c19e03f70895507cf76",
+    "maplibre-gl-lanes.js": "8776510aa2312adff47cbfbcf68dd24f29330fafa5390ae45471deda9d751b8e",
 }
 
 # Local fixes to a file above, as (old, new) text pairs, applied to the

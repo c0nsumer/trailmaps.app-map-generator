@@ -516,7 +516,7 @@ event_mode:
   background_style:
     color: "#444444"               # darker gray
     pattern: [4, 2]                # long dashes
-    cap: square                    # crisp dash ends
+    cap: butt                      # crisp dash ends, each dash as long as the pattern says
 ```
 
 Or if you want crisp short dashes instead of dots:

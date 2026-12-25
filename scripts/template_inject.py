@@ -474,6 +474,53 @@ def _check_reversible_ways_scheduled(trails_geojson, effective_schedules):
             sys.exit(1)
 
 
+def _trail_census(config, trails_geojson, modes):
+    """How many trail segments draw in each color source, for the
+    basemap, which picks its ground against the trail colors
+    (basemapGround in app.js).
+
+    The app builds its style before trails.geojson has loaded, so the
+    counts have to be in CONFIG. Only counts: the colors themselves are
+    resolved in the app, by the functions that draw the lanes, so the
+    rating palette and the override rules live in one place.
+
+    `routes` counts a route-mode relation's segments under its id.
+    `ratings` counts a difficulty-mode relation's segments under the
+    way's raw rating value (the app decides whether it is on the scale),
+    and `unrated` those with none. A way under several difficulty-mode
+    relations draws one rating lane, so its copies share one count.
+    """
+    scale = config.get("difficulty_scale", "imba")
+    prop = next(iter(RATING_RANGES.get(scale, RATING_RANGES["imba"])))
+    by_route, by_rating, unrated = {}, {}, 0.0
+
+    def is_route(rid):
+        return modes.get(str(rid)) == "route"
+
+    for f in (trails_geojson.get("features") or []) if trails_geojson else []:
+        props = f.get("properties") or {}
+        rid = str(props.get("route_id"))
+        if is_route(rid):
+            by_route[rid] = by_route.get(rid, 0) + 1
+            continue
+        sharing = sum(1 for other in props.get("shared_routes") or [] if not is_route(other))
+        weight = 1 / max(1, sharing)
+        raw = props.get(prop)
+        if isinstance(raw, float) and raw.is_integer():
+            raw = int(raw)
+        if raw is None or isinstance(raw, bool) or str(raw) == "":
+            unrated += weight
+        else:
+            by_rating[str(raw)] = by_rating.get(str(raw), 0) + weight
+    # Rounded so float noise in the thirds and halves cannot change
+    # app.js bytes between two builds of the same data.
+    return {
+        "routes": dict(sorted(by_route.items())),
+        "ratings": {k: round(v, 3) for k, v in sorted(by_rating.items())},
+        "unrated": round(unrated, 3),
+    }
+
+
 def inject_config_into_template(template_content, config, trails_geojson):
     """Replace the CONFIG placeholder in templates with actual config data."""
     # Extract route metadata from the trails GeoJSON
@@ -584,6 +631,7 @@ def inject_config_into_template(template_content, config, trails_geojson):
 
     # Keys with custom logic
     config_obj["routes"] = routes
+    config_obj["trailCensus"] = _trail_census(config, trails_geojson, modes)
     config_obj["directionSchedules"] = {
         # JSON object keys must be strings; the runtime parses them to Number.
         # We emit the *resolved* per-route schedules (default expanded out for

@@ -378,6 +378,81 @@ group("toastClose", async () => {
   return r;
 });
 
+// ---- The basemap's ground and the dash casing rule --------------------
+// The ground solver runs in the page against a census written here, so
+// the check does not depend on the example map's own colors.
+group("ground", async () => {
+  const { context, page, errors } = await open();
+  const r = await page.evaluate(() => {
+    const solve = (census, routes, fallback) => {
+      CONFIG.trailCensus = census;
+      for (const id of Object.keys(CONFIG.routes)) delete CONFIG.routes[id];
+      Object.assign(CONFIG.routes, routes);
+      CONFIG.defaultTrailColor = fallback;
+      _groundTrailColors = null;
+      const res = {};
+      for (const scheme of ["light", "dark"]) {
+        delete _basemapGrounds[scheme];
+        const g = basemapGround(scheme);
+        const neutral = BASEMAP_NEUTRAL[scheme];
+        res[scheme] = { night: g.night };
+        for (const k of ["earth", "wood", "water"]) {
+          res[scheme][k] = _groundPasses(_groundRgb(g[k]), _groundRgb(neutral[k]));
+        }
+      }
+      return res;
+    };
+    const oneColor = (c) => [{ routes: { 1: 100 }, ratings: {}, unrated: 0 },
+      { 1: { name: "A", colour: c, colorBy: "route" } }, "#808080"];
+    const svg = (cap) => routeSwatchEl(
+      { color: "#00f", dashed: [2, 2], dashCap: cap }, "x").outerHTML;
+    const order = map.getStyle().layers.map((l) => l.id);
+    // The label blocker: where it sits, what it rides, and that a way
+    // no visible route draws carries no row of boxes.
+    const owners = () => computeTrailsSourceData().features
+      .filter((f) => f.properties.chevron_owner);
+    const drawn = owners();
+    const routeIds = Object.keys(CONFIG.routes);
+    const block = {
+      below: order[order.indexOf("route-label-block") - 1],
+      above: order[order.indexOf("route-label-block") + 1],
+      image: map.hasImage("route-label-block"),
+      opacity: map.getPaintProperty("route-label-block", "icon-opacity"),
+      spacing: map.getLayoutProperty("route-label-block", "symbol-spacing"),
+      owners: drawn.length,
+      lanesMin: Math.min(...drawn.map((f) => f.properties.lanes)),
+      counts: [wayLaneCount([]), wayLaneCount(routeIds.slice(0, 1)),
+        wayLaneCount(routeIds.slice(0, 2))],
+      modes: routeIds.slice(0, 2).map((id) => isRouteMode(id)),
+    };
+    for (const id of routeIds) visibleRoutes.delete(id);
+    block.ownersHidden = owners().length;
+    for (const id of routeIds) visibleRoutes.add(id);
+    return {
+      block,
+      // Near-black passes on open ground at full night strength and on
+      // no dark woods or water: the neutral fallback must hold.
+      nearBlack: solve(...oneColor("#0a0a0a")),
+      white: solve(...oneColor("#ffffff")),
+      green: solve(...oneColor("#75B555")),
+      translucent: solve(...oneColor("rgba(10, 10, 10, 0.5)")),
+      empty: solve({ routes: {}, ratings: {}, unrated: 0 }, {}, "#808080"),
+      missing: solve(undefined, {}, "#808080"),
+      parsed: [_groundRgb("#abc"), _groundRgb("navy"), _groundRgb("rgb(1, 2, 3)"),
+        _groundRgb("#ff000080"), _groundRgb("not-a-color"), _groundRgb("")],
+      bare: [[0, 2, "round"], [1, 1, "butt"], [0.5, 0.5, "butt"], [2, 2, "round"],
+        [1, 1.5, "round"], [4, 1, "square"], [4, 2, "square"]]
+        .map(([d, g, cap]) => dashDrawsBare([d, g], cap)),
+      swatchCaps: ["butt", "square", "round"].map((c) => /stroke-linecap="(\w+)"/.exec(svg(c))[1]),
+      order: ["earth_grain", "hillshade", "contour-lines", "water_river_shore", "water_stream",
+        "water_river", "water", "water_shore"].map((id) => order.indexOf(id)),
+    };
+  });
+  r.errors = errors;
+  await context.close();
+  return r;
+});
+
 await Promise.all(Object.values(lanes).map(async (groups) => {
   for (const run of groups) await run();
 }));

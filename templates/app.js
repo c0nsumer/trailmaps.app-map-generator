@@ -126,10 +126,15 @@ const MAP_PAINT_TOKENS = {
         chevronRev: "chevron-rev-light-bg",
         // Hillshade, bright highlight + dark shadow give classic
         // "lit-from-NW" 3D shading on a light basemap. The dark
-        // override below uses a much subtler highlight; bright
-        // white on a dark basemap reads as clouds, not terrain.
-        hillshadeShadow:    "#3d3d3d",
-        hillshadeHighlight: "#ffffff",
+        // scheme below uses a much subtler highlight; a bright one
+        // on a dark basemap reads as clouds, not terrain.
+        // Tinted to go with the colored ground: shadows lean
+        // blue-violet and highlights warm, as on a hand-shaded relief
+        // sheet (grey shading dulls a colored ground). The accent is
+        // the extra darkening MapLibre adds on steep ground.
+        hillshadeShadow:    "#34316e",
+        hillshadeHighlight: "#fff1c2",
+        hillshadeAccent:    "#2a2550",
         // Basemap-contrasting edge colors, every trail/route edge
         // treatment (casing, clip-arrow halo) contrasts the basemap the
         // same way: dark on the light basemap, light on the dark basemap.
@@ -169,13 +174,13 @@ const MAP_PAINT_TOKENS = {
         labelHalo:  "#000000",
         chevronFwd: "chevron-fwd-dark-bg",
         chevronRev: "chevron-rev-dark-bg",
-        // Pure-black shadow deepens valleys BELOW the dark basemap
-        // so topography reads. Highlight kept at low-alpha white
-        // (~15%), provides a subtle lift on the lit slopes
-        // without the bright "cloud-over-the-background" effect
-        // that plain #ffffff produces.
-        hillshadeShadow:    "#000000",
-        hillshadeHighlight: "rgba(255, 255, 255, 0.15)",
+        // A near-black shadow deepens valleys BELOW the dark basemap
+        // so topography reads. The highlight is kept at low alpha
+        // (~18%): a subtle lift on the lit slopes without the bright
+        // "cloud-over-the-background" effect a solid one produces.
+        hillshadeShadow:    "#04021c",
+        hillshadeHighlight: "rgba(255,226,170,0.18)",
+        hillshadeAccent:    "#000010",
         // 0.30, weaker than light on purpose. See the light
         // casing note: the dark basemap's collision rate is 2%, so a
         // stronger casing here would only fatten lines that already
@@ -215,11 +220,11 @@ function basemapFlavor(scheme) {
 // top of it, so everything here is about staying out of their way
 // while still saying where you are.
 //
-// - Ground: a pale neutral, vegetation a very pale sage, water muted,
-//   urban landuse folded into the ground, buildings nearly gone.
-// - Dark is a DUSK ground, not near-black. On the stock dark ground
-//   (about 11 percent) road, wood and water had no room to differ and
-//   every candidate looked alike; at about 17 percent they do.
+// - Ground: picked per map from its trail colors (basemapGround),
+//   urban landuse folded into it, buildings nearly gone.
+// - Dark is a DUSK ground, not the stock near-black, on which road,
+//   wood and water had no room to differ. How dark each map's dusk
+//   goes is part of the same pick.
 // - Everything built is ONE system: highways, roads, service roads and
 //   paths share one fill and one edge color, and rank is carried by
 //   WIDTH alone. The edge is set by what the thinnest member, the
@@ -250,7 +255,7 @@ const BASEMAP_BUILT = {
 // Railways take the built system's own visible grey: the road edge on
 // light, the road fill on dark (a step stronger was the other
 // candidate). `service` (sidings, spurs, yards)
-// is that color 40% of the way to the ground.
+// is that color 40% of the way to a neutral ground.
 const BASEMAP_RAIL = {
     light: { line: "#b0aea6", service: "#cac9c4", text: "#8a877f" },
     dark: { line: "#6c6c68", service: "#52534f", text: "#8a8a86" },
@@ -264,8 +269,8 @@ const BASEMAP_RAIL = {
 // wallpaper over the map. On dark
 // the mark is dimmer than the water, not brighter, for the same reason.
 const BASEMAP_WETLAND = {
-    light: { tint: "#cbdcd8", mark: "#93b6ca", pattern: "wetland-marks-light" },
-    dark: { tint: "#324240", mark: "#5b7a8b", pattern: "wetland-marks-dark" },
+    light: { mark: "#93b6ca", pattern: "wetland-marks-light" },
+    dark: { mark: "#5b7a8b", pattern: "wetland-marks-dark" },
 };
 
 // Bare rock (landuse kind "bare_rock"), the other ground the flavor
@@ -276,8 +281,8 @@ const BASEMAP_WETLAND = {
 // OsmAnd and the topo sheets start showing rock. Sand and beach keep
 // their own warmer tint, so the two stay apart.
 const BASEMAP_BARE_ROCK = {
-    light: { tint: "#e6e3dd", mark: "#a79e91", pattern: "bare-rock-marks-light" },
-    dark: { tint: "#3a3934", mark: "#6e685e", pattern: "bare-rock-marks-dark" },
+    light: { mark: "#a79e91", pattern: "bare-rock-marks-light" },
+    dark: { mark: "#6e685e", pattern: "bare-rock-marks-dark" },
 };
 
 // Mark drawers, one per ground kind, over a cell whose marks sit on
@@ -334,6 +339,23 @@ const GROUND_PATTERNS = [
 // pattern is fixed to the tile, not the screen); that is MapLibre's
 // behavior and was seen and accepted in the lab.
 function registerGroundPattern(id) {
+    const grain = Object.keys(GROUND_GRAIN).find((k) => GROUND_GRAIN[k] === id);
+    if (grain) {
+        if (map.hasImage(id)) return;
+        const ratio = 2, size = GROUND_GRAIN_CELL;
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = size * ratio;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.scale(ratio, ratio);
+        drawGroundGrain(ctx, size, grain === "dark");
+        map.addImage(id, {
+            width: size * ratio,
+            height: size * ratio,
+            data: ctx.getImageData(0, 0, size * ratio, size * ratio).data,
+        }, { pixelRatio: ratio });
+        return;
+    }
     let scheme = null, ground = null;
     for (const kind of GROUND_PATTERNS) {
         scheme = Object.values(kind.schemes).find((s) => s.pattern === id);
@@ -362,42 +384,27 @@ function registerGroundPattern(id) {
 
 const _flavorKeys = (keys, color) => Object.fromEntries(keys.map((k) => [k, color]));
 
+// The ground the color check measures against: the pale neutral the
+// basemap wore until 2026-Dec, safe under any trail color and for that
+// reason the same on every map. It is never drawn now; a picked color
+// has to do no worse than these (basemapGround).
+const BASEMAP_NEUTRAL = {
+    light: { earth: "#f2f2f0", wood: "#e0e6d4", water: "#a8c5d6" },
+    dark: { earth: "#2c2d2a", wood: "#31362b", water: "#33434f" },
+};
+
+// Everything but the ground, which basemapGround supplies per map.
 const BASEMAP_FLAVOR_OVERRIDES = {
     light: {
-        background: "#d9d9d8", earth: "#f2f2f0",
-        wood_a: "#e0e6d4", wood_b: "#e0e6d4",
-        park_a: "#e0e6d4", park_b: "#e0e6d4",
-        scrub_a: "#e3e7d8", scrub_b: "#e3e7d8",
-        water: "#a8c5d6",
-        sand: "#efede4", beach: "#efede4",
-        ..._flavorKeys(BASEMAP_URBAN_KEYS, "#f2f2f0"),
-        buildings: "#e6e6e4", railway: BASEMAP_RAIL.light.line,
+        railway: BASEMAP_RAIL.light.line,
         ..._flavorKeys(BASEMAP_BUILT_FILL_KEYS, BASEMAP_BUILT.light.fill),
         ..._flavorKeys(BASEMAP_BUILT_EDGE_KEYS, BASEMAP_BUILT.light.edge),
-        landcover: {
-            forest: "#e0e6d4", grassland: "#e6ead9",
-            farmland: "#eaecdf", scrub: "#e3e7d8",
-            barren: "#efede4", urban_area: "#ececea",
-        },
     },
     dark: {
-        background: "#3b3d39", earth: "#2c2d2a",
-        wood_a: "#31362b", wood_b: "#31362b",
-        park_a: "#31362b", park_b: "#31362b",
-        scrub_a: "#2f3329", scrub_b: "#2f3329",
-        water: "#33434f",
-        sand: "#33332f", beach: "#33332f",
-        ..._flavorKeys(BASEMAP_URBAN_KEYS, "#2c2d2a"),
-        buildings: "#262725", railway: BASEMAP_RAIL.dark.line,
+        railway: BASEMAP_RAIL.dark.line,
         ..._flavorKeys(BASEMAP_BUILT_FILL_KEYS, BASEMAP_BUILT.dark.fill),
         ..._flavorKeys(BASEMAP_BUILT_EDGE_KEYS, BASEMAP_BUILT.dark.edge),
         roads_label_minor: "#8a8a86", roads_label_major: "#9c9c98",
-        roads_label_minor_halo: "#2c2d2a", roads_label_major_halo: "#2c2d2a",
-        landcover: {
-            forest: "#31362b", grassland: "#32362c",
-            farmland: "#33372d", scrub: "#2f3329",
-            barren: "#30302d", urban_area: "#2a2b28",
-        },
     },
 };
 
@@ -411,11 +418,336 @@ function resolvedNamedFlavor(name) {
     const flavor = basemaps.namedFlavor(name);
     const overrides = BASEMAP_FLAVOR_OVERRIDES[name];
     if (!overrides) return flavor;
-    const merged = Object.assign({}, flavor, overrides);
-    merged.landcover = Object.assign(
-        {}, flavor.landcover, overrides.landcover || {});
+    const g = basemapGround(name);
+    const merged = Object.assign({}, flavor, overrides, {
+        background: g.background, earth: g.earth,
+        wood_a: g.wood, wood_b: g.wood, park_a: g.park, park_b: g.park,
+        scrub_a: g.scrub, scrub_b: g.scrub,
+        water: g.water, sand: g.sand, beach: g.sand,
+        // Urban landuse is folded into the open ground.
+        ..._flavorKeys(BASEMAP_URBAN_KEYS, g.earth),
+        buildings: g.buildings,
+    });
+    // Dusk's road-label halos are its ground color.
+    if (name === "dark") {
+        merged.roads_label_minor_halo = g.earth;
+        merged.roads_label_major_halo = g.earth;
+    }
+    merged.landcover = Object.assign({}, flavor.landcover, g.landcover);
     return merged;
 }
+
+// ============================================================
+// The ground: picked per map from its trail colors
+// ============================================================
+// A ground that is safe under any trail color has to be a pale neutral
+// (BASEMAP_NEUTRAL), the same on every map. This one commits to real
+// greens and blues instead, and stays safe by CHECKING: for each
+// scheme it tries a short list of woods, water and open-ground colors against the colors
+// this map's trails really draw in, and keeps the most colorful one
+// that hides no more trail than the neutral ground does. So a map of
+// green routes gets a different green ground than a map of blue ones.
+// Chosen in the Style Lab over nine maps (2026-Dec; candidates,
+// measurements and every rejected idea are in
+// .claude/plans/style-lab-basemap.md).
+//
+// "Hides no more trail" is two tests, both by segment count: the share
+// of trail segments under 1.5:1 against the candidate (where a line
+// and its ground start to merge) and the share under 3:1 (WCAG 1.4.11,
+// the floor for graphics) may each be at most one point above the
+// neutral ground's share. The trail casing is not counted, so the test
+// is on the conservative side.
+//
+// With it come a hairline shoreline, a paper grain on the land, and a
+// hillshade 1.4 times stronger and tinted to match (see
+// addTerrainLayers). Dusk is drawn darker than its colors below,
+// as far as the same two tests allow (GROUND_NIGHT).
+
+// The grounds the check does not pick: they hold too little of a map,
+// or carry no trails, to be worth solving. `earth` is the open ground
+// at full strength; the check may pull it back toward the neutral one.
+const BASEMAP_COLOR_FIXED = {
+    light: {
+        earth: "#f5efdd", sand: "#f2e3b1", buildings: "#e3dac6",
+        landcover: { farmland: "#ebe8c3", barren: "#ece3cc", urban_area: "#efe9d9" },
+        rock: "#e2dbcd",
+    },
+    dark: {
+        earth: "#262b2d", sand: "#3b3729", buildings: "#21262a",
+        landcover: { farmland: "#30382b", barren: "#34322b", urban_area: "#252a2d" },
+        rock: "#36352f",
+    },
+};
+// What the check tries, as HSL hues, saturations and lightnesses, in
+// the order tried (a tie keeps the earlier one). Woods stay between
+// yellow-green and green; water stays a calm blue, since a richer blue
+// made a large lake (Lake Superior at Harlow Lake) the loudest thing
+// on the map.
+const GROUND_CANDIDATES = {
+    light: {
+        wood: { hues: [75, 90, 105, 120, 135], sats: [0.30, 0.45, 0.60], lights: [0.90, 0.86, 0.82, 0.78] },
+        water: { hues: [190, 200, 210, 220], sats: [0.35, 0.50], lights: [0.80, 0.74] },
+    },
+    dark: {
+        wood: { hues: [75, 90, 105, 120, 135], sats: [0.15, 0.25, 0.35], lights: [0.16, 0.19, 0.22] },
+        water: { hues: [190, 200, 210, 220], sats: [0.25, 0.40], lights: [0.20, 0.25] },
+    },
+};
+// Dusk's grounds are mixed this far toward near-black, so the routes
+// carry the map at night. The first strength whose open ground passes
+// the check is used; a map with black routes ends at 0.
+const GROUND_NIGHT = [7, 9, 11];
+const GROUND_NIGHT_STEPS = [0.42, 0.3, 0.2, 0.1, 0];
+// How far the open ground may sit from the neutral one toward
+// BASEMAP_COLOR_FIXED's, strongest first.
+const GROUND_EARTH_STEPS = [1, 0.75, 0.5, 0.25, 0];
+
+// Colors here are [r, g, b] in whole 0-255 steps. Every mix rounds, as
+// the drawn color will, so a color is tested exactly as it is drawn.
+const _groundMix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
+const _groundCss = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
+function _groundHsl(h, s, l) {
+    const f = (n) => {
+        const k = (n + h / 30) % 12;
+        return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+    };
+    return [f(0), f(8), f(4)];
+}
+function _groundLuminance(c) {
+    const v = c.map((x) => x / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+// WCAG contrast ratio.
+function _groundContrast(a, b) {
+    const la = _groundLuminance(a), lb = _groundLuminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+// A color's hue in degrees, or null for a near-grey, which has none to
+// keep away from.
+function _groundHue(c) {
+    const [r, g, b] = c.map((x) => x / 255);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    if (d < 0.15) return null;
+    const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+}
+// A CSS color as [r, g, b], or null. Configs and OSM use names
+// ("silver", "navy") as well as hex. Plain hex is read directly, so
+// the ground's own constants never depend on a canvas; anything else
+// goes through one, which keeps the value it held for a color it does
+// not know. Two different held values tell that case from a color
+// that happens to equal one of them. A translucent color counts by its
+// own channels: it is a trail on the map all the same.
+let _groundColorCtx;
+function _groundRgb(css) {
+    if (typeof css !== "string" || !css.trim()) return null;
+    const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(css.trim());
+    if (hex) {
+        const h = hex[1].length === 3 ? hex[1].replace(/./g, "$&$&") : hex[1];
+        return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+    }
+    if (_groundColorCtx === undefined) _groundColorCtx = document.createElement("canvas").getContext("2d");
+    const ctx = _groundColorCtx;
+    if (!ctx) return null;
+    const resolve = (held) => { ctx.fillStyle = held; ctx.fillStyle = css.trim(); return ctx.fillStyle; };
+    const v = resolve("#010203");
+    if (v !== resolve("#030201")) return null;
+    if (/^#[0-9a-f]{6}$/.test(v)) return [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
+    const m = /^rgba?\((\d+), (\d+), (\d+)/.exec(v);
+    return m ? [+m[1], +m[2], +m[3]] : null;
+}
+
+// The colors this map's trails draw in, as [[r, g, b], segments].
+// The build counts the segments (CONFIG.trailCensus, see
+// _trail_census in template_inject.py): by relation for a route-mode
+// relation, by the way's rating for a difficulty-mode one. The colors
+// are resolved here, by the functions the lanes use, so an override or
+// a dash color counts as it draws. On a map with any difficulty-mode
+// relation the whole scale counts, at one segment for a rating the
+// data does not use yet, so the ground does not move the day a new
+// rating first appears.
+let _groundTrailColors = null;
+function groundTrailColors() {
+    if (_groundTrailColors) return _groundTrailColors;
+    const census = CONFIG.trailCensus || {};
+    const count = new Map();
+    const add = (css, weight, onlyIfNew) => {
+        const c = _groundRgb(css);
+        if (!c) return;
+        const key = c.join(",");
+        const had = count.get(key);
+        if (had && onlyIfNew) return;
+        count.set(key, [c, (had ? had[1] : 0) + weight]);
+    };
+    for (const [id, n] of Object.entries(census.routes || {})) {
+        const info = CONFIG.routes[id];
+        // Both colors of a two-color dash are on the map, half each.
+        const colors = info && Array.isArray(info.dashColors) && info.dashColors.length >= 2
+            ? info.dashColors.slice(0, 2)
+            : [effectiveRouteColor(info)];
+        for (const c of colors) add(c, n / colors.length);
+    }
+    for (const [value, n] of Object.entries(census.ratings || {})) {
+        add(difficultyColor(aspectLevel(TECH_ASPECT, value)), n);
+    }
+    if (census.unrated) add(CONFIG.defaultTrailColor, census.unrated);
+    if (Object.keys(CONFIG.routes).some((id) => !isRouteMode(id))) {
+        for (const k of SCHEME_KEYS.values()) add(k.def.color, 1, true);
+        add(CONFIG.defaultTrailColor, 1, true);
+    }
+    _groundTrailColors = [...count.values()];
+    return _groundTrailColors;
+}
+
+// The share of trail segments whose color is under `floor`:1 against
+// a ground color.
+function _groundHiddenShare(ground, floor) {
+    let hidden = 0, all = 0;
+    for (const [c, n] of groundTrailColors()) {
+        all += n;
+        if (_groundContrast(c, ground) < floor) hidden += n;
+    }
+    return all ? hidden / all : 0;
+}
+const _groundPasses = (c, neutral) =>
+    _groundHiddenShare(c, 1.5) <= _groundHiddenShare(neutral, 1.5) + 0.01
+    && _groundHiddenShare(c, 3) <= _groundHiddenShare(neutral, 3) + 0.01;
+
+// The most colorful candidate that passes as drawn, or null when none
+// does. Among equally colorful ones, the hue farthest from any trail's
+// own hue.
+function _groundPick(neutral, candidates, dark, drawn) {
+    const clearance = (h) => {
+        let best = 180;
+        for (const [c] of groundTrailColors()) {
+            const th = _groundHue(c);
+            if (th !== null) best = Math.min(best, Math.abs(((h - th + 540) % 360) - 180));
+        }
+        return best;
+    };
+    let best = null;
+    for (const h of candidates.hues) for (const s of candidates.sats) for (const l of candidates.lights) {
+        const c = _groundHsl(h, s, l);
+        if (!_groundPasses(drawn(c), neutral)) continue;
+        const score = s * (dark ? l : 1 - l) * 10 + clearance(h) / 180;
+        if (!best || score > best.score) best = { c, score };
+    }
+    return best ? best.c : null;
+}
+
+// The color style's ground for a scheme ("light" or "dark"), every
+// color as it is drawn. Worked out once per scheme: nothing it reads
+// changes after boot.
+const _basemapGrounds = {};
+function basemapGround(name) {
+    if (_basemapGrounds[name]) return _basemapGrounds[name];
+    const dark = name === "dark";
+    const neutral = BASEMAP_NEUTRAL[name];
+    const fixed = BASEMAP_COLOR_FIXED[name];
+    const rgb = (css) => _groundRgb(css);
+    const neutralEarth = rgb(neutral.earth);
+
+    // Open ground and the night strength are settled together: the
+    // strongest darkening under which some open ground passes, and for
+    // it the open ground nearest full strength.
+    let night = 0, earth = neutralEarth;
+    pick:
+    for (const k of dark ? GROUND_NIGHT_STEPS : [0]) {
+        for (const t of GROUND_EARTH_STEPS) {
+            const e = _groundMix(neutralEarth, rgb(fixed.earth), t);
+            if (_groundPasses(_groundMix(e, GROUND_NIGHT, k), neutralEarth)) {
+                night = k;
+                earth = e;
+                break pick;
+            }
+        }
+    }
+    // Each ground carries the night strength it is drawn at. When no
+    // woods or water candidate passes, the neutral color stands and is
+    // drawn undarkened: it is the baseline only as it is, and darkening
+    // it was never checked (at Shelden that hid a near-black route on
+    // the lake).
+    const drawn = (c) => _groundMix(c, GROUND_NIGHT, night);
+    const pick = (neutralCss, candidates) => {
+        const c = _groundPick(rgb(neutralCss), candidates, dark, drawn);
+        return c ? { c, k: night } : { c: rgb(neutralCss), k: 0 };
+    };
+    const at = (c) => ({ c, k: night });
+    const land = at(earth);
+    const wood = pick(neutral.wood, GROUND_CANDIDATES[name].wood);
+    const water = pick(neutral.water, GROUND_CANDIDATES[name].water);
+    const css = (g) => _groundCss(_groundMix(g.c, GROUND_NIGHT, g.k));
+    // A step from one ground toward another, darkened once when both
+    // are drawn at the same strength.
+    const between = (a, b, t) => a.k === b.k
+        ? css({ c: _groundMix(a.c, b.c, t), k: a.k })
+        : _groundCss(_groundMix(_groundMix(a.c, GROUND_NIGHT, a.k), _groundMix(b.c, GROUND_NIGHT, b.k), t));
+    const fixedCss = (v) => css(at(rgb(v)));
+
+    // The grounds between woods and open ground are steps from one to
+    // the other, and a wetland sits between woods and water.
+    const scrub = between(wood, land, 0.25);
+    const g = {
+        night,
+        background: css(land), earth: css(land),
+        wood: css(wood), park: between(wood, land, 0.12), scrub,
+        water: css(water), sand: fixedCss(fixed.sand), buildings: fixedCss(fixed.buildings),
+        landcover: {
+            forest: css(wood), scrub, grassland: between(wood, land, 0.45),
+            farmland: fixedCss(fixed.landcover.farmland),
+            barren: fixedCss(fixed.landcover.barren),
+            urban_area: fixedCss(fixed.landcover.urban_area),
+        },
+        wetland: between(wood, water, 0.45),
+        rock: fixedCss(fixed.rock),
+        // The shoreline is the water's own color a step toward the
+        // scheme's ink. It is a line, not a ground, and is not darkened.
+        shore: _groundCss(_groundMix(water.c, dark ? [255, 255, 255] : [0, 0, 0], 0.28)),
+    };
+    _basemapGrounds[name] = g;
+    return g;
+}
+
+// Paper grain: fine specks and a few short fibers over the land, so
+// the ground reads as a printed sheet and not a flat screen fill.
+// Tried against a half-strength grain, an even stipple, fibers alone,
+// sparse flecks and a grain fixed to the screen; soft mottled patches
+// were rejected outright, since they read as terrain that is not
+// there. A fixed seed, so every device draws the same sheet. Like the
+// ground marks, it is pinned to the tile (see registerGroundPattern).
+const GROUND_GRAIN = { light: "ground-grain-light", dark: "ground-grain-dark" };
+const GROUND_GRAIN_CELL = 96;
+function drawGroundGrain(ctx, size, dark) {
+    let seed = 20261222;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 2000; i++) {
+        const pale = rnd() < (dark ? 0.75 : 0.3);
+        ctx.fillStyle = pale
+            ? `rgba(255,255,255,${(dark ? 0.02 + 0.05 * rnd() : 0.12 + 0.25 * rnd()).toFixed(3)})`
+            : `rgba(50,38,16,${(dark ? 0.06 + 0.16 * rnd() : 0.025 + 0.075 * rnd()).toFixed(3)})`;
+        ctx.fillRect(rnd() * size, rnd() * size, 0.5 + rnd() * 0.7, 0.5 + rnd() * 0.7);
+    }
+    ctx.lineWidth = 0.5;
+    for (let i = 0; i < 26; i++) {
+        const x = rnd() * size, y = rnd() * size, a = rnd() * Math.PI, len = 3 + rnd() * 6;
+        ctx.strokeStyle = dark
+            ? `rgba(255,255,255,${(0.03 + 0.04 * rnd()).toFixed(3)})`
+            : `rgba(70,52,24,${(0.04 + 0.07 * rnd()).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+        ctx.stroke();
+    }
+}
+
+// Layer ids the color style adds, and the ones it moves.
+const BASEMAP_GRAIN_LAYER = "earth_grain";
+const BASEMAP_SHORE_LAYER = "water_shore";
+const BASEMAP_RIVER_SHORE_LAYER = "water_river_shore";
+const BASEMAP_WATERWAY_LAYERS = [BASEMAP_RIVER_SHORE_LAYER, "water_stream", "water_river"];
+// Shoreline width by zoom. A hairline: at 0.6 and at full weight the
+// outline was the heaviest line on the map.
+const _shoreWidth = (k) => ["interpolate", ["linear"], ["zoom"], 10, 0.6 * k, 14, 1.6 * k, 17, 2.6 * k];
 
 // Edits to the flavor's layer list that colors alone cannot express.
 // Both style builders (buildStyle and rebuildBasemapLayers) run the
@@ -429,7 +761,12 @@ const BASEMAP_RESTRICTED_MARKS_LAYER = "roads_other_restricted";
 
 function styleBasemapLayers(layers, scheme) {
     const dark = scheme === "dark";
-    const built = BASEMAP_BUILT[dark ? "dark" : "light"];
+    const name = dark ? "dark" : "light";
+    const built = BASEMAP_BUILT[name];
+    const g = basemapGround(name);
+    // Things drawn INTO the ground take its color: the dashes inside a
+    // railway line, a halo that should vanish into the ground.
+    const earthColor = g.earth;
     const byId = (id) => layers.find((l) => l.id === id);
 
     const buildings = byId("buildings");
@@ -483,7 +820,7 @@ function styleBasemapLayers(layers, scheme) {
     const rail = byId("roads_rail");
     if (rail) {
         const c = BASEMAP_RAIL[dark ? "dark" : "light"];
-        const ground = BASEMAP_FLAVOR_OVERRIDES[dark ? "dark" : "light"].earth;
+        const ground = earthColor;
         const byService = (main, service) => ["interpolate", ["exponential", 1.6], ["zoom"],
             ...[10, 14, 17, 20].flatMap((z, i) => [z, ["case", ["has", "service"], service[i], main[i]]])];
         delete rail.paint["line-dasharray"];
@@ -525,14 +862,14 @@ function styleBasemapLayers(layers, scheme) {
     const water = byId("water");
     const park = byId("landuse_park");
     if (water && park) {
-        const ground = (id, kind, look, from) => [{
+        const ground = (id, kind, pattern, tint, from) => [{
             id,
             type: "fill",
             source: park.source,
             "source-layer": "landuse",
             filter: ["==", "kind", kind],
             // same fade-in as the park fill under it
-            paint: { "fill-color": look.tint, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0, 11, 1] },
+            paint: { "fill-color": tint, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0, 11, 1] },
         }, {
             id: `${id}_marks`,
             type: "fill",
@@ -541,13 +878,76 @@ function styleBasemapLayers(layers, scheme) {
             filter: ["==", "kind", kind],
             minzoom: from,
             paint: {
-                "fill-pattern": look.pattern,
+                "fill-pattern": pattern,
                 "fill-opacity": ["interpolate", ["linear"], ["zoom"], from, 0, from + 1, 0.7],
             },
         }];
         layers.splice(layers.indexOf(water), 0,
-            ...ground("landuse_bare_rock", "bare_rock", BASEMAP_BARE_ROCK[dark ? "dark" : "light"], 13),
-            ...ground("landuse_wetland", "wetland", BASEMAP_WETLAND[dark ? "dark" : "light"], 11.5));
+            ...ground("landuse_bare_rock", "bare_rock", BASEMAP_BARE_ROCK[name].pattern, g.rock, 13),
+            ...ground("landuse_wetland", "wetland", BASEMAP_WETLAND[name].pattern, g.wetland, 11.5));
+    }
+
+    if (water) {
+        // The grain is a fill over the land polygons, above every
+        // ground fill and mark and under the terrain. Not a background
+        // layer: MapLibre never asks the missing-image resolver for a
+        // background-pattern, so the image was never made and the
+        // layer drew nothing.
+        layers.splice(layers.indexOf(water), 0, {
+            id: BASEMAP_GRAIN_LAYER,
+            type: "fill",
+            source: water.source,
+            "source-layer": "earth",
+            filter: ["==", "$type", "Polygon"],
+            paint: { "fill-pattern": GROUND_GRAIN[name] },
+        });
+
+        // Shoreline. Water areas get an outline; a river or stream
+        // mapped as a way alone gets the same edge, so the two kinds of
+        // water read as one system: a stream is a shoreline-colored
+        // hairline, and a river line carries an edge on each side.
+        layers.splice(layers.indexOf(water) + 1, 0, {
+            id: BASEMAP_SHORE_LAYER,
+            type: "line",
+            source: water.source,
+            "source-layer": "water",
+            filter: ["==", "$type", "Polygon"],
+            layout: { "line-join": "round" },
+            paint: { "line-color": g.shore, "line-width": _shoreWidth(0.35) },
+        });
+        const stream = byId("water_stream");
+        if (stream) stream.paint["line-color"] = g.shore;
+        const river = byId("water_river");
+        if (river) {
+            layers.splice(layers.indexOf(river), 0, {
+                id: BASEMAP_RIVER_SHORE_LAYER,
+                type: "line",
+                source: river.source,
+                "source-layer": "water",
+                filter: river.filter,
+                layout: { "line-join": "round", "line-cap": "round" },
+                paint: {
+                    "line-color": g.shore,
+                    "line-gap-width": river.paint["line-width"],
+                    "line-width": _shoreWidth(0.175),
+                },
+            });
+            river.layout = Object.assign({}, river.layout, { "line-join": "round", "line-cap": "round" });
+            // Too thin below z13 to show a fill between two edges, so
+            // there the river is the edge color.
+            river.paint["line-color"] = ["interpolate", ["linear"], ["zoom"], 13, g.shore, 15, g.water];
+        }
+        // A river is often mapped twice: its banks as an area AND a way
+        // down the middle. Drawn above the area, as the flavor orders
+        // them, the way's edges showed as a channel inside the river
+        // (Huron River, Island Lake). So every waterway line goes UNDER
+        // the water areas: an area covers its own centerline, and a
+        // stream running into a pond ends at its shore. Terrain then
+        // goes under these lines too (terrainBeforeLayer), or it would
+        // shade a stream.
+        const lines = BASEMAP_WATERWAY_LAYERS.map(byId).filter(Boolean);
+        for (const l of lines) layers.splice(layers.indexOf(l), 1);
+        layers.splice(layers.indexOf(water), 0, ...lines);
     }
 
     // A way nobody may use (access=private|no) keeps the full path line
@@ -577,7 +977,7 @@ function styleBasemapLayers(layers, scheme) {
             },
             paint: {
                 "text-color": dark ? "#9d9d98" : "#87847c",
-                "text-halo-color": dark ? "#2c2d2a" : "#f2f2f0",
+                "text-halo-color": earthColor,
                 "text-halo-width": 0.8,
             },
         });
@@ -645,6 +1045,7 @@ function applyMapPaintForScheme(scheme) {
     if (map.getLayer("hillshade")) {
         map.setPaintProperty("hillshade", "hillshade-shadow-color", t.hillshadeShadow);
         map.setPaintProperty("hillshade", "hillshade-highlight-color", t.hillshadeHighlight);
+        map.setPaintProperty("hillshade", "hillshade-accent-color", t.hillshadeAccent);
     }
     if (map.getLayer("contour-lines")) {
         map.setPaintProperty("contour-lines", "line-color", t.contourLine);
@@ -3105,6 +3506,93 @@ function addChevronLayers() {
             },
         });
     }
+}
+
+// ---- Basemap labels under the routes ----
+// A basemap label under a route shows through the seams between lanes
+// and the gaps of a dashed route, as specks of text. The generated
+// basemap already drops the name of a path, service road or minor
+// street a route draws over (applyBasemapDrawnPathFilter), but a major
+// road is Protomaps' own, with one label layer for the whole road, and
+// a route along it (an event course on county roads) ran its lanes
+// over the road's name. So the routes take part in label placement:
+// an invisible row of boxes rides every drawn way, as wide as its
+// bundle, and MapLibre drops whatever basemap label would overlap one.
+// A label clear of the lanes still draws, so the road stays named
+// beside the route and where the route leaves it.
+const LABEL_BLOCK_LAYER = "route-label-block";
+const LABEL_BLOCK_IMAGE = "route-label-block";
+const LABEL_BLOCK_IMAGE_PX = 2;
+// The boxes are square and do not turn with the line, so a row leaves
+// no hole only while the spacing is at most the narrowest box.
+const LABEL_BLOCK_MIN_PX = 16;
+// The last basemap label layer the boxes knock out. Above it are the
+// place and POI names, which name an area rather than a line: a town
+// keeps its name when a route runs through it.
+const LABEL_BLOCK_TOP_BASEMAP_LAYER = "roads_labels_major";
+
+function registerLabelBlockImage() {
+    if (map.hasImage(LABEL_BLOCK_IMAGE)) return;
+    const px = LABEL_BLOCK_IMAGE_PX;
+    map.addImage(LABEL_BLOCK_IMAGE, { width: px, height: px, data: new Uint8Array(px * px * 4) });
+}
+
+// Per side, what a box needs beyond its image to match the bundle at
+// one zoom stop: lanes x spacing plus both casings (laneStyleAt), and
+// never under LABEL_BLOCK_MIN_PX.
+function labelBlockPadding() {
+    const stop = (i) => {
+        const width = TRAIL_WIDTH_STOPS.fill[i];
+        const casing = TRAIL_WIDTH_STOPS.casingVisible[i] - width;
+        return ["/", ["-", ["max", LABEL_BLOCK_MIN_PX,
+            ["+", ["*", ["get", "lanes"], width + 1], casing]], LABEL_BLOCK_IMAGE_PX], 2];
+    };
+    return ["interpolate", ["linear"], ["zoom"], 10, stop(0), 14, stop(1), 18, stop(2)];
+}
+
+function addLabelBlockLayer() {
+    if (map.getLayer(LABEL_BLOCK_LAYER)) return;
+    registerLabelBlockImage();
+    map.addLayer({
+        id: LABEL_BLOCK_LAYER,
+        type: "symbol",
+        source: "trails",
+        // One row per drawn way: the chevron owner is the one copy of
+        // a shared way among the visible routes, and a way no visible
+        // route draws has none, so a hidden or off-season route blocks
+        // nothing.
+        filter: ["==", ["get", "chevron_owner"], true],
+        layout: {
+            "symbol-placement": "line",
+            "symbol-spacing": LABEL_BLOCK_MIN_PX,
+            "icon-image": LABEL_BLOCK_IMAGE,
+            "icon-padding": labelBlockPadding(),
+            // Always placed, and registered: these are the two that
+            // make it an obstacle rather than a label.
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": false,
+        },
+        paint: { "icon-opacity": 0 },
+    });
+    placeLabelBlock();
+}
+
+// Directly above the last basemap label layer the boxes knock out.
+// MapLibre places symbol layers from the top down, so everything
+// under the boxes yields to them and everything over them (place
+// names, the map's own trail labels) never meets them as an obstacle
+// it must avoid: the boxes allow overlap.
+function placeLabelBlock(basemapSymbolIds) {
+    if (!map.getLayer(LABEL_BLOCK_LAYER)) return;
+    const ids = basemapSymbolIds || map.getStyle().layers
+        .filter((l) => l.source === "basemap" && l.type === "symbol")
+        .map((l) => l.id);
+    const order = map.getLayersOrder().filter((id) => id !== LABEL_BLOCK_LAYER);
+    const top = order.indexOf(LABEL_BLOCK_TOP_BASEMAP_LAYER);
+    // Without that layer (a flavor that has none), above every basemap
+    // label instead.
+    const at = top >= 0 ? top : Math.max(-1, ...ids.map((id) => order.indexOf(id)));
+    map.moveLayer(LABEL_BLOCK_LAYER, order[at + 1]);
 }
 
 function updateChevronFilters() {
@@ -6351,7 +6839,10 @@ function firstSymbolLayerId() {
 }
 
 function terrainBeforeLayer() {
-    return map.getLayer("water") ? "water" : firstSymbolLayerId();
+    if (!map.getLayer("water")) return firstSymbolLayerId();
+    // The color style parks its waterway lines just under the water
+    // areas (styleBasemapLayers); terrain goes under those as well.
+    return BASEMAP_WATERWAY_LAYERS.find((id) => map.getLayer(id)) || "water";
 }
 
 // A basemap rebuild re-appends every overlay layer after the whole
@@ -6359,8 +6850,9 @@ function terrainBeforeLayer() {
 // Hillshade first, then the contours on top of it.
 function placeTerrainLayers() {
     if (!map.getLayer("water")) return;
+    const before = terrainBeforeLayer();
     for (const id of ["hillshade", "contour-lines"]) {
-        if (map.getLayer(id)) map.moveLayer(id, "water");
+        if (map.getLayer(id)) map.moveLayer(id, before);
     }
 }
 // Resolves once terrain has settled for the opening viewport, hillshade
@@ -6429,14 +6921,21 @@ async function addTerrainLayers() {
             // method's slope curve boosts gentle slopes rather than
             // compressing them, which is what fixes the faintness. z13
             // up is the original 0.4.
+            // Every stop is 1.4 times what the pale neutral ground
+            // used (0.7 / 0.5 / 0.4): a colored ground swallows shading
+            // that reads on a grey one. Same method and light; a one-light alternate
+            // formula, a second fill light, three lights and the "igor"
+            // method were tried and lost the gentle ridges or added
+            // nothing.
             "hillshade-exaggeration": [
                 "interpolate", ["linear"], ["zoom"],
-                10, 0.7,
-                12, 0.5,
-                13, 0.4,
+                10, 0.98,
+                12, 0.7,
+                13, 0.56,
             ],
             "hillshade-shadow-color": t.hillshadeShadow,
             "hillshade-highlight-color": t.hillshadeHighlight,
+            "hillshade-accent-color": t.hillshadeAccent,
         },
     }, beforeLayer);
 
@@ -7896,9 +8395,8 @@ async function loadTrails() {
             // clipArrowIconColor.
             const iconCol = clipArrowIconColor(routeId, routeInfo);
             const haloCol = mapPaintTokens().arrowHalo;
-            // Every route's arrow wears the edge, also a single-color
-            // dashed route's, whose lanes draw with no casing
-            // (laneRouteMeta). The edge is there to lift the arrow off
+            // Every route's arrow wears the edge, also a route's whose
+            // lanes draw with no casing (dashDrawsBare). The edge is there to lift the arrow off
             // the basemap, as the casing lifts a trail, and a pale
             // route's arrow needs it whether or not its dashes can
             // carry a casing. Those arrows drew bare from 2026-Oct-01,
@@ -8042,6 +8540,7 @@ async function loadTrails() {
     // in the same spot; drawing text on top keeps names readable and
     // the halo makes the underlying chevron read as background.
     addChevronLayers();
+    addLabelBlockLayer();
 
     // Route-name labels, one layer per route so each follows its
     // own offset line. Only rendered when labelMode === "routes";
@@ -8447,8 +8946,9 @@ function laneStyleAt(zoom) {
 // re-apply them on a scheme toggle.
 // The lane layer has no casing opacity, so the tokens carry the
 // casing's effective alpha. Drawn under the fill, a translucent casing
-// shows the basemap through its outer rim. A single-color dashed route
-// draws bare, per route, through RouteMeta.casing (see laneRouteMeta).
+// shows the basemap through its outer rim. Dots and tightly spaced
+// one-color dashes draw bare, per route, through RouteMeta.casing (see
+// dashDrawsBare).
 function laneCasingColor() {
     return mapPaintTokens().trailCasing;
 }
@@ -8478,11 +8978,27 @@ function laneKeyMeta(features) {
             if (CONFIG.defaultTrailDash) {
                 m.dash = [CONFIG.defaultTrailDash[0], CONFIG.defaultTrailDash[1]];
                 m.dashCap = CONFIG.defaultTrailCap || "round";
+                if (dashDrawsBare(m.dash, m.dashCap)) m.casing = false;
             }
             meta[key] = m;
         }
     }
     return meta;
+}
+
+// Whether a one-color dash pattern draws with no casing. A one-color
+// DASH is cased dash by dash (the plugin draws each dash's casing in
+// the dash's own shape), so it holds up on any ground as a solid lane
+// does: bare, a pale dash was lost on water (the North Country Trail
+// at Marquette). Two kinds stay bare. Dots: they mark background
+// trails, and a ring on every dot would make those the busiest thing
+// on the map. And a dash with under one lane width of open space
+// between it and the next: the casing takes its width from each end of
+// that space, so there the casings meet and the dash becomes a solid
+// line. A round or square cap has already taken half a width from each
+// end of the gap.
+function dashDrawsBare(dash, cap) {
+    return dash[0] === 0 || dash[1] - (cap === "butt" ? 0 : 1) < 1;
 }
 
 // Per-route metadata for buildLineGraph, read from CONFIG.routes. The
@@ -8501,12 +9017,10 @@ function laneRouteMeta() {
             m.dashCap = getDashCap(info);
             const dashColors = getDashColors(info);
             if (dashColors && dashColors.length >= 2) {
+                // The second color fills the gaps, so there is a whole
+                // line to outline.
                 m.dashColor = dashColors[1];
-            } else {
-                // Only a two-color dash keeps its casing (the second
-                // color fills the gaps, so there is a whole line to
-                // outline). A single-color dash draws bare: a solid
-                // casing would show through the gaps and undo the dash.
+            } else if (dashDrawsBare(m.dash, m.dashCap)) {
                 m.casing = false;
             }
         }
@@ -8939,9 +9453,17 @@ function routeRank() {
     return rank;
 }
 
+// The lanes a way draws for its visible parents: one per route-mode
+// relation, and one rating lane when any parent colors by difficulty.
+function wayLaneCount(visibleParents) {
+    const routeLanes = visibleParents.filter(isRouteMode).length;
+    return routeLanes + (visibleParents.length > routeLanes ? 1 : 0);
+}
+
 // Data for the "trails" source. The lanes are not drawn from it; the
-// one-way chevron layers are, and they need two things done per
-// visibility state: the line smoothed, and one owner named per way.
+// one-way chevron layers and the label blocker are, and they need
+// things done per visibility state: the line smoothed, one owner named
+// per way, and the way's lanes counted.
 function computeTrailsSourceData() {
     if (!routesData) return { type: "FeatureCollection", features: [] };
 
@@ -8981,6 +9503,11 @@ function computeTrailsSourceData() {
                 // follows route toggles. Hidden-route
                 // features get false (position is -1).
                 chevron_owner: position === 0,
+                // How many lanes the way draws, for the width of the
+                // label blocker (addLabelBlockLayer): one per visible
+                // route-mode relation plus one rating lane, the rule
+                // laneFeaturesByMode builds the lanes by.
+                lanes: wayLaneCount(visibleShared),
                 // The way's rating lane key under the same visibility,
                 // for a rating highlight's chevron filter
                 // (ratingIdentityMatch); false when the way has no
@@ -13881,8 +14408,8 @@ function routeStatsText(r) {
 // The ribbon is a window onto the line as the lane plugin draws it at
 // z14, where a lane is 4 px wide, the swatch's own stroke: dash and
 // gap in lane widths, a round cap reaching half a width into each gap,
-// a dot one width across, and a square cap drawn butt, all as the
-// plugin does. Which slice of the line shows is the only choice made
+// a square cap the same reach with flat ends, and a dot one width
+// across, all as the plugin does. Which slice of the line shows is the only choice made
 // here: the pattern is centered on a dash or on a gap, whichever
 // shows at least two marks with the least cut off at the edges. A
 // cycle longer than the swatch, [4, 1] say, shows as a bar with one
@@ -13934,9 +14461,9 @@ function routeSwatchEl(r, className) {
 
     // Only the first dash/gap pair, as the lane plugin takes it.
     const pattern = getDashPattern(r);
-    const round = pattern[0] === 0 || getDashCap(r) === "round";
+    const cap = pattern[0] === 0 ? "round" : getDashCap(r);
     const D = pattern[0] * sw, G = pattern[1] * sw, P = D + G;
-    const reach = round ? sw / 2 : 0;
+    const reach = cap === "butt" ? 0 : sw / 2;
     // Score a phase by where the marks land: `start` is the offset of
     // some dash's core. Counts marks that show and how much of them
     // the swatch edges cut off.
@@ -13959,7 +14486,7 @@ function routeSwatchEl(r, className) {
     // Run the line in from beyond the left edge so a cut-off mark is
     // cut by the viewBox, not ended by a cap.
     const x1 = pick.start - Math.ceil((pick.start + sw) / P) * P;
-    svg.appendChild(line(r.color, `${D} ${G}`, round ? "round" : "butt", x1, W + sw));
+    svg.appendChild(line(r.color, `${D} ${G}`, cap, x1, W + sw));
     return svg;
 }
 
@@ -14695,6 +15222,7 @@ function promoteBasemapLabels() {
         map.moveLayer(id, beforeId);
     }
     placeContourLabels(basemapSymbolIds);
+    placeLabelBlock(basemapSymbolIds);
     // The wash goes under the lanes but OVER the basemap labels, road
     // shields, contour labels and the restricted-path marks, so they
     // recede with the basemap they belong to: a highlight is the
@@ -14772,7 +15300,8 @@ function placeWashUnderLift(basemapSymbolIds) {
         .map((l) => l.id);
     const order = map.getStyle().layers.map((l) => l.id);
     const last = Math.max(-1, ...ids.map((id) => order.indexOf(id)));
-    const next = order.slice(last + 1).find((id) => id !== "dim-tint");
+    const next = order.slice(last + 1)
+        .find((id) => id !== "dim-tint" && id !== LABEL_BLOCK_LAYER);
     map.moveLayer("dim-tint", next);
 }
 
@@ -14947,6 +15476,7 @@ function rebuildBasemapLayers() {
     if (!map.hasImage(CHEVRON_VARIANTS[0].id)) {
         registerChevronPatterns();
     }
+    registerLabelBlockImage();
     // After style rebuild (including scheme-driven flavor swap),
     // re-apply the paint tokens so labels and arrow icons match
     // the current scheme. setStyle preserves overlay layers but

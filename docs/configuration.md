@@ -188,9 +188,15 @@ instead of `pan_padding`.
 
 #### The basemap's path and service-road lines
 
-The Protomaps basemap draws every path in the area as a pale line, every service road as a thin road, and every minor street (residential and unclassified) as a road. That includes the ones this map draws as routes, where the line would show beside the lanes and through dashed routes. The build replaces those lines with ones it generates from OpenStreetMap. A stretch that a route draws is hidden while that route is on. A hidden path, service road, or street loses its name label with its line. Every path, service road, and street the map does not draw over keeps its label. A stretch drawn only by a winter or emergency route is still a plain line when that mode is off. Major roads (tertiary and up) and every other basemap feature stay exactly as Protomaps made them.
+The Protomaps basemap draws every path in the area as a pale line, every service road as a thin road, and every minor street (residential and unclassified) as a road. That includes the ones this map draws as routes, where the line would show beside the lanes and through dashed routes. The build replaces those lines with ones it generates from OpenStreetMap. A stretch that a route draws is hidden while that route is on. A hidden path, service road, or street loses its name label with its line. Every path, service road, and street the map does not draw over keeps its label. A stretch drawn only by a winter or emergency route is still a plain line when that mode is off. Major roads (tertiary and up) and every other basemap feature keep the lines Protomaps made.
+
+A basemap label never draws under a route. Where a road name, a road shield, a one-way arrow, a waterway or lake name, or a contour label would overlap the lanes of a route that is on, the map leaves that label out. This covers major roads too, so a route along a county road does not run over the road's name. The road is still named beside the route and where the route leaves it. Place names and POI names are not affected.
 
 This step needs `tippecanoe` and `tile-join`, and it makes one Overpass query for the area. That query is cached like the trail data and refreshes with `--refresh` or `--refresh-trails`. For a map built from a local `.osm` file, a way that the file contains is taken from the file, so the basemap agrees with the routes where the file has been edited.
+
+#### The basemap's ground colors
+
+The basemap's woods, water, and open ground are not fixed colors. Each map picks them when it opens, from the colors its trails draw in: the most colorful ground under which no more of the map's trail segments fall below 1.5:1 or 3:1 contrast than on a plain pale ground (one percentage point of slack). The dark scheme also darkens the ground as far as that check allows. So two maps can have slightly different greens and blues, and a map's ground can shift when its route colors or its trail data change. A map with a near-black route keeps a lighter ground in the dark scheme. There is no config key for this.
 
 ### Build-time data gates
 
@@ -233,7 +239,7 @@ concern, handled by `default_visible` in the [Display](#display) section.
 | `color_by_route` | No | `[]` | Relations drawn in route mode when `color_by` is `"difficulty"`. Takes OSM relation IDs, super-relation IDs, and custom-route IDs. A super-relation ID fans out to its child routes, as it does for `winter_relations`. A relation in both lists is an error. A relation in the list for the default mode gets a "redundant" warning. |
 | `color_by_difficulty` | No | `[]` | Relations drawn in difficulty mode when `color_by` is `"route"`. Same kinds of IDs as `color_by_route`. `event_mode` is rejected while any relation is in difficulty mode. |
 | `route_key` | No | `true` | Whether the bottom-right panel shows the key: one row per visible route-mode relation and one row per rating for difficulty-mode relations, each with its swatch, name and stats. Set `false` for a trail system dense enough that a full key is a wall. Then the panel is a Search button alone, with no key card and no collapsed chip. Search still finds every route (or trail) and place. |
-| `default_trail_color` | No | `"#808080"` | Fallback trail color. For route-mode relations: used when a relation has no OSM `colour` tag. For difficulty-mode relations: used for ways with no rating on the map's `difficulty_scale`. Accepts a CSS color string or an object with `color`, `pattern` (dash array), and `cap` (`"round"`, `"square"`, or `"butt"`) for dashed uncolored trails. |
+| `default_trail_color` | No | `"#808080"` | Fallback trail color. For route-mode relations: used when a relation has no OSM `colour` tag. For difficulty-mode relations: used for ways with no rating on the map's `difficulty_scale`. Accepts a CSS color string or an object with `color`, `pattern` (dash array), and `cap` (`"round"`, `"square"`, or `"butt"`) for dashed uncolored trails. The pattern, cap, and casing rules are the ones in [Dash patterns](#dash-patterns). |
 
 ### Direction schedules
 
@@ -984,7 +990,7 @@ Common patterns: `[0, 2]` dots, `[2, 2]` short dashes, `[4, 2]` long dashes,
 dashed_relations:
   13213211:
     pattern: [4, 2]                  # dash pattern (optional, default [2, 2])
-    cap: square                      # "round" (default), "square", or "butt" line ends
+    cap: butt                        # "round" (default), "square", or "butt" line ends
     colors: ["#000000", "#FF0000"]   # two-color alternating dashes
 ```
 
@@ -994,8 +1000,17 @@ dashed_relations:
 | `cap` | No | `"round"` | Line cap style: `"round"`, `"square"`, or `"butt"` |
 | `colors` | No | : | One or two CSS colors. One color overrides the route's normal color; two colors produce alternating dash colors (see below). |
 
-Both formats can be mixed in the same config. A single-color dashed route draws
-without a casing. A two-color dashed route keeps its casing.
+Both formats can be mixed in the same config.
+
+A two-color dashed route keeps its casing along the whole line. A single-color
+dashed route gets a casing around each dash, so a pale dash still shows on
+water or woods. Two kinds of single-color pattern draw with no casing:
+
+- Dots (a dash of `0`).
+- A pattern with less than one line width of open space between dashes. The
+  casing would fill that space and the line would draw solid. With `cap: butt`
+  the open space is the gap. With `round` or `square` it is the gap minus 1
+  (see the cap note below), so `[1, 1.5]` with the default cap draws bare.
 
 ### Alternating-color dashes
 
@@ -1012,7 +1027,7 @@ dashed_relations:
   12345678:
     pattern: [4, 4]                  # equal dash and gap
     colors: ["#000000", "#ff0000"]   # color A = black, color B = red
-    cap: square
+    cap: butt
 ```
 
 | Pattern | colors `[black, red]` produces |
@@ -1028,16 +1043,18 @@ naturally with zoom.
 
 **Cap style interacts with the effect.** With `cap: round` (the default) the
 dashes have semicircular ends that bulge slightly past the dash bounds and
-visually soften the boundary between A and B. With `cap: square` (or `butt`) the
-boundaries are crisp. That is generally what you want for an obvious alternating
-look:
+visually soften the boundary between A and B. With `cap: butt` the boundaries
+are crisp, and each dash is exactly as long as the pattern says. That is
+generally what you want for an obvious alternating look. `cap: square` is as
+crisp, but like `round` it reaches half a line width into the gap at each end.
+With `square` or `round`, a gap of 1 or less closes, and the line draws solid:
 
 ```yaml
 dashed_relations:
   12345678:
     pattern: [4, 4]
     colors: ["#000000", "#ffffff"]   # crisp black/white hazard stripe
-    cap: square
+    cap: butt
 ```
 
 **One color vs. two.** A single-element `colors: ["#ff0000"]` overrides the
