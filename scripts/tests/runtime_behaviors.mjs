@@ -406,6 +406,8 @@ group("ground", async () => {
       { 1: { name: "A", colour: c, colorBy: "route" } }, "#808080"];
     const svg = (cap) => routeSwatchEl(
       { color: "#00f", dashed: [2, 2], dashCap: cap }, "x").outerHTML;
+    const dashOf = (d, g, cap) => /stroke-dasharray="([^"]+)"/.exec(routeSwatchEl(
+      { color: "#000", dashed: [d, g], dashCap: cap }, "x").outerHTML)[1];
     const order = map.getStyle().layers.map((l) => l.id);
     // The label blocker: where it sits, what it rides, and that a way
     // no visible route draws carries no row of boxes.
@@ -444,6 +446,8 @@ group("ground", async () => {
         [1, 1.5, "round"], [4, 1, "square"], [4, 2, "square"]]
         .map(([d, g, cap]) => dashDrawsBare([d, g], cap)),
       swatchCaps: ["butt", "square", "round"].map((c) => /stroke-linecap="(\w+)"/.exec(svg(c))[1]),
+      swatchDashes: [[4, 2, "butt"], [2, 2, "butt"], [1, 1, "butt"], [3, 2, "round"],
+        [0, 1.5, "round"]].map((a) => dashOf(...a)),
       order: ["earth_grain", "hillshade", "contour-lines", "water_river_shore", "water_stream",
         "water_river", "water", "water_shore"].map((id) => order.indexOf(id)),
     };

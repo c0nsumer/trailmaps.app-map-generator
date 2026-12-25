@@ -217,6 +217,14 @@ def test_the_route_swatch_draws_each_cap_as_the_map_does(seen):
     assert g["swatchCaps"] == ["butt", "square", "round"], shown
 
 
+def test_a_long_dash_keeps_its_proportion_in_the_route_swatch(seen):
+    g, shown = _group(seen, "ground")
+    # An 18 px swatch cannot hold [4, 2] at the map's scale (16 px dash,
+    # 8 px gap): it showed two 5 px stubs around the gap. Patterns that
+    # fit ([1, 1]) and dots stay at true scale.
+    assert g["swatchDashes"] == ["7 4", "6 6", "4 4", "4 6", "0 6"], shown
+
+
 def test_waterways_and_terrain_sit_under_the_water_in_order(seen):
     g, shown = _group(seen, "ground")
     present = [i for i in g["order"] if i >= 0]

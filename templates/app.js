@@ -14411,11 +14411,10 @@ function routeStatsText(r) {
 // a square cap the same reach with flat ends, and a dot one width
 // across, all as the plugin does. Which slice of the line shows is the only choice made
 // here: the pattern is centered on a dash or on a gap, whichever
-// shows at least two marks with the least cut off at the edges. A
-// cycle longer than the swatch, [4, 1] say, shows as a bar with one
-// notch, which is what the map shows of it at that zoom; squeezing
-// every pattern into evenly spaced marks would make the key disagree
-// with the map.
+// shows at least two marks with the least cut off at the edges. The
+// one departure from true scale is a pattern too long to show a dash,
+// a gap and a dash (see below); squeezing every pattern into evenly
+// spaced marks would make the key disagree with the map.
 //
 // The SVG shares the solid bar's exact 18×4 footprint, so list rows
 // keep their labels left-justified whether a route is dashed or not.
@@ -14462,8 +14461,24 @@ function routeSwatchEl(r, className) {
     // Only the first dash/gap pair, as the lane plugin takes it.
     const pattern = getDashPattern(r);
     const cap = pattern[0] === 0 ? "round" : getDashCap(r);
-    const D = pattern[0] * sw, G = pattern[1] * sw, P = D + G;
     const reach = cap === "butt" ? 0 : sw / 2;
+    let D = pattern[0] * sw, G = pattern[1] * sw;
+    // A dash, a gap and a dash, as drawn (caps included), must fit, or
+    // the window shows two stubs around a full-size gap: [4, 2] came
+    // out as two squares, nothing like the long dashes on the map.
+    // Such a pattern is shortened lengthwise to fit exactly, keeping
+    // its dash-to-gap proportion, which is what tells patterns apart
+    // at this size. Whole even pixels for the gap keep the ends crisp;
+    // 2 px is the least that still reads as a gap. Dots keep their
+    // true spacing: a dot cannot shorten.
+    const drawnD = D + 2 * reach, drawnG = G - 2 * reach;
+    if (D > 0 && drawnG > 0 && 2 * drawnD + drawnG > W) {
+        const fit = W / (2 * drawnD + drawnG);
+        const g = Math.max(2, 2 * Math.round(drawnG * fit / 2));
+        D = Math.max(0, (W - g) / 2 - 2 * reach);
+        G = g + 2 * reach;
+    }
+    const P = D + G;
     // Score a phase by where the marks land: `start` is the offset of
     // some dash's core. Counts marks that show and how much of them
     // the swatch edges cut off.
