@@ -144,9 +144,10 @@ _ON_ACCENT_DARK = "#14140F"
 # shade must read against. Matches --sheet-bg in style.css's dark block.
 _DARK_SHEET_BG = (28, 28, 30)
 
-# The light sheet is 98% white, so over the dimmed map it composites to
-# about #fafafa: the darkest surface a light-scheme link sits on.
-_LIGHT_SHEET_FLOOR = (250, 250, 250)
+# The light sheet is the paper tone #fcf9f0 at 98% (--sheet-bg in
+# style.css; change both together), so over the dimmed map it composites
+# to about #f7f4eb: the darkest surface a light-scheme link sits on.
+_LIGHT_SHEET_FLOOR = (247, 244, 235)
 
 # Vividness tuning, applied only on the "auto" light shade: deepen past
 # the AA floor and gently saturate, so an accent that would sit right at
@@ -369,7 +370,7 @@ def _derive_accent_cached(config, cache_dir):
 
 def _warn_low_contrast_palette(palette):
     """Print a build-time warning if either derived accent shade fails
-    WCAG AA against its OWN background: the light shade vs the white
+    WCAG AA against its OWN background: the light shade vs the light
     sheet, the dark shade vs the dark sheet (#1c1c1e).
 
     Each shade only ever renders in its own scheme, so - unlike the old
@@ -384,11 +385,11 @@ def _warn_low_contrast_palette(palette):
         dark_rgb = _hex_to_rgb(palette["dark"])
     except (ValueError, IndexError, KeyError):
         return
-    light_ratio = _contrast_ratio(light_rgb, (255, 255, 255))
+    light_ratio = _contrast_ratio(light_rgb, _LIGHT_SHEET_FLOOR)
     dark_ratio = _contrast_ratio(dark_rgb, _DARK_SHEET_BG)
     problems = []
     if light_ratio < THRESHOLD:
-        problems.append(f"light shade {palette['light']} vs white sheet = {light_ratio:.2f}")
+        problems.append(f"light shade {palette['light']} vs light sheet = {light_ratio:.2f}")
     if dark_ratio < THRESHOLD:
         problems.append(f"dark shade {palette['dark']} vs dark sheet = {dark_ratio:.2f}")
     if problems:

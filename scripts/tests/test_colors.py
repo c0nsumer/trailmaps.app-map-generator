@@ -101,7 +101,7 @@ def test_link_shade_darkens_only_a_pale_light_shade():
     # A pale explicit accent (ramba's lime) keeps its fill but gets a link
     # shade that reads AA on the light sheet and no darker than it needs;
     # an accent that already passes is its own link.
-    floor = (250, 250, 250)
+    floor = (247, 244, 235)
     p = _palette_from_base(_hex_to_rgb("#79AF13"), darken_light=False)
     assert p["light"] == "#79AF13"
     link = _hex_to_rgb(p["link"])

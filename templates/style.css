@@ -63,34 +63,46 @@
        schemes, so it lives here in :root with no dark-mode override. */
     --scrim-opacity: 0.40;
     --overlay-scrim: rgba(0, 0, 0, var(--scrim-opacity));
-    --sheet-bg: rgba(255, 255, 255, 0.98);
+    /* The chrome is the legend printed on the map's paper: a warm
+     * off-white a step lighter than the basemap's open ground, not the
+     * pure white the basemap uses for roads. The greys below and the
+     * edge and shadow inks are warm for the same reason: neutral grey
+     * and black read cold beside the ground. Dark mode keeps neutral
+     * tones, as its ground is neutral. scripts/colors.py solves the
+     * light accent against this surface (_LIGHT_SHEET_FLOOR); change
+     * both together. */
+    --sheet-bg: rgba(252, 249, 240, 0.98);
+    /* The same surface with nothing showing through, for a sheet that
+     * covers the whole screen (Options at phone width): map markers
+     * ghosting through full-screen rows are noise. */
+    --sheet-bg-solid: #fcf9f0;
     --sheet-text: #222;
-    /* 8.86:1 on the sheet (AAA). This token carries the SMALLEST text in the
+    /* 8.42:1 on the sheet (AAA). This token carries the SMALLEST text in the
      * UI (help lines, route stats, key names, finder meta), where
      * contrast matters most and where glare eats it first. */
     --sheet-text-muted: #4a4a4a;
-    --sheet-border: #d8d8d8;
-    --sheet-shadow: rgba(0, 0, 0, 0.18);
-    --sheet-hover: rgba(0, 0, 0, 0.05);
-    --sheet-divider: #ececec;
+    --sheet-border: #d6d0c2;
+    --sheet-shadow: rgba(74, 56, 32, 0.2);
+    --sheet-hover: rgba(74, 56, 32, 0.06);
+    --sheet-divider: #ebe6da;
     /* Surface tokens for elements that need a subtly-different bg
-     * from the main sheet - input fields (white inset against the
+     * from the main sheet - input fields (lighter inset against the
      * sheet), segmented pills + filter chips (slightly darker for
      * visual containment), section headers (faint tint to mark the
      * group). All flip in dark mode via the [data-color-scheme]
      * override below. */
-    --input-bg: white;
-    --pill-bg: #e3e3e3;
-    --section-header-bg: #fafafa;
+    --input-bg: #fffdf8;
+    --pill-bg: #e6e1d5;
+    --section-header-bg: #f7f3e8;
     /* html/body background - only visible in the slivers around the
      * map canvas (notch / gesture-nav safe-area insets, scrollbar
-     * gutters). Light scheme = the historical #f7f7f7 page tone.
+     * gutters). Light scheme = a page tone just under the sheet's.
      * Flips to a dark slate in dark mode (see [data-color-scheme]
      * override) so that on devices like the Pixel 8 PWA - where
      * safe-area-inset-right is non-zero and the map's `width: 100%`
      * doesn't extend into the inset - the strip doesn't show as a
      * bright white line against the otherwise-dark UI. */
-    --page-bg: #f7f7f7;
+    --page-bg: #f5f2e8;
     /* Popup body background - same as sheet in light mode (no
      * change). In dark mode, overridden to a slightly lighter
      * shade than --sheet-bg so popups read as a raised surface
@@ -107,11 +119,11 @@
      * drop-shadow, the routes card). --elev-raised must stay
      * spread-free: .fab-label and .maplibregl-popup substitute it
      * into drop-shadow(), which has no spread radius. */
-    --elev-raised: 0 2px 6px rgba(0, 0, 0, 0.2);
-    --elev-floating: 0 4px 16px rgba(0, 0, 0, 0.3);
-    --elev-sheet: 0 8px 32px rgba(0, 0, 0, 0.22);
+    --elev-raised: 0 2px 6px rgba(74, 56, 32, 0.22);
+    --elev-floating: 0 4px 16px rgba(74, 56, 32, 0.32);
+    --elev-sheet: 0 8px 32px rgba(74, 56, 32, 0.24);
     /* Bottom-docked sheets cast upward onto the map. */
-    --elev-sheet-bottom: 0 -2px 12px rgba(0, 0, 0, 0.18);
+    --elev-sheet-bottom: 0 -2px 12px rgba(74, 56, 32, 0.2);
     /* Soft halo just outside the FAB border (Google Maps Android
      * style: a sharp line at the button edge, then a slight
      * translucent ring around it). The opaque --sheet-border is tuned
@@ -124,14 +136,14 @@
      * lives in its own token because .fab-label needs it in a
      * drop-shadow() filter: its clip-path tail has no rect for a
      * box-shadow to trace. */
-    --fab-halo-color: rgba(0, 0, 0, 0.18);
+    --fab-halo-color: rgba(74, 56, 32, 0.2);
     --fab-halo: 0 0 4px 1px var(--fab-halo-color);
     /* The sharp line at the FAB edge. A true 1px hairline, a step
      * darker than --sheet-border: the previous 1.5px --sheet-border
      * antialiased into a soft fat line, which read blurry next to
      * Google Maps' crisp edge. Flips to a lightening line in the dark
      * scheme (see the [data-color-scheme] override). */
-    --fab-edge: rgba(0, 0, 0, 0.25);
+    --fab-edge: rgba(74, 56, 32, 0.3);
     /* The same edge for the tap popup, pre-composited over the popup
      * surface. A border on the popup body would stop at the vendor
      * tip triangle, so the popup traces its edge with four 1 px
@@ -139,7 +151,7 @@
      * paint over map tiles, not over the popup, so the translucent
      * --fab-edge would shift with the tile under it; this solid mix
      * is what --fab-edge looks like on the surface. */
-    --popup-edge: color-mix(in srgb, var(--popup-bg) 75%, black);
+    --popup-edge: color-mix(in srgb, var(--popup-bg) 72%, rgb(74, 56, 32));
     /* Hairline around color-bar / dot swatches so a light trail color
      * stays visible against a light row. The dark scheme flips it to a
      * light hairline for the mirror case, a black or dark brown trail
@@ -322,6 +334,7 @@
     --locate-active: var(--user-dot);
     --locate-error: #e58978;
     --sheet-bg: rgba(28, 28, 30, 0.98);
+    --sheet-bg-solid: #1c1c1e;
     --sheet-text: #f0f0f0;
     /* 7.85:1 on the dark sheet (AAA). */
     --sheet-text-muted: #b0b0b0;
@@ -4196,7 +4209,7 @@ body.modal-open .qr-overlay.is-open {
     /* Mobile: fills the viewport. Desktop overrides below cap the
      * width / height and center the panel. */
     flex: 1 1 auto;
-    background: var(--sheet-bg);
+    background: var(--sheet-bg-solid);
     display: flex;
     flex-direction: column;
     padding-top: var(--safe-top);
@@ -4829,6 +4842,9 @@ body.modal-open .qr-overlay.is-open {
     }
     .options-overlay-panel {
         flex: 0 1 auto;
+        /* A floating card here, so it takes the sheets' slight
+         * see-through again. */
+        background: var(--sheet-bg);
         /* Cap on viewport height only - no fixed px ceiling. flex
          * 0 1 auto already sizes the card to its content, so a
          * short toggle list stays compact; a toggle-heavy map (DTE

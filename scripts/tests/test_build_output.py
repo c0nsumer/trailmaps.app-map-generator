@@ -92,8 +92,8 @@ def test_default_hides_verbose_lines(outputs):
         assert marker not in text, marker
 
 
-# A deliberate warning: this accent is too light against the white sheet.
-ACCENT_WARN = "  warn: accent_color: light shade #79AF13 vs white sheet = "
+# A deliberate warning: this accent is too light against the light sheet.
+ACCENT_WARN = "  warn: accent_color: light shade #79AF13 vs light sheet = "
 
 
 def test_default_keeps_the_accent_warning(outputs):
