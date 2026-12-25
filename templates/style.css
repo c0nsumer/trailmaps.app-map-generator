@@ -257,6 +257,9 @@
      * Scoped to trail markers, not --poi-marker-radius, so
      * parking/trailhead/hub/etc. chips are unaffected. */
     --marker-radius: var(--poi-marker-radius);
+    /* The same shape at the unlabeled marker's size (below); JS sets
+     * both to 50% for pill and circle. */
+    --marker-radius-unlabeled: 2px;
     --marker-width: auto;
     --marker-padding: 0 4px;
     /* marker_shape: diamond footprint. Larger than the box chip's
@@ -265,6 +268,13 @@
      * legible; the painted area still reads as the same visual
      * weight as a 2-character box chip. */
     --poi-marker-size-trail-marker-diamond: 32px;
+    /* A post with no ref and no name: the same marker with nothing to
+     * show, at about half size, so it reads as a lesser sign and not
+     * as a number that went missing. The diamond is larger for the
+     * same reason the labeled one is: its painted area is half its
+     * box. */
+    --poi-marker-size-trail-marker-unlabeled: 12px;
+    --poi-marker-size-trail-marker-diamond-unlabeled: 16px;
     --poi-marker-border: 2px;
     --poi-marker-font-text: 13px;          /* P (parking) */
     --poi-marker-font-text-tight: 11px;    /* TH, trail-marker refs */
@@ -1585,6 +1595,18 @@ button.highlight-chip::after {
     font-size: var(--poi-marker-font-text-tight);
 }
 
+/* An unlabeled post's own search row or highlight chip shows it at
+ * its map size. The margin keeps the swatch column 22px wide, so the
+ * row's name lines up with its neighbors. */
+.layer-swatch.marker-swatch.is-labeled.is-unlabeled:not(.marker-swatch-diamond) {
+    height: var(--poi-marker-size-trail-marker-unlabeled);
+    width: var(--poi-marker-size-trail-marker-unlabeled);
+    min-width: 0;
+    padding: 0;
+    margin: 0 5px;
+    border-radius: var(--marker-radius-unlabeled);
+}
+
 /* Diamond in a search row or the highlight chip: at the 22px swatch
  * box the SVG's 7.5-unit text would render under 7px. The SVG draws at
  * 28px (text ~8.75px, the map's own diamond is 32px) and spills 3px
@@ -1600,6 +1622,13 @@ button.highlight-chip::after {
     height: 28px;
     margin: -3px;
     flex: 0 0 auto;
+}
+
+.finder-row-poi-swatch.marker-swatch-diamond.is-unlabeled svg,
+.highlight-chip-swatch.marker-swatch-diamond.is-unlabeled svg {
+    width: var(--poi-marker-size-trail-marker-diamond-unlabeled);
+    height: var(--poi-marker-size-trail-marker-diamond-unlabeled);
+    margin: 3px;
 }
 
 /* marker_shape: diamond swatch (Options row + finder rows). The
@@ -2655,6 +2684,18 @@ button.highlight-chip::after {
     cursor: default;
 }
 
+/* An unlabeled post (see trailMarkerLabel in app.js): square under
+ * every shape but pill and circle, where the radius makes it a dot.
+ * A thinner border, or it would be most of the mark. */
+.trail-marker.is-unlabeled {
+    height: var(--poi-marker-size-trail-marker-unlabeled);
+    width: var(--poi-marker-size-trail-marker-unlabeled);
+    min-width: 0;
+    padding: 0;
+    border-width: 1.5px;
+    border-radius: var(--marker-radius-unlabeled);
+}
+
 /* Diamond trail markers (marker_shape: diamond) - a square rotated 45
  * degrees with sharp mitered points, drawn as an inline SVG (see
  * trailMarkerDiamondSvg in app.js for why not a CSS rotation).
@@ -2668,6 +2709,11 @@ button.highlight-chip::after {
     display: flex;
     pointer-events: none;
     cursor: default;
+}
+
+.trail-marker-diamond.is-unlabeled {
+    width: var(--poi-marker-size-trail-marker-diamond-unlabeled);
+    height: var(--poi-marker-size-trail-marker-diamond-unlabeled);
 }
 
 .trail-marker-diamond svg {

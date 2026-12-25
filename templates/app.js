@@ -37,6 +37,7 @@ const MAX_ZOOM = 18;
     // MARKER_CIRCLE_MAX_CHARS).
     if (CONFIG.markerShape === "pill" || CONFIG.markerShape === "circle") {
         root.style.setProperty("--marker-radius", "50%");
+        root.style.setProperty("--marker-radius-unlabeled", "50%");
     }
     if (CONFIG.markerShape === "circle") {
         root.style.setProperty("--marker-width", "var(--poi-marker-size-trail-marker-h)");
@@ -12119,11 +12120,15 @@ function trailMarkerSwatchLabel(p) {
 // an "i" would be wrong on the emergency-access points merged into
 // this same layer, which carry no discriminator in the GeoJSON anyway
 // (fetch_pois.py). The chip's silhouette and color already say "trail
-// marker", which is the whole of what's known. min-width holds the
-// footprint so a blank chip is the same size as a labeled one, on the
-// map and in the obstacle scan. The Options / finder swatches are NOT
-// the fallback: they stand for the layer, which is numbered posts, so
-// they keep "#".
+// marker", which is the whole of what's known.
+//
+// The empty chip is drawn at about half size (.is-unlabeled in
+// style.css). These are real posts, typically direction arrows at a
+// spot with no number, and at full size a blank chip read as a number
+// that failed to load. Small, it reads as a lesser sign of the same
+// family, and a rider standing at one can still match it to the map.
+// The Options / finder swatches are NOT the fallback: they stand for
+// the layer, which is numbered posts, so they keep "#".
 function trailMarkerLabel(props) {
     const label = props.ref || props.name || "";
     return MARKER_FIXED_SHAPES.has(CONFIG.markerShape)
@@ -12202,11 +12207,12 @@ function addTrailMarkers(addToMap) {
         // SVG silhouette replaces. Same split the hub marker uses.
         className: diamond ? "trail-marker-diamond" : "poi-marker trail-marker",
         labelFn: trailMarkerLabel,
-        contentFn: diamond
-            ? (el, props) => {
-                el.innerHTML = trailMarkerDiamondSvg(trailMarkerLabel(props));
-            }
-            : null,
+        contentFn: (el, props) => {
+            const label = trailMarkerLabel(props);
+            if (!label) el.classList.add("is-unlabeled");
+            if (diamond) el.innerHTML = trailMarkerDiamondSvg(label);
+            else el.textContent = label;
+        },
         addToMap,
         targetArray: trailMarkerMarkers,
     });
@@ -14752,6 +14758,8 @@ function poiSwatchContent(el, type, markerLabel) {
             // unlabeled post's blank chip looks like the marker itself.
             const labeled = markerLabel !== undefined;
             if (labeled) el.classList.add("is-labeled");
+            // An unlabeled post's own row or chip: small, as on the map.
+            if (markerLabel === "") el.classList.add("is-unlabeled");
             const text = labeled ? markerLabel : "#";
             // marker_shape: diamond renders as an inline SVG, same as
             // the hub above; the other shapes are CSS-only on the

@@ -446,6 +446,11 @@ group("ground", async () => {
         [1, 1.5, "round"], [4, 1, "square"], [4, 2, "square"]]
         .map(([d, g, cap]) => dashDrawsBare([d, g], cap)),
       swatchCaps: ["butt", "square", "round"].map((c) => /stroke-linecap="(\w+)"/.exec(svg(c))[1]),
+      markerSwatches: [undefined, "12", ""].map((label) => {
+        const el = document.createElement("span");
+        poiSwatchContent(el, "trail_marker", label);
+        return [el.classList.contains("is-labeled"), el.classList.contains("is-unlabeled")];
+      }),
       swatchDashes: [[4, 2, "butt"], [2, 2, "butt"], [1, 1, "butt"], [3, 2, "round"],
         [0, 1.5, "round"]].map((a) => dashOf(...a)),
       order: ["earth_grain", "hillshade", "contour-lines", "water_river_shore", "water_stream",
