@@ -4451,6 +4451,12 @@ function currentViewHighlight() {
 // Format mirrors what consumeShareHash() parses on the receiving
 // side. Coordinates rounded to 5 decimals (~1.1 m precision; well under what the user
 // can perceive on the map and short enough to keep the URL compact).
+//
+// Event groups that are on go in front ("#groups=A,B&share=...").
+// First on purpose: a page still on a cached older app.js reads a
+// fragment that does not start with "share=" as nothing and opens the
+// home view, where groups at the end would have been read as part of
+// the highlight key.
 function buildShareUrl() {
     const c = map.getCenter();
     const zoom = map.getZoom().toFixed(2).replace(/\.?0+$/, "");
@@ -4482,6 +4488,10 @@ function buildShareUrl() {
         const key = h.kind === "rating" && h.key === "" ? "unrated" : encodeURIComponent(h.key);
         path += `/${code}/${key}`;
     }
+    const groups = CONFIG.eventGroups
+        .filter((g) => !g.forced && eventGroupOn(g.name))
+        .map((g) => encodeURIComponent(g.name));
+    if (groups.length) path = `groups=${groups.join(",")}&${path}`;
     const url = new URL(shareBaseUrl());
     url.hash = path;
     return url.toString();
@@ -4672,6 +4682,38 @@ function isViewInRange(lon, lat, zoom) {
     return Number.isFinite(lon) && lon >= -180 && lon <= 180
         && Number.isFinite(lat) && lat >= -90 && lat <= 90
         && Number.isFinite(zoom) && zoom >= 0 && zoom <= 24;
+}
+
+// Turn on the event groups a "#groups=<name>,<name>[&share=...]" link
+// names, and leave the hash as the share part alone (or empty) for
+// consumeShareHash. Each name is percent-encoded, so a comma inside one
+// is not a separator. The choice is saved like the rider's own, so an
+// organizer's link still holds after an offline relaunch. It only adds:
+// a group already on stays on. A name the map does not have (an old
+// link, a rebuilt event) or a cut-short escape is skipped.
+function consumeGroupsHash() {
+    const raw = (window.location.hash || "").replace(/^#/, "");
+    if (!raw.startsWith("groups=")) return;
+    const [list] = raw.slice("groups=".length).split("&", 1);
+    const rest = raw.slice("groups=".length + list.length + 1);
+    for (const encoded of list.split(",")) {
+        let name;
+        try {
+            name = decodeURIComponent(encoded);
+        } catch (e) {
+            continue;
+        }
+        if (CONFIG.eventGroups.some((g) => g.name === name && !g.forced)) {
+            setEventGroup(name, true);
+        }
+    }
+    try {
+        const url = new URL(window.location.href);
+        url.hash = rest.startsWith("share=") ? rest : "";
+        window.history.replaceState(null, "", url.toString());
+    } catch (e) {
+        // Best-effort, as in consumeShareHash.
+    }
 }
 
 // Parse a "#share=zoom[e]/lat/lon[/w][/r/<routeId>|/t/<trailName>|/s/<spotKey>|/d/<rating>|/p/<poiRef>]"
@@ -5055,6 +5097,8 @@ async function init() {
     // /zoom as the initial view and stash any highlight for application
     // after trails load. The share hash is also stripped from the URL
     // here, it's a one-shot view restoration, not ambient state.
+    // Any event groups the link names come off the front first.
+    consumeGroupsHash();
     const shareState = consumeShareHash();
     // A share link opened in a tab already showing this map (pasted
     // into the address bar, or a PWA reusing its window) is a
@@ -5063,7 +5107,7 @@ async function init() {
     // back to it. Reloading hands it to the boot path above, which
     // already orders the camera, highlight and lane builds.
     window.addEventListener("hashchange", () => {
-        if (window.location.hash.startsWith("#share=")) window.location.reload();
+        if (/^#(share|groups)=/.test(window.location.hash)) window.location.reload();
     });
     // Otherwise the saved view from the last session on this map, if
     // fresh: a share link is an explicit request and beats it.
@@ -10633,6 +10677,18 @@ function _reconcileForcedTypes(newTypes) {
     for (const t of newTypes) _forcePoiType(t);
 }
 
+// The same for event groups: a highlighted point's group shows whole,
+// zones and lines too, until the highlight goes. Kept apart from the
+// saved choice, so nothing is stored and the group's row still says what
+// the rider set. A group that is already on is held here as well, so one
+// turned off under a pick goes only once the pick clears.
+let _forcedEventGroups = new Set();
+
+function _reconcileForcedEventGroups(pois) {
+    _forcedEventGroups = new Set(pois.map((p) => p.group).filter(Boolean));
+    applyEventGroups();
+}
+
 // Called by every POI toggle handler AFTER its own marker logic
 // has run. Three jobs:
 //   (a) drop the type from _forcedPoiTypes (rider took manual
@@ -10746,6 +10802,7 @@ function highlightPoiSet(pois, label) {
     // only fires when the rider deliberately turned a category off.
     const newTypes = new Set(_highlightedPois.map((p) => p.type));
     _reconcileForcedTypes(newTypes);
+    _reconcileForcedEventGroups(_highlightedPois);
 
     // Fit map. Single → flyTo with zoom-up. Multiple → fitBounds.
     if (_applyingPendingView) {
@@ -10837,6 +10894,7 @@ function clearPoiHighlight() {
     for (const t of Array.from(_forcedPoiTypes)) {
         _unforcePoiType(t);
     }
+    _reconcileForcedEventGroups([]);
     hideHighlightChip();
 }
 
@@ -11982,12 +12040,14 @@ function startEventShapesLoad() {
 async function loadEventShapes() {
     try {
         eventShapesData = await _eventShapesLoad;
+        addEventShapeLayers();
     } catch (e) {
         // The courses and points still work, so the map carries on.
+        // Without the data too, or the next scheme switch would try it
+        // again.
+        eventShapesData = null;
         console.warn("loadEventShapes: event.geojson failed to load:", e);
-        return;
     }
-    addEventShapeLayers();
 }
 
 // Where a zone's name goes: the middle of the widest stretch inside the
@@ -12030,22 +12090,39 @@ function eventShapeColor(fallback) {
     return ["case", ["!=", ["get", "color"], ""], ["get", "color"], fallback];
 }
 
-// Adds the source and layers, or does nothing when they are there. The
-// fill, outline and lines go directly under the lanes; promoteBasemapLabels
-// then stacks the basemap labels and the highlight wash between them, so
-// a zone never covers a street name and recedes with the rest of the
+// What each layer draws, before groups: applyEventGroups sets these
+// clauses again with the group clause added, so both read them here.
+const _isEventShape = (shape) => ["==", ["get", "shape"], shape];
+const EVENT_SHAPE_CLAUSES = {
+    "event-zone-fill": [_isEventShape("zone")],
+    "event-zone-outline": [_isEventShape("zone")],
+    "event-line": [_isEventShape("line")],
+    // label_minzoom is the zoom from which the name fits its zone
+    // (event_relation._label_minzoom). MapLibre evaluates this per whole
+    // zoom level, so a half step takes effect at the next one.
+    "event-zone-label": [_isEventShape("zone-label"), ["<=", ["get", "label_minzoom"], ["zoom"]]],
+};
+
+// Adds the source and each layer that is not there. The fill, outline
+// and lines go directly under the lanes; promoteBasemapLabels then
+// stacks the basemap labels and the highlight wash between them, so a
+// zone never covers a street name and recedes with the rest of the
 // ground under a highlight.
 function addEventShapeLayers() {
-    if (!eventShapesData || map.getSource(EVENT_SHAPES_SOURCE)) return;
-    map.addSource(EVENT_SHAPES_SOURCE, { type: "geojson", data: eventShapesSourceData() });
+    if (!eventShapesData) return;
+    if (!map.getSource(EVENT_SHAPES_SOURCE)) {
+        map.addSource(EVENT_SHAPES_SOURCE, { type: "geojson", data: eventShapesSourceData() });
+    }
 
-    const isShape = (shape) => ["==", ["get", "shape"], shape];
+    const add = (layer, before) => {
+        if (map.getLayer(layer.id)) return;
+        map.addLayer({ ...layer, source: EVENT_SHAPES_SOURCE,
+            filter: ["all", ...EVENT_SHAPE_CLAUSES[layer.id]] }, before);
+    };
     const underLanes = map.getLayer(LANE_LAYER_ID) ? LANE_LAYER_ID : laneLayerAnchor();
-    map.addLayer({
+    add({
         id: "event-zone-fill",
         type: "fill",
-        source: EVENT_SHAPES_SOURCE,
-        filter: isShape("zone"),
         paint: {
             "fill-color": eventShapeColor(EVENT_ZONE_COLOR),
             "fill-opacity": 0.25,
@@ -12053,22 +12130,18 @@ function addEventShapeLayers() {
     }, underLanes);
     // Its own line layer: a fill's built-in outline is always 1 px and
     // takes the fill's opacity.
-    map.addLayer({
+    add({
         id: "event-zone-outline",
         type: "line",
-        source: EVENT_SHAPES_SOURCE,
-        filter: isShape("zone"),
         layout: { "line-join": "round" },
         paint: {
             "line-color": eventShapeColor(EVENT_ZONE_COLOR),
             "line-width": 1.5,
         },
     }, underLanes);
-    map.addLayer({
+    add({
         id: "event-line",
         type: "line",
-        source: EVENT_SHAPES_SOURCE,
-        filter: isShape("line"),
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
             "line-color": eventShapeColor(mapPaintTokens().eventLine),
@@ -12076,14 +12149,9 @@ function addEventShapeLayers() {
         },
     }, underLanes);
     // Above the lanes, so a trail crossing a zone does not cut its name.
-    map.addLayer({
+    add({
         id: "event-zone-label",
         type: "symbol",
-        source: EVENT_SHAPES_SOURCE,
-        // label_minzoom is the zoom from which the name fits its zone
-        // (event_relation._label_minzoom). MapLibre evaluates this per
-        // whole zoom level, so a half step takes effect at the next one.
-        filter: ["all", isShape("zone-label"), ["<=", ["get", "label_minzoom"], ["zoom"]]],
         layout: {
             "text-field": ["get", "name"],
             "text-font": ["Noto Sans Regular"],
@@ -12091,6 +12159,7 @@ function addEventShapeLayers() {
         },
         paint: nameLabelPaint(),
     });
+    applyEventGroups();
 }
 
 // The zone or line a tap answers for: a line within `buffer` px (it is
@@ -12126,9 +12195,68 @@ function openEventShapePopup(props, lngLat) {
         .setHTML(html)
         .addTo(map);
     _trailPopup = popup;
+    _eventShapePopupGroup = props.group;
     popup.on("close", () => {
         if (_trailPopup === popup) _trailPopup = null;
+        _eventShapePopupGroup = "";
     });
+}
+
+// ============================================================
+// Event groups
+// ============================================================
+// Parts of the event a rider turns on and off by name (Options, under
+// Event): the points, zones and lines tagged group=. CONFIG.eventGroups
+// lists them, empty on a map without any. A forced group is always on
+// and has no row. Names are the only handle: a saved choice or a link
+// for a name the map no longer has does nothing.
+//
+// Choices made on this page, over the stored ones, so a row still works
+// where the browser blocks storage.
+const _eventGroupChoice = new Map();
+
+// The group of the zone or line whose card is open, "" for none.
+let _eventShapePopupGroup = "";
+
+function eventGroupKey(name) {
+    return `mtb.event.group.${name}`;
+}
+
+function eventGroupOn(name) {
+    const group = CONFIG.eventGroups.find((g) => g.name === name);
+    if (!group) return false;
+    if (group.forced) return true;
+    if (_eventGroupChoice.has(name)) return _eventGroupChoice.get(name);
+    return !!LS.get(eventGroupKey(name), group.on);
+}
+
+function setEventGroup(name, on) {
+    _eventGroupChoice.set(name, on);
+    LS.set(eventGroupKey(name), on);
+    applyEventGroups();
+}
+
+// Puts the groups' state on the map. An off group's markers come off as
+// a POI category's do, and its shapes are filtered out, so neither
+// answers a tap. Event markers are not decoration obstacles, so nothing
+// else needs to follow. Runs at boot before the map or the shapes exist,
+// and again as each arrives.
+function applyEventGroups() {
+    if (!map || !CONFIG.eventGroups.length) return;
+    const shown = CONFIG.eventGroups.map((g) => g.name)
+        .filter((name) => eventGroupOn(name) || _forcedEventGroups.has(name));
+    const isShown = (group) => !group || shown.includes(group);
+    for (const m of eventPoiMarkers) {
+        // Not addTo on a mounted marker: see updateMarkerProximity.
+        if (!isShown(m.getElement().dataset.group)) m.remove();
+        else if (!m._map) m.addTo(map);
+    }
+    const inShownGroup = ["any", ["==", ["get", "group"], ""],
+        ["in", ["get", "group"], ["literal", shown]]];
+    for (const [id, clauses] of Object.entries(EVENT_SHAPE_CLAUSES)) {
+        if (map.getLayer(id)) map.setFilter(id, ["all", ...clauses, inShownGroup]);
+    }
+    if (!isShown(_eventShapePopupGroup)) closeTrailPopup();
 }
 
 // ============================================================
@@ -12172,10 +12300,11 @@ async function loadPOIs() {
         POI.FEATURE];
     for (const type of order) {
         const t = POI_TYPES[type];
-        // Event POIs (event_mode.pois), always rendered, no rider
-        // toggle, no proximity gate. Race-day fixtures (start / finish,
-        // aid stations, support areas) are essential to the event map's
-        // purpose; hiding them under any condition would defeat that.
+        // Event POIs, no toggle for the type and no proximity gate.
+        // Race-day fixtures (start / finish, aid stations, support
+        // areas) are essential to the event map's purpose, so one is
+        // hidden only when the curator gave it a group and that group
+        // is off (applyEventGroups).
         if (!t.lsKey) {
             if (CONFIG[t.showGate]) t.addMarkers(true);
             continue;
@@ -12704,6 +12833,7 @@ function addEventPoiMarkers(addToMap) {
         // A callout sits beside its point, its left edge on the spot.
         anchorFn: (p) => (p.kind === "location" ? "left" : "center"),
         contentFn: (el, props) => {
+            if (props.group) el.dataset.group = props.group;  // for applyEventGroups
             // A location (a volunteer post, say) is known by its name
             // alone, so the name is the whole marker.
             if (props.kind === "location") {
@@ -12740,6 +12870,7 @@ function addEventPoiMarkers(addToMap) {
         addToMap,
         targetArray: eventPoiMarkers,
     });
+    applyEventGroups();
 }
 
 // Feature marker fill, YAML-overridable via `feature_color`.
@@ -13876,6 +14007,24 @@ function setupFloatingChrome() {
             _onPoiToggleChange(type);
         }, t.defaultVisibleName, !!t.proximity);
     }
+    // Event groups: one row each, in the build's order. Names come from
+    // the event's file, so they are only ever set as text.
+    const groupSection = document.getElementById("event-groups-section");
+    CONFIG.eventGroups.filter((g) => !g.forced).forEach(({ name }, i) => {
+        const row = document.createElement("div");
+        row.className = "opt-row opt-toggle-row";
+        row.id = `toggle-event-group-${i}`;
+        row.innerHTML = '<span class="opt-toggle-row-label"></span>'
+            + '<button type="button" class="opt-toggle-pill" role="switch">'
+            + '<span class="opt-toggle-pill-opt">On</span>'
+            + '<span class="opt-toggle-pill-opt">Off</span></button>';
+        row.querySelector(".opt-toggle-row-label").textContent = name;
+        row.querySelector(".opt-toggle-pill").setAttribute("aria-label", name);
+        groupSection.querySelector(".opt-section-body").append(row);
+        wirePeekToggle(row.id, eventGroupKey(name), eventGroupOn(name),
+            (on) => setEventGroup(name, on));
+        groupSection.classList.remove("hidden");
+    });
     // Built whenever the map can show exposure points, whatever the
     // row's state right now: the row's hidden and Off states hide the
     // legend with it, and a row hidden at setup can come back (a stale
@@ -15805,8 +15954,8 @@ function rebuildBasemapLayers() {
     map.setStyle(newStyle, { diff: true });
 
     placeTerrainLayers();
-    // The zones come back with the other overlays above, so this adds
-    // nothing unless the rebuild lost them.
+    // The zones come back with the other overlays above, group filters
+    // included, so this adds only what the rebuild lost.
     addEventShapeLayers();
 
     // Re-promote basemap labels above trail layers after style rebuild

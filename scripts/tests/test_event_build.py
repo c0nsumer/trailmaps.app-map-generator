@@ -107,6 +107,17 @@ def test_config_carries_the_groups(built):
         {"name": "Marshals", "on": False, "forced": False}]
 
 
+def test_a_forced_group_ships_as_forced(tmp_path):
+    config = yaml.safe_load(FIXTURE_YAML.read_text(encoding="utf-8"))
+    config["osm_file"] = str(FIXTURE_YAML.with_name("event_fixture.osm"))
+    config["event_mode"]["forced_groups"] = ["Marshals"]
+    path = tmp_path / "event.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    assert _config(Path(_build_map(path, tmp_path)))["eventGroups"] == [
+        {"name": "Infield", "on": True, "forced": False},
+        {"name": "Marshals", "on": False, "forced": True}]
+
+
 def test_event_geojson_is_precached(built):
     sw = (built / "sw.js").read_text(encoding="utf-8")
     start = re.search(r"const SW_CONFIG = ", sw).end()

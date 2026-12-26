@@ -28,13 +28,20 @@ const SLUG = "event-fixture";
 const GROUPS = ["Infield", "Marshals"];
 const out = { errors: [], crashed: {} };
 
+const booted = (page) => page.waitForFunction(
+  () => typeof laneLayer !== "undefined" && laneLayer && map && map.loaded() && poiIndex.length > 0,
+  null, { timeout: 30000 });
+
 // Opens the map with each group's stored state from `groups` (every group
 // on unless a scenario says otherwise) and waits for boot. `addPoints`
 // and `addShapes` are extra features appended to pois.geojson and
-// event.geojson on their way to the page. `before` gets the page ahead
-// of its first navigation.
+// event.geojson on their way to the page, and `mapGroup` renames the
+// group of every feature in both files. `eventGroups` replaces the list
+// the build wrote into CONFIG. `before` gets the page ahead of its first
+// navigation.
 async function open({ groups = Object.fromEntries(GROUPS.map((g) => [g, true])),
-                      addPoints = [], addShapes = [], before = null, path = "",
+                      addPoints = [], addShapes = [], mapGroup = null,
+                      eventGroups = null, before = null, path = "",
                       ...contextOpts } = {}) {
   const context = await browser.newContext({
     serviceWorkers: "block", viewport: PHONE, ...contextOpts,
@@ -48,19 +55,30 @@ async function open({ groups = Object.fromEntries(GROUPS.map((g) => [g, true])),
   page.on("pageerror", (e) => out.errors.push(String(e && e.message ? e.message : e)));
   for (const [pattern, extra] of [
     [/\/pois\.geojson/, addPoints], [/\/event\.geojson/, addShapes]]) {
-    if (!extra.length) continue;
+    if (!extra.length && !mapGroup) continue;
     await page.route(pattern, async (route) => {
       const response = await route.fetch();
       const collection = await response.json();
+      if (mapGroup) {
+        for (const f of collection.features) f.properties.group = mapGroup(f.properties.group || "");
+      }
       collection.features.push(...extra);
       await route.fulfill({ json: collection });
     });
   }
+  if (eventGroups) {
+    await page.route(/\/app\.js/, async (route) => {
+      const response = await route.fetch();
+      const src = await response.text();
+      const list = /(eventGroups["']?\s*:\s*)\[[^\]]*\]/;
+      if (!list.test(src)) throw new Error("no eventGroups in the built app.js");
+      await route.fulfill({ response,
+        body: src.replace(list, (_, key) => key + JSON.stringify(eventGroups)) });
+    });
+  }
   if (before) await before(page);
   await page.goto(url + path, { waitUntil: "load" });
-  await page.waitForFunction(
-    () => typeof laneLayer !== "undefined" && laneLayer && map && map.loaded(),
-    null, { timeout: 30000 });
+  await booted(page);
   const close = page.locator("#welcome-modal-close");
   if (await close.waitFor({ state: "visible", timeout: 2000 }).then(() => true, () => false)) {
     await close.click();
@@ -380,6 +398,246 @@ scenario("no shapes", async () => {
   const popups = await tap(page, PARKING);
   const r = { noShapes: { ...await shapeState(page), flipped, requests, popups,
     queries: await page.evaluate(() => window.__queries) } };
+  await context.close();
+  return r;
+});
+
+// Everything a group controls, read in one look at the infield.
+const INFIELD = [(TENTS[0] + PARKING[0]) / 2, TENTS[1]];
+async function groupState(page) {
+  await lookAt(page, INFIELD, 17);
+  return page.evaluate(() => {
+    const drawn = (layer) => [...new Set(
+      map.queryRenderedFeatures({ layers: [layer] }).map((f) => f.properties.name))].sort();
+    const section = document.getElementById("event-groups-section");
+    return {
+      mounted: eventPoiMarkers.map((m) => m.getElement())
+        .filter((el) => el.isConnected).map((el) => el.getAttribute("aria-label")).sort(),
+      zonesRendered: drawn("event-zone-fill"),
+      outlinesRendered: drawn("event-zone-outline"),
+      zoneLabels: drawn("event-zone-label"),
+      linesRendered: drawn("event-line"),
+      sectionHidden: getComputedStyle(section).display === "none",
+      rows: [...section.querySelectorAll(".opt-toggle-row-label")].map((el) => el.textContent),
+      on: [...section.querySelectorAll(".opt-toggle-pill")].map((el) => el.getAttribute("aria-checked")),
+      pillLabels: [...section.querySelectorAll(".opt-toggle-pill")].map((el) => el.getAttribute("aria-label")),
+      stored: Object.fromEntries(Object.entries(localStorage)
+        .filter(([key]) => key.includes(".mtb.event."))),
+      hash: location.hash,
+    };
+  });
+}
+const mountedNames = (page) => page.evaluate(() => eventPoiMarkers.map((m) => m.getElement())
+  .filter((el) => el.isConnected).map((el) => el.getAttribute("aria-label")).sort());
+
+const setOptions = (page, open) => page.evaluate((want) => {
+  const overlay = document.getElementById("options-overlay");
+  if (overlay.classList.contains("is-open") !== want) {
+    document.getElementById(want ? "toggle-options" : "options-close").click();
+  }
+}, open);
+const groupRow = (page, name) => page.locator("#event-groups-section .opt-toggle-row")
+  .filter({ has: page.getByText(name, { exact: true }) });
+
+// Flips a group the way a rider does: the row's own text, or the pill
+// from the keyboard.
+async function flipGroup(page, name, { keyboard = false } = {}) {
+  await setOptions(page, true);
+  const row = groupRow(page, name);
+  if (keyboard) {
+    await row.locator(".opt-toggle-pill").focus();
+    await page.keyboard.press("Space");
+  } else {
+    await row.locator(".opt-toggle-row-label").click();
+  }
+  await setOptions(page, false);
+}
+
+async function reload(page) {
+  await page.reload({ waitUntil: "load" });
+  await booted(page);
+}
+
+scenario("groups: first visit, toggles", async () => {
+  const { context, page } = await open({ groups: {} });
+  const r = { firstVisit: await groupState(page) };
+  await flipGroup(page, "Marshals");
+  r.afterToggle = await groupState(page);
+  await flipGroup(page, "Infield", { keyboard: true });
+  await reload(page);
+  r.afterToggleAndReload = await groupState(page);
+  await context.close();
+  return r;
+});
+
+scenario("groups: one off", async () => {
+  const { context, page } = await open({ groups: {}, colorScheme: "light" });
+  await lookAt(page, PARKING, 18);
+  const r = { popupsBeforeInfieldOff: await tap(page, PARKING) };
+  await flipGroup(page, "Infield");
+  r.popupsAfterInfieldOff = await page.locator(".maplibregl-popup").count();
+  r.infieldOff = await groupState(page);
+  await lookAt(page, PARKING, 18);
+  r.infieldOffTaps = [...await tap(page, PARKING), ...await tap(page, LANE)];
+  await page.evaluate(() => showColorScheme("dark"));
+  r.infieldOffDark = await groupState(page);
+  // A rebuild that lost some of the layers.
+  r.layersRestored = await page.evaluate((ids) => {
+    for (const id of ["event-zone-fill", "event-line", "event-zone-label"]) map.removeLayer(id);
+    addEventShapeLayers();
+    return ids.filter((id) => map.getLayer(id));
+  }, SHAPE_LAYERS);
+  r.infieldOffRestored = await groupState(page);
+  await flipGroup(page, "Infield");
+  r.infieldBackOn = await groupState(page);
+  await context.close();
+  return r;
+});
+
+// Marshals is off; ALPHA is one of its points. Each round picks it and
+// clears it another way.
+scenario("groups: search pick", async () => {
+  const { context, page } = await open({ groups: {},
+    addShapes: [zone(-83.1826, 42.8014, -83.1820, 42.8018, { name: "Marshal Tent", group: "Marshals" })] });
+  const pick = async (text) => {
+    await search(page, text);
+    await page.locator(".finder-row-poi").first().click();
+    await page.waitForFunction(
+      (name) => _highlightedPois[0]?.name.toLowerCase() === name, text);
+  };
+  const r = { searchPick: { mountedAfter: {} } };
+  const s = r.searchPick;
+  await pick("alpha");
+  s.mountedWhilePicked = await mountedNames(page);
+  const look = await groupState(page);
+  s.zonesWhilePicked = look.zonesRendered;
+  s.onWhilePicked = look.on;
+  await page.locator("#highlight-chip").click();
+  s.mountedAfterClear = await mountedNames(page);
+  s.zonesAfterClear = (await groupState(page)).zonesRendered;
+  await pick("alpha");
+  // The first press closes the info card if it has opened by now.
+  for (let i = 0; i < 3 && await page.evaluate(() => _highlightedPois.length > 0); i++) {
+    await page.keyboard.press("Escape");
+  }
+  s.mountedAfter.escape = await mountedNames(page);
+  await pick("alpha");
+  await pick("first aid");
+  s.mountedAfter.anotherPoint = await mountedNames(page);
+  await pick("alpha");
+  await page.evaluate(() => highlightRoute(Object.keys(CONFIG.routes)[0]));
+  s.mountedAfter.route = await mountedNames(page);
+  await page.evaluate(() => clearHighlight());
+  // Flipping the row under a pick: off keeps the picked point until the
+  // pick clears, on outlives it.
+  await pick("alpha");
+  await flipGroup(page, "Marshals");
+  await flipGroup(page, "Marshals");
+  s.mountedOffUnderPick = await mountedNames(page);
+  await flipGroup(page, "Marshals");
+  await page.evaluate(() => clearHighlight());
+  s.mountedOnOutlivesPick = await mountedNames(page);
+  await flipGroup(page, "Marshals");
+  s.mountedOffAgain = await mountedNames(page);
+  await context.close();
+
+  // A pick alone, with no row touched, stores nothing.
+  const fresh = await open({ groups: {} });
+  await search(fresh.page, "alpha");
+  await fresh.page.locator(".finder-row-poi").first().click();
+  await fresh.page.waitForFunction(() => _highlightedPois.length > 0);
+  s.shareHash = await fresh.page.evaluate(() => new URL(buildShareUrl()).hash);
+  await fresh.page.evaluate(() => clearHighlight());
+  s.storedAfter = (await groupState(fresh.page)).stored;
+  await fresh.context.close();
+  return r;
+});
+
+scenario("groups: links", async () => {
+  const r = {};
+  let { context, page } = await open({ groups: {}, path: "#groups=Marshals" });
+  let state = await groupState(page);
+  r.groupsLink = { ...state, hashAfter: state.hash };
+  await reload(page);
+  r.groupsLink.mountedAfterReload = await mountedNames(page);
+  await context.close();
+
+  // Infield was turned off on an earlier visit; the link turns it on.
+  // Then the same tab is handed another link.
+  ({ context, page } = await open({ groups: {} }));
+  await flipGroup(page, "Infield");
+  const reopened = page.waitForEvent("load");
+  await page.evaluate(() => { location.hash = "#groups=Infield"; });
+  await reopened;
+  await booted(page);
+  r.linkInAnOpenTab = await groupState(page);
+  await context.close();
+
+  ({ context, page } = await open({ groups: {},
+    path: "#groups=Infield,Marshals&share=15/42.8/-83.18" }));
+  r.groupsAndShare = {
+    zoom: await page.evaluate(() => map.getZoom()),
+    center: await page.evaluate(() => map.getCenter().toArray()),
+    mounted: await mountedNames(page),
+  };
+  r.shareUrlWithMarshalsOn = await page.evaluate(() => buildShareUrl());
+  await context.close();
+
+  // A group that is gone and an escape cut short, ahead of a view.
+  const errors = [];
+  ({ context, page } = await open({ groups: { Gone: true },
+    path: "#groups=Gone,%E0%A4%A,Marshals&share=15/42.8/-83.18",
+    before: (p) => p.on("pageerror", (e) => errors.push(String(e))) }));
+  r.staleGroup = { zoom: await page.evaluate(() => map.getZoom()), ...await groupState(page), errors };
+  await context.close();
+  return r;
+});
+
+scenario("groups: a hostile name", async () => {
+  const name = "Food & Drink, 50% <b>";
+  const build = { groups: {}, mapGroup: (g) => (g === "Marshals" ? name : g),
+    eventGroups: [{ name: "Infield", on: true, forced: false }, { name, on: false, forced: false }] };
+  let { context, page } = await open(build);
+  const before = await mountedNames(page);
+  await flipGroup(page, name);
+  const r = { hostileName: { before, ...await page.evaluate(() => {
+    const label = document.querySelectorAll("#event-groups-section .opt-toggle-row-label")[1];
+    return { rowLabel: label.textContent, rowHasChildElements: label.childElementCount > 0,
+      shareHash: new URL(buildShareUrl()).hash };
+  }) } };
+  await reload(page);
+  r.hostileName.mountedAfterReload = await mountedNames(page);
+  await context.close();
+  ({ context, page } = await open({ ...build, path: r.hostileName.shareHash }));
+  r.hostileName.mountedFromItsOwnShareLink = (await mountedNames(page)).includes("ALPHA");
+  await context.close();
+  return r;
+});
+
+scenario("groups: none to toggle", async () => {
+  const r = {};
+  let { context, page } = await open({ groups: {}, mapGroup: () => "", eventGroups: [] });
+  r.noGroups = { ...await groupState(page), shareHash: await page.evaluate(
+    () => new URL(buildShareUrl()).hash) };
+  await context.close();
+  // Off in storage, from before the curator forced them.
+  ({ context, page } = await open({ groups: { Infield: false, Marshals: false },
+    eventGroups: GROUPS.map((name) => ({ name, on: false, forced: true })) }));
+  const state = await groupState(page);
+  r.onlyForced = { ...state, shareHash: await page.evaluate(() => new URL(buildShareUrl()).hash),
+    allMounted: await page.evaluate(() => eventPoiMarkers.every((m) => m.getElement().isConnected)) };
+  await context.close();
+  return r;
+});
+
+// A file that parses but is not what the build writes.
+scenario("malformed shapes", async () => {
+  const { context, page } = await open({ addShapes: [
+    { type: "Feature", geometry: null, properties: { shape: "zone", group: "" } }] });
+  await page.evaluate(() => showColorScheme("dark"));
+  await lookAt(page, PARKING, 18);
+  const r = { malformedShapes: { ...await shapeState(page), rows: await page.evaluate(
+    () => document.querySelectorAll("#event-groups-section .opt-toggle-row").length) } };
   await context.close();
   return r;
 });

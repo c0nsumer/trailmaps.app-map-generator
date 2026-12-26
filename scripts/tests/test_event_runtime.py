@@ -1,5 +1,6 @@
 """The event fixture in headless Chromium: how event points, zones, and
-lines draw, what a tap on them answers, and how Search finds the points.
+lines draw, what a tap on them answers, how Search finds the points, and
+how groups turn on and off.
 
 One driver run (event_runtime.mjs) observes everything; each test here
 judges one behavior from its observations. Skips under the same
@@ -258,3 +259,137 @@ def test_a_map_without_shapes_does_nothing_new(seen):
     assert plain["flipped"]
     assert plain["requests"] == [] and plain["queries"] == 0
     assert not plain["source"] and plain["layers"] == [] and plain["popups"] == []
+
+
+EVERY_POINT = ["ALPHA", "BRAVO", "First Aid", "Mystery", "Start", "Toilets"]
+WITHOUT_MARSHALS = ["First Aid", "Mystery", "Start", "Toilets"]
+WITHOUT_INFIELD = ["ALPHA", "BRAVO", "Mystery", "Start"]
+STORED = "event-fixture.mtb.event.group."
+
+
+def _draws_nothing(state):
+    return [state[k] for k in (
+        "zonesRendered", "outlinesRendered", "zoneLabels", "linesRendered")] == [[], [], [], []]
+
+
+def test_first_visit_shows_default_groups_only(seen):
+    v = seen["firstVisit"]
+    assert v["rows"] == v["pillLabels"] == ["Infield", "Marshals"]
+    assert v["sectionHidden"] is False
+    assert v["on"] == ["true", "false"]
+    assert v["mounted"] == WITHOUT_MARSHALS  # Start and Mystery have no group
+    assert v["zonesRendered"] == ["Closed Parking", "Team Tents"]
+    assert v["linesRendered"] == ["Start/Finish lane"]
+    assert v["stored"] == {}
+
+
+def test_a_toggle_persists_across_a_reload(seen):
+    assert seen["afterToggle"]["mounted"] == EVERY_POINT
+    after = seen["afterToggleAndReload"]
+    assert after["mounted"] == WITHOUT_INFIELD
+    assert after["on"] == ["false", "true"]
+    assert after["stored"] == {STORED + "Marshals": "true", STORED + "Infield": "false"}
+
+
+def test_turning_a_group_off_hides_its_zones_and_lines(seen):
+    assert _draws_nothing(seen["infieldOff"])
+    assert "First Aid" not in seen["infieldOff"]["mounted"]
+    back = seen["infieldBackOn"]
+    assert back["zonesRendered"] == ["Closed Parking", "Team Tents"]
+    assert back["zoneLabels"] == ["Team Tents"] and "First Aid" in back["mounted"]
+
+
+def test_a_hidden_shape_does_not_answer_a_tap(seen):
+    assert seen["infieldOffTaps"] == []
+
+
+def test_a_card_closes_with_its_group(seen):
+    assert [p["title"] for p in seen["popupsBeforeInfieldOff"]] == ["Closed Parking"]
+    assert seen["popupsAfterInfieldOff"] == 0
+
+
+def test_a_group_stays_off_across_a_scheme_switch(seen):
+    assert _draws_nothing(seen["infieldOffDark"])
+
+
+def test_lost_shape_layers_come_back_with_the_group_still_off(seen):
+    assert seen["layersRestored"] == SHAPE_LAYERS
+    assert _draws_nothing(seen["infieldOffRestored"])
+
+
+def test_a_search_pick_shows_an_off_group_until_cleared(seen):
+    s = seen["searchPick"]
+    assert s["mountedWhilePicked"] == EVERY_POINT
+    assert "Marshal Tent" in s["zonesWhilePicked"] and "Marshal Tent" not in s["zonesAfterClear"]
+    # The row still tells the rider's own choice.
+    assert s["onWhilePicked"] == ["true", "false"]
+    assert s["mountedAfterClear"] == WITHOUT_MARSHALS
+    assert s["mountedAfter"] == dict.fromkeys(
+        ["escape", "anotherPoint", "route"], WITHOUT_MARSHALS)
+    assert s["storedAfter"] == {}
+    # Nor does the pick claim the group is on in a link.
+    assert s["shareHash"].startswith("#groups=Infield&share=")
+
+
+def test_a_toggle_under_a_search_pick(seen):
+    s = seen["searchPick"]
+    assert "ALPHA" in s["mountedOffUnderPick"]
+    assert "ALPHA" in s["mountedOnOutlivesPick"]
+    assert "ALPHA" not in s["mountedOffAgain"]
+
+
+def test_a_groups_link_turns_groups_on_and_saves_them(seen):
+    g = seen["groupsLink"]  # no camera in the link
+    assert g["mounted"] == EVERY_POINT  # added to the default
+    assert g["on"] == ["true", "true"]
+    assert g["stored"] == {STORED + "Marshals": "true"}
+    assert g["hashAfter"] == "" and g["mountedAfterReload"] == g["mounted"]
+
+
+def test_a_groups_link_works_in_a_tab_already_on_the_map(seen):
+    g = seen["linkInAnOpenTab"]
+    assert g["mounted"] == WITHOUT_MARSHALS and g["hash"] == ""
+    assert g["stored"] == {STORED + "Infield": "true"}
+
+
+def test_a_groups_link_can_carry_a_share_view(seen):
+    g = seen["groupsAndShare"]
+    assert abs(g["zoom"] - 15) < 0.01 and g["mounted"] == EVERY_POINT
+    assert g["center"] == pytest.approx([-83.18, 42.8], abs=0.001)
+
+
+def test_share_carries_the_groups_that_are_on(seen):
+    assert seen["shareUrlWithMarshalsOn"].split("#")[1].startswith(
+        "groups=Infield,Marshals&share=")
+
+
+def test_an_unknown_group_in_a_link_or_in_storage_is_ignored(seen):
+    u = seen["staleGroup"]
+    assert u["rows"] == ["Infield", "Marshals"] and u["errors"] == []
+    # The rest of the link still counts.
+    assert u["mounted"] == EVERY_POINT and abs(u["zoom"] - 15) < 0.01
+
+
+def test_a_hostile_group_name_round_trips(seen):
+    h = seen["hostileName"]
+    assert h["rowLabel"] == "Food & Drink, 50% <b>" and h["rowHasChildElements"] is False
+    assert "ALPHA" not in h["before"] and "ALPHA" in h["mountedAfterReload"]
+    assert h["shareHash"].startswith(
+        "#groups=Infield,Food%20%26%20Drink%2C%2050%25%20%3Cb%3E&share=")
+    assert h["mountedFromItsOwnShareLink"] is True
+
+
+def test_no_groups_means_no_event_section(seen):
+    plain, forced = seen["noGroups"], seen["onlyForced"]
+    for state in (plain, forced):
+        assert state["sectionHidden"] is True and state["rows"] == []
+        assert state["mounted"] == EVERY_POINT
+        assert state["zonesRendered"] == ["Closed Parking", "Team Tents"]
+        assert state["shareHash"].startswith("#share=")
+    assert forced["allMounted"] is True
+
+
+def test_a_malformed_shapes_file_leaves_the_map_working(seen):
+    bad = seen["malformedShapes"]
+    assert not bad["source"] and bad["layers"] == []
+    assert bad["markers"] == 6 and bad["rows"] == 2

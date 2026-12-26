@@ -583,7 +583,8 @@
                 </button>
             </div>
             <div class="options-overlay-body">
-            <!-- Trails, then Places. Between them every layer-visibility toggle, the
+            <!-- Trails, then Event (only on a map with event groups), then
+                 Places. Between them every layer-visibility toggle, the
                  Labels segmented control, Season cycle, Emergency Access
                  toggle, Toilets and Drinking Water - one unified group of
                  "what's painted on the map." -->
@@ -709,6 +710,16 @@
                     </div>
 
                 </div>
+            </section>
+
+            <!-- Event: one row per event group, built by app.js, which
+                 shows the section once it has a row. Apart from Places
+                 because a group holds zones and lines as well as points. -->
+            <section class="opt-section hidden" id="event-groups-section">
+                <h3 class="opt-section-header">
+                    <span class="opt-section-title">Event</span>
+                </h3>
+                <div class="opt-section-body"></div>
             </section>
 
             <!-- Places: the point layers, apart from the Trails group
