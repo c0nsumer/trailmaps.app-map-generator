@@ -3,16 +3,20 @@ courses, points, zones, lines, and groups the build works from."""
 
 import copy
 import os
+import re
+from pathlib import Path
 
 import event_relation
 import pytest
 from basemap_paths import local_file_ways
 from conftest import MINIMAL_CONFIG, inject_config
 from osm_parser import extract_pois, parse_osm_file, upload_policy
+from validate_config import EVENT_KINDS
 
 import build
 from build import load_config
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
 FIX = os.path.join(os.path.dirname(__file__), "event_fixture.osm")
 FIXTURE_YAML = os.path.join(os.path.dirname(__file__), "event_fixture.yaml")
 
@@ -500,3 +504,9 @@ def test_strays_warn_once(tmp_path, capsys):
         + _rel(-20, _member("relation", -3, "course"), type="event", ref="spring")))
     warned = [ln for ln in capsys.readouterr().out.splitlines() if "warn:" in ln]
     assert len(warned) == 1 and "Lost" in warned[0] and "Found" in warned[0]
+
+
+def test_runtime_kinds_match_the_schema():
+    src = (REPO_ROOT / "templates" / "app.js").read_text(encoding="utf-8")
+    block = re.search(r"const EVENT_KINDS = \{(.*?)\n\};", src, re.S).group(1)
+    assert tuple(re.findall(r"^\s{4}(\w+):", block, re.M)) == EVENT_KINDS

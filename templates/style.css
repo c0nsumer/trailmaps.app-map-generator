@@ -1825,7 +1825,7 @@ button.highlight-chip::after {
 
 /* Event-mode POI swatch - matches the on-map .event-poi-marker
  * background (saturated red, configurable via event_mode.poi_color
- * → --event-poi-color). White flag glyph inside. Same border
+ * → --event-poi-color). White kind glyph inside. Same border
  * treatment as the other POI swatches. */
 .event-swatch {
     background: var(--event-poi-color, #d32f2f);
@@ -2650,6 +2650,21 @@ button.highlight-chip::after {
     pointer-events: none;
 }
 
+/* A `kind=location` event point: its name in a bordered label, no chip
+ * and no glyph, since the name is the whole message. It keeps
+ * .poi-marker for the border, shadow, and search highlight, and takes
+ * the sheet's colors so dozens of them read as labels and not as chips.
+ * No `position` here, for the reason above .event-poi-marker. */
+.event-location-callout {
+    width: auto;
+    height: auto;
+    padding: 3px 6px;
+    background: var(--sheet-bg-solid);
+    border-color: var(--event-poi-color, #d32f2f);
+    color: var(--sheet-text);
+    font-size: var(--poi-marker-font-text-tight);
+    white-space: nowrap;
+}
 
 /* Description line under the popup-title for event POIs. Smaller
  * than the title, slightly muted, line-wraps cleanly inside the

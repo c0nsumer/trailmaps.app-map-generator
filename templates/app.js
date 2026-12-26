@@ -3730,7 +3730,7 @@ let highlight = null; // { kind: "route"|"rating", key: string } | null
 // Indexes derived once at startup
 let routeIndex = []; // [{ id, name, color, summer, winter, emergency, isCustom, distanceM }]
 let trailIndex = []; // [{ name, routeIds: [string] }]
-let poiIndex = [];   // [{ uid, type, name, lng, lat, ref }]
+let poiIndex = [];   // [{ uid, type, name, lng, lat, ref }], plus kind and group on event points
 // Active filter for the search overlay: "all" | "route" | "trail" | "poi".
 // Defaults to "all". Updated by chip clicks; consumed by rebuildFinderList.
 let currentSearchFilter = "all";
@@ -10783,6 +10783,7 @@ function highlightPoiSet(pois, label) {
         // Trail markers show their own chip ("23") when the whole set
         // shares it; mixed labels keep the generic "#".
         markerLabel: sharedTrailMarkerLabel(pois),
+        eventKind: sharedEventKind(pois),
         stats: "",
     });
 }
@@ -10949,7 +10950,7 @@ function keyCardFlyOffset(pad) {
     return [(p.left - p.right) / 2, (p.top - p.bottom) / 2];
 }
 
-function showHighlightChip({ label, color, stats, line, glyph, glyphFreeride, poiType, markerLabel }) {
+function showHighlightChip({ label, color, stats, line, glyph, glyphFreeride, poiType, markerLabel, eventKind }) {
     const chip = document.getElementById("highlight-chip");
     if (!chip) return;
     const swatch = chip.querySelector(".highlight-chip-swatch");
@@ -10982,7 +10983,7 @@ function showHighlightChip({ label, color, stats, line, glyph, glyphFreeride, po
             next = document.createElement("span");
             next.className = "highlight-chip-swatch is-poi layer-swatch";
             next.setAttribute("aria-hidden", "true");
-            poiSwatchContent(next, poiType, markerLabel);
+            poiSwatchContent(next, poiType, markerLabel, eventKind);
         } else {
             next = document.createElement("span");
             next.className = "highlight-chip-swatch";
@@ -11906,7 +11907,11 @@ function buildPoiIndex() {
         // suppress the "unnamed cluster" row when a category-group
         // covers it (otherwise the rider sees two same-labeled
         // "Toilets (× N)" rows with no way to tell them apart).
-        let name = props.name || "";
+        // A nameless event point goes by its kind ("Water"), which does
+        // not count as synthesized: the category row says "Event
+        // Markers", so it does not cover for a dropped "Water" row.
+        const isEvent = type === POI.EVENT;
+        let name = isEvent ? eventPointName(props) : props.name || "";
         let synthesized = false;
         // Bare ref, no "Marker" prefix: the row's meta label already
         // says "trail marker", and this matches the on-map bubble.
@@ -11927,6 +11932,7 @@ function buildPoiIndex() {
             lng: coords[0],
             lat: coords[1],
             ref: props.ref || "",
+            ...(isEvent && { kind: props.kind || "", group: props.group || "" }),
         });
     }
     // {numeric:true} so synthesized names like "Marker 2" sort before
@@ -12034,10 +12040,10 @@ function directionsLink(coords, directionsUrl) {
 // may be clipped to fit the shape, the spoken name shouldn't be.
 // Event markers are curator-named race fixtures, so the name alone.
 function poiMarkerAriaLabel(poiType, props) {
+    if (poiType === POI.EVENT) return eventPointName(props) || "Event marker";
     const name = poiType === POI.TRAIL_MARKER
         ? (props.ref || props.name)
         : props.name;
-    if (poiType === POI.EVENT) return name || "Event marker";
     if (poiType === POI.EXPOSURE) {
         return `Exposure point: ${name} if falling off ${props.trail || "the trail"}`;
     }
@@ -12047,7 +12053,7 @@ function poiMarkerAriaLabel(poiType, props) {
 
 function createPoiMarkers({ poiType, className, labelFn, contentFn,
                             popupHtmlFn, popupMaxWidth, popupClass,
-                            anchor = "center", offset = [0, 0],
+                            anchorFn = () => "center", offset = [0, 0],
                             addToMap, targetArray }) {
     const features = poisData.features.filter((f) => f.properties.poi_type === poiType);
     for (const feature of features) {
@@ -12070,7 +12076,7 @@ function createPoiMarkers({ poiType, className, labelFn, contentFn,
         el.setAttribute("aria-label", poiMarkerAriaLabel(poiType, props));
         el.setAttribute("role", popupHtmlFn ? "button" : "img");
 
-        const marker = new maplibregl.Marker({ element: el, anchor, offset }).setLngLat(coords);
+        const marker = new maplibregl.Marker({ element: el, anchor: anchorFn(props), offset }).setLngLat(coords);
 
         if (popupHtmlFn) {
             // focusAfterOpen: false. MapLibre's default moves focus into
@@ -12291,7 +12297,57 @@ const POI_GLYPHS = {
 // --poi-marker-svg-size) and paints white on its chip, a swatch passes
 // its 14 px size and paints currentColor.
 function poiGlyphSvg(type, attrs) {
-    return `<svg viewBox="0 0 24 24" ${attrs} aria-hidden="true"><path d="${POI_GLYPHS[type].path}"/></svg>`;
+    return glyphSvg(POI_GLYPHS[type].path, attrs);
+}
+
+function glyphSvg(path, attrs) {
+    return `<svg viewBox="0 0 24 24" ${attrs} aria-hidden="true"><path d="${path}"/></svg>`;
+}
+
+// What an event point is, from its `kind`: its glyph (an mdi icon, as in
+// POI_GLYPHS), and the label Search matches and a nameless point goes
+// by. The names and their order are validate_config.EVENT_KINDS (a test
+// holds the two together).
+const EVENT_KINDS = {
+    // mdi:flag-variant
+    start: { label: "Start", path: "M6,3A1,1 0 0,1 7,4V4.88C8.06,4.44 9.5,4 11,4C14,4 14,6 16,6C19,6 20,4 20,4V12C20,12 19,14 16,14C13,14 13,12 11,12C8,12 7,14 7,14V21H5V4A1,1 0 0,1 6,3Z" },
+    // mdi:flag-checkered
+    finish: { label: "Finish", path: "M14.4,6H20V16H13L12.6,14H7V21H5V4H14L14.4,6M14,14H16V12H18V10H16V8H14V10L13,8V6H11V8H9V6H7V8H9V10H7V12H9V10H11V12H13V10L14,12V14M11,10V8H13V10H11M14,10H16V12H14V10Z" },
+    // mdi:food-apple
+    aid: { label: "Aid Station", path: "M20,10C22,13 17,22 15,22C13,22 13,21 12,21C11,21 11,22 9,22C7,22 2,13 4,10C6,7 9,7 11,8V5C5.38,8.07 4.11,3.78 4.11,3.78C4.11,3.78 6.77,0.19 11,5V3H13V8C15,7 18,7 20,10Z" },
+    water: { label: "Water", path: POI_GLYPHS[POI.DRINKING_WATER].path },
+    toilet: { label: "Toilets", path: POI_GLYPHS[POI.TOILET].path },
+    // mdi:medical-bag
+    first_aid: { label: "First Aid", path: "M10,3L8,5V7H5C3.85,7 3.12,8 3,9L2,19C1.88,20 2.54,21 4,21H20C21.46,21 22.12,20 22,19L21,9C20.88,8 20.06,7 19,7H16V5L14,3H10M10,5H14V7H10V5M11,10H13V13H16V15H13V18H11V15H8V13H11V10Z" },
+    // mdi:parking
+    parking: { label: "Parking", path: "M13.2,11H10V7H13.2A2,2 0 0,1 15.2,9A2,2 0 0,1 13.2,11M13,3H6V21H10V15H13A6,6 0 0,0 19,9C19,5.68 16.31,3 13,3Z" },
+    // mdi:map-marker
+    location: { label: "Location", path: "M12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5M12,2A7,7 0 0,0 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9A7,7 0 0,0 12,2Z" },
+    // mdi:ticket-confirmation
+    token: { label: "Token", path: "M13,8.5H11V6.5H13V8.5M13,13H11V11H13V13M13,17.5H11V15.5H13V17.5M22,10V6C22,4.89 21.1,4 20,4H4A2,2 0 0,0 2,6V10C3.11,10 4,10.9 4,12A2,2 0 0,1 2,14V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V14A2,2 0 0,1 20,12A2,2 0 0,1 22,10Z" },
+    // mdi:food
+    food: { label: "Food", path: "M18.06 23H19.72C20.56 23 21.25 22.35 21.35 21.53L23 5.05H18V1H16.03V5.05H11.06L11.36 7.39C13.07 7.86 14.67 8.71 15.63 9.65C17.07 11.07 18.06 12.54 18.06 14.94V23M1 22V21H16.03V22C16.03 22.54 15.58 23 15 23H2C1.45 23 1 22.54 1 22M16.03 15C16.03 7 1 7 1 15H16.03M1 17H16V19H1V17Z" },
+    // mdi:information
+    info: { label: "Info", path: "M13,9H11V7H13M13,17H11V11H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z" },
+};
+
+// The kind's glyph, or the event flag for a point with no known kind.
+function eventKindGlyphSvg(kind, attrs) {
+    return glyphSvg((EVENT_KINDS[kind] || POI_GLYPHS[POI.EVENT]).path, attrs);
+}
+
+// "" when the point has neither a name nor a kind; each surface then
+// supplies its own generic text.
+function eventPointName(props) {
+    return props.name || EVENT_KINDS[props.kind]?.label || "";
+}
+
+// The kind a set of POI index entries shares, or "" (the flag) when
+// they differ: a row that stands for a water stop and a toilet both
+// named "Main" must not claim to be either one.
+function sharedEventKind(pois) {
+    const kinds = new Set(pois.map((p) => p.kind || ""));
+    return kinds.size === 1 ? [...kinds][0] : "";
 }
 
 function addParkingMarkers(addToMap) {
@@ -12443,21 +12499,31 @@ function addBicycleRepairStationMarkers(addToMap) {
 // start / finish, aid stations, support vehicles, etc. The popup
 // shows the curator-supplied name + optional description so a tap
 // surfaces the context the rider needs ("Aid Station 1: water,
-// bananas, mechanic on site"). Distinct flag glyph + saturated red
-// (configurable via event_mode.poi_color → --event-poi-color)
+// bananas, mechanic on site"). The point's kind picks the glyph (a flag
+// without one); one saturated red for every kind (configurable via
+// event_mode.poi_color → --event-poi-color)
 // signals "race fixture, not OSM POI" at a glance.
 function addEventPoiMarkers(addToMap) {
     createPoiMarkers({
         poiType: POI.EVENT,
         className: "poi-marker event-poi-marker",
+        // A callout sits beside its point, its left edge on the spot.
+        anchorFn: (p) => (p.kind === "location" ? "left" : "center"),
         contentFn: (el, props) => {
+            // A location (a volunteer post, say) is known by its name
+            // alone, so the name is the whole marker.
+            if (props.kind === "location") {
+                el.classList.replace("event-poi-marker", "event-location-callout");
+                el.textContent = eventPointName(props);
+                return;
+            }
             // White on the event-poi colored chip, like every other
             // POI. The name label hangs below the chip via position:
             // absolute (see .event-poi-marker-label in style.css)
             // so it doesn't affect the chip's bounding box (the
             // marker still anchors at the coordinates correctly).
-            el.innerHTML = poiGlyphSvg(POI.EVENT, 'fill="#fff"')
-                + `<span class="event-poi-marker-label">${escapeHtml(props.name)}</span>`;
+            el.innerHTML = eventKindGlyphSvg(props.kind, 'fill="#fff"')
+                + `<span class="event-poi-marker-label">${escapeHtml(eventPointName(props))}</span>`;
         },
         popupHtmlFn: (p, coords) => {
             // Description appears below the name when present;
@@ -12465,7 +12531,7 @@ function addEventPoiMarkers(addToMap) {
             // even though they're curator-supplied (defense in
             // depth, copy-paste from external sources can carry
             // markup unintentionally).
-            let h = `<div class="popup-title">${escapeHtml(p.name || "Event Marker")}</div>`;
+            let h = `<div class="popup-title">${escapeHtml(eventPointName(p) || "Event Marker")}</div>`;
             if (p.description) {
                 h += `<div class="popup-description">${escapeHtml(p.description)}</div>`;
             }
@@ -14185,7 +14251,12 @@ function buildFinderList() {
             // highlights the bubble. If that confuses riders, render
             // named markers as `name (ref)` in the result row.
             return searchRank(p.name, q) >= 0 || typeLabel.includes(query)
-                || (p.ref != null && p.ref !== "" && searchRank(p.ref, q) >= 0);
+                || (p.ref != null && p.ref !== "" && searchRank(p.ref, q) >= 0)
+                // An event point also answers to its group and its
+                // kind: "marshals" lists every marshal's post, "aid"
+                // every aid station, whatever each one is named.
+                || (!!p.group && searchRank(p.group, q) >= 0)
+                || (!!p.kind && searchRank(EVENT_KINDS[p.kind]?.label || "", q) >= 0);
         })
                  : inScopePois);
 
@@ -14743,7 +14814,8 @@ function makePoiRow(p) {
     const swatch = document.createElement("span");
     swatch.className = "layer-swatch finder-row-poi-swatch";
     swatch.setAttribute("aria-hidden", "true");
-    poiSwatchContent(swatch, p.type, trailMarkerSwatchLabel(p));
+    poiSwatchContent(swatch, p.type, trailMarkerSwatchLabel(p),
+        sharedEventKind(p.isGroup ? p.members : [p]));
     row.appendChild(swatch);
 
     const name = document.createElement("span");
@@ -14783,7 +14855,8 @@ function makePoiRow(p) {
 // (text or SVG) that the on-map marker uses. `markerLabel` (trail
 // markers only) replaces the generic "#" with one marker's own text
 // (see trailMarkerSwatchLabel); omit it for the legend-style "#".
-function poiSwatchContent(el, type, markerLabel) {
+// `eventKind` (event points only) picks the glyph; without it, the flag.
+function poiSwatchContent(el, type, markerLabel, eventKind) {
     switch (type) {
         case "parking":
             el.classList.add("parking-swatch");
@@ -14840,12 +14913,12 @@ function poiSwatchContent(el, type, markerLabel) {
             el.innerHTML = poiGlyphSvg(POI.BICYCLE_REPAIR_STATION, 'width="14" height="14" fill="currentColor"');
             break;
         case "event":
-            // Same flag glyph as the on-map event-POI marker, so the
+            // Same glyph as the on-map event-POI marker, so the
             // rider's mental model is consistent: "the red flag I
             // tap in the search results is the red flag I see on the
-            // map."
+            // map." A location draws no glyph there; its row shows a pin.
             el.classList.add("event-swatch");
-            el.innerHTML = poiGlyphSvg(POI.EVENT, 'width="14" height="14" fill="currentColor"');
+            el.innerHTML = eventKindGlyphSvg(eventKind, 'width="14" height="14" fill="currentColor"');
             break;
     }
 }
