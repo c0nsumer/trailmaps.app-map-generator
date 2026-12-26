@@ -163,3 +163,15 @@ def test_fingerprint_changes_with_the_difficulty_scale():
     base = _trails_fetch_fingerprint(CONFIG)
     assert _trails_fetch_fingerprint(dict(CONFIG, difficulty_scale="itrs")) != base
     assert _trails_fetch_fingerprint(dict(CONFIG, difficulty_scale="imba")) == base
+
+
+def test_event_relation_is_in_the_fingerprint():
+    a = {"osm_file": "", "event_mode": {"relation": "race1"}}
+    b = {"osm_file": "", "event_mode": {"relation": "race2"}}
+    assert _trails_fetch_fingerprint(a) != _trails_fetch_fingerprint(b)
+
+
+def test_maps_without_an_event_relation_keep_their_fingerprint():
+    plain = {"relations": [1]}
+    assert _trails_fetch_fingerprint(plain) == _trails_fetch_fingerprint(
+        {"relations": [1], "event_mode": {"featured": [1]}})

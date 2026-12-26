@@ -89,6 +89,17 @@ def parse_osm_file(osm_path):
     return parsed
 
 
+def upload_policy(osm_path):
+    """The root element's ``upload`` attribute, or None without one.
+
+    Read apart from parse_osm_file, whose result has no place for it, and
+    stopped at the first element so a large file is not parsed twice.
+    """
+    with open(osm_path, "rb") as f:
+        _event, root = next(ET.iterparse(f, events=("start",)))
+        return root.get("upload")
+
+
 def _parse_osm_file(osm_path):
     tree = ET.parse(osm_path)
     root = tree.getroot()

@@ -129,6 +129,10 @@ def _trails_fetch_fingerprint(config):
         # Only for an existing file, so every Overpass map keeps the
         # fingerprint it already has and none refetches.
         inputs["osm_file_stat"] = [st.st_size, st.st_mtime_ns]
+    event_relation = (config.get("event_mode") or {}).get("relation")
+    if event_relation:
+        # Only when set, so every other map keeps the fingerprint it has.
+        inputs["event_relation"] = event_relation
     blob = json.dumps(inputs, sort_keys=True, default=str)
     return "trails-fp=" + hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
 

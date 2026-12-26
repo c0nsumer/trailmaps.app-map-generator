@@ -4,19 +4,35 @@ Its members' roles say what the event is made of: ``course`` and
 ``no_preride`` route relations, ``point`` nodes, ``zone`` and ``line``
 ways. This is the only module that knows those roles and their tags.
 
-Everything here is pure. A problem the build can carry on from goes in the
-result's ``warnings``; the rest raise EventRelationError.
+The parsing half is pure: a problem the build can carry on from goes in
+the result's ``warnings``, and the rest raise EventRelationError. The
+resolving half (resolve_into_config) turns the parsed event into config
+keys the build already understands, so the fetch, lanes, key, and
+event-mode passes need no event-relation case of their own.
 
 The file is not OSM canon and must never be uploaded.
 """
 
-from osm_parser import plain_css_color
+import copy
+import os
+import sys
+
+import console
+from osm_parser import (
+    detect_super_expansions,
+    parse_osm_file,
+    plain_css_color,
+    upload_policy,
+)
 from validate_config import EVENT_KINDS
 
 _ROUTE_ROLES = ("course", "no_preride")
 
 # The member type each drawn role takes.
 _DRAWN_ROLES = {"point": "node", "zone": "way", "line": "way"}
+
+# The dash of a way ridden on race day only, unless the config restyles it.
+NO_PRERIDE_DEFAULT = {"pattern": [2, 1], "cap": "butt", "colors": ["black", "red"]}
 
 
 class EventRelationError(Exception):
@@ -70,6 +86,12 @@ def _label(kind, ref, tags):
     return f"{kind} {ref} ({name})" if name else f"{kind} {ref}"
 
 
+def _group(tags):
+    # A trailing space typed in JOSM is invisible there and would make a
+    # second group with the same name.
+    return tags.get("group", "").strip()
+
+
 def _point(ref, node, warnings):
     lon, lat, tags = node
     kind = tags.get("kind", "")
@@ -85,7 +107,7 @@ def _point(ref, node, warnings):
         "kind": kind,
         "description": tags.get("description", ""),
         "directions": tags.get("directions") == "yes",
-        "group": tags.get("group", ""),
+        "group": _group(tags),
     }
 
 
@@ -109,7 +131,7 @@ def _zone(ref, way, nodes, warnings):
         "name": tags.get("name", ""),
         "color": plain_css_color(tags.get("colour")) or "",
         "description": tags.get("description", ""),
-        "group": tags.get("group", ""),
+        "group": _group(tags),
         "ring": ring,
     }
 
@@ -124,7 +146,7 @@ def _line(ref, way, nodes, warnings):
         "id": ref,
         "name": tags.get("name", ""),
         "color": plain_css_color(tags.get("colour")) or "",
-        "group": tags.get("group", ""),
+        "group": _group(tags),
         "coords": coords,
     }
 
@@ -204,18 +226,17 @@ def parse_event(parsed, selector):
     }
 
 
-def stray_event_objects(parsed, event):
+def stray_event_objects(parsed):
     """Hand-drawn nodes and ways that look like event pieces but are in no
     event relation: the JOSM slip of drawing one and not adding it.
 
-    Members of the file's other event relations are not strays, since one
-    venue file can hold more than one event.
+    Every event relation in the file counts, since one venue file can hold
+    more than one event. So does every member, whatever its role: one that
+    parse_event skipped already has a warning of its own.
     """
     nodes, ways, relations = parsed
-    used = {kind: set(ids) for kind, ids in event["member_ids"].items()}
+    used = {"node": set(), "way": set()}
     for rel in _event_relations(relations):
-        if rel["id"] == event["id"]:
-            continue
         for member in rel["members"]:
             if member["type"] in used:
                 used[member["type"]].add(member["ref"])
@@ -228,3 +249,119 @@ def stray_event_objects(parsed, event):
         if ref < 0 and looks and ref not in used[kind]:
             strays.append(f"{_label(kind, ref, tags)}: {looks}")
     return strays
+
+
+def event_groups(config):
+    """Every group name on the map: the relation's, then any that only
+    ``event_mode.pois`` uses, each in order of first appearance."""
+    names = list((config.get("_event") or {}).get("groups") or [])
+    names += [p.get("group") for p in (config.get("event_mode") or {}).get("pois") or []]
+    return list(dict.fromkeys(name for name in names if name))
+
+
+def _exit_with(message):
+    console.error(message)
+    sys.exit(1)
+
+
+def check_group_lists(config):
+    """Stop the build when default_groups or forced_groups names a group
+    the map doesn't have. The validator can't tell: it never opens the
+    .osm file."""
+    em = config.get("event_mode") or {}
+    groups = event_groups(config)
+    problems = []
+    for key in ("default_groups", "forced_groups"):
+        unknown = [name for name in em.get(key) or [] if name not in groups]
+        if unknown:
+            problems.append(f"event_mode.{key} names {', '.join(map(repr, unknown))}")
+    if problems:
+        _exit_with(f"{'; '.join(problems)}, but the map's groups are: "
+                   f"{', '.join(groups) or '(none)'}")
+
+
+def _with_new(existing, ids):
+    # dict.fromkeys keeps member order, and the curator's own ids first.
+    return list(dict.fromkeys([*(existing or []), *ids]))
+
+
+def _count(n, noun):
+    return f"{n} {noun}{'' if n == 1 else 's'}"
+
+
+def _summary(event, label):
+    kinds = {p["kind"] for p in event["points"] if p["kind"]}
+    parts = [
+        _count(len(event["courses"]), "course"),
+        f"{_count(len(event['points']), 'point')} ({_count(len(kinds), 'kind')})",
+        _count(len(event["zones"]), "zone"),
+    ]
+    if event["lines"]:
+        parts.append(_count(len(event["lines"]), "line"))
+    parts.append(_count(len(event["groups"]), "group"))
+    return f'Event "{label}": {", ".join(parts)}'
+
+
+def resolve_into_config(config):
+    """Read the event relation ``event_mode.relation`` names and fold its
+    routes into the config. Returns the event (see parse_event), or None
+    on a map without one.
+
+    Mutates ``config``, so it runs before anything that reads
+    ``relations``, the trails fingerprint included. The event is kept at
+    ``config["_event"]``, which also makes a second call a no-op: the
+    build and the standalone fetch entry points each call this.
+    """
+    em = config.get("event_mode")
+    if not isinstance(em, dict) or not em.get("relation"):
+        return None
+    if "_event" in config:
+        return config["_event"]
+
+    osm_file = config["osm_file"]
+    parsed = parse_osm_file(osm_file)
+    try:
+        event = parse_event(parsed, em["relation"])
+    except EventRelationError as e:
+        _exit_with(str(e))
+    label = event["ref"] or event["name"]
+
+    # Before the checks below: a skipped member is often why they fail.
+    for warning in event["warnings"]:
+        console.warn(warning)
+    strays = stray_event_objects(parsed)
+    if strays:
+        console.warn(f"tagged like event objects but in no event relation: {'; '.join(strays)}")
+    if upload_policy(osm_file) != "never":
+        console.warn(
+            f"{os.path.basename(osm_file)} is not marked upload='never'; the event relation "
+            "is private and must not be uploaded to OpenStreetMap")
+
+    route_ids = event["courses"] + event["no_preride"]
+    if not (route_ids or em.get("routes") or em.get("featured")):
+        _exit_with(
+            f'event relation "{label}" has no course member and the config features no other '
+            "route; event mode needs something to feature")
+
+    config["_event"] = event
+    check_group_lists(config)
+
+    config["relations"] = _with_new(config.get("relations"), route_ids)
+    em["featured"] = _with_new(em.get("featured"), route_ids)
+
+    if event["no_preride"]:
+        dashed = dict(config.get("dashed_relations") or {})
+        expansions = detect_super_expansions(event["no_preride"], parsed[2])
+        for rel_id in event["no_preride"]:
+            # The fetch replaces a super-relation with its routes, so a
+            # dash keyed by the parent would reach nothing.
+            for leaf in expansions.get(rel_id) or [rel_id]:
+                if leaf not in dashed:
+                    dashed[leaf] = copy.deepcopy(
+                        {**NO_PRERIDE_DEFAULT, **(em.get("no_preride_style") or {})})
+        config["dashed_relations"] = dashed
+
+    msg = _summary(event, label)
+    console.step(msg, detail=True)
+    console.summary(msg)
+    return event

@@ -1,13 +1,17 @@
 """The type=event relation in a hand-drawn .osm file, parsed into the
 courses, points, zones, lines, and groups the build works from."""
 
+import copy
 import os
 
 import event_relation
 import pytest
-from osm_parser import parse_osm_file
+from osm_parser import parse_osm_file, upload_policy
+
+from build import load_config
 
 FIX = os.path.join(os.path.dirname(__file__), "event_fixture.osm")
+FIXTURE_YAML = os.path.join(os.path.dirname(__file__), "event_fixture.yaml")
 
 
 def _event(selector="auto"):
@@ -91,7 +95,7 @@ def test_warnings_name_the_problem():
 
 def test_strays_are_listed():
     parsed = parse_osm_file(FIX)
-    assert any("Stray" in s for s in event_relation.stray_event_objects(parsed, _event()))
+    assert any("Stray" in s for s in event_relation.stray_event_objects(parsed))
 
 
 def test_auto_with_no_event_relation(tmp_path):
@@ -152,7 +156,7 @@ def test_zone_with_too_few_nodes(tmp_path):
     assert ev["groups"] == []
     # Still a member: it must not reach the basemap or be called a stray.
     assert ev["member_ids"]["way"] == {-10}
-    assert event_relation.stray_event_objects(parsed, ev) == []
+    assert event_relation.stray_event_objects(parsed) == []
 
 
 def test_zone_with_a_node_not_in_the_file(tmp_path):
@@ -177,5 +181,190 @@ def test_objects_of_another_event_are_not_strays(tmp_path):
                     "<tag k='kind' v='aid' /></node>"
                     + _rel(-20, type="event", ref="spring")
                     + _rel(-21, _member("node", -1, "point"), type="event", ref="fall"))
-    ev = event_relation.parse_event(parsed, "spring")
-    assert event_relation.stray_event_objects(parsed, ev) == []
+    assert event_relation.stray_event_objects(parsed) == []
+
+
+def test_a_skipped_member_is_not_a_stray(tmp_path):
+    # A role typo and a wrong member type: each already has its own warning.
+    parsed = _parse(tmp_path, "<node id='-1' lat='42.8' lon='-83.18'>"
+                    "<tag k='kind' v='aid' /></node>"
+                    + _way(-10, [-1], group="Infield")
+                    + _rel(-20, _member("node", -1, "pont") + _member("way", -10, "point"),
+                           type="event"))
+    assert event_relation.stray_event_objects(parsed) == []
+
+
+def test_group_names_are_stripped(tmp_path):
+    point = ("<node id='{}' lat='42.8' lon='-83.18'>"
+             "<tag k='kind' v='aid' /><tag k='group' v='{}' /></node>")
+    parsed = _parse(tmp_path, _nodes(-1, -2, -3)
+                    + point.format(-4, "Infield ") + point.format(-5, "  ")
+                    + _way(-10, [-1, -2, -3, -1], group=" Infield")
+                    + _way(-11, [-1, -2], group="Infield")
+                    + _rel(-20, _member("node", -4, "point") + _member("node", -5, "point")
+                           + _member("way", -10, "zone") + _member("way", -11, "line"),
+                           type="event"))
+    ev = event_relation.parse_event(parsed, "auto")
+    assert ev["groups"] == ["Infield"]
+    assert [p["group"] for p in ev["points"]] == ["Infield", ""]
+    assert ev["zones"][0]["group"] == ev["lines"][0]["group"] == "Infield"
+
+
+# ---- resolving the relation into the config ----
+
+def _resolved(**em):
+    config = load_config(FIXTURE_YAML)
+    config["event_mode"].update(em)
+    event_relation.resolve_into_config(config)
+    return config
+
+
+def _config_for(tmp_path, body, root="<osm version='0.6' upload='never'>", **em):
+    osm = tmp_path / "event.osm"
+    osm.write_text(f"{root}{body}</osm>")
+    return {"osm_file": str(osm), "event_mode": {"relation": "auto", **em}}
+
+
+def test_a_config_without_an_event_relation_is_untouched():
+    for config in ({"relations": [1]}, {"relations": [1], "event_mode": {"featured": [1]}}):
+        before = copy.deepcopy(config)
+        assert event_relation.resolve_into_config(config) is None
+        assert config == before
+
+
+def test_courses_become_featured_relations():
+    c = _resolved()
+    assert c["relations"] == [-101, -102, -103]
+    assert c["event_mode"]["featured"] == [-101, -102, -103]
+
+
+def test_ids_the_config_already_has_are_not_repeated(tmp_path):
+    config = _config_for(
+        tmp_path,
+        _rel(-1, type="route") + _rel(-2, type="route")
+        + _rel(-20, _member("relation", -2, "course") + _member("relation", -1, "course")
+               + _member("relation", -2, "course"), type="event"),
+        featured=["bonus"])
+    config["relations"] = [-1]
+    ev = event_relation.resolve_into_config(config)
+    assert config["relations"] == [-1, -2]
+    assert config["event_mode"]["featured"] == ["bonus", -2, -1]
+    assert ev["courses"] == [-2, -1, -2]
+
+
+def test_no_preride_gets_the_default_dash():
+    assert _resolved()["dashed_relations"][-103] == {
+        "pattern": [2, 1], "cap": "butt", "colors": ["black", "red"]}
+
+
+def test_no_preride_style_overrides_the_default():
+    c = _resolved(no_preride_style={"colors": ["white", "blue"]})
+    assert c["dashed_relations"][-103] == {
+        "pattern": [2, 1], "cap": "butt", "colors": ["white", "blue"]}
+
+
+def test_no_preride_dash_reaches_a_super_relations_routes(tmp_path):
+    config = _config_for(
+        tmp_path,
+        _rel(-1, type="route") + _rel(-2, type="route")
+        + _rel(-3, _member("relation", -1, "") + _member("relation", -2, ""), type="superroute")
+        + _rel(-20, _member("relation", -3, "no_preride"), type="event"))
+    config["dashed_relations"] = {-2: [4, 4]}
+    event_relation.resolve_into_config(config)
+    assert config["dashed_relations"] == {
+        -1: event_relation.NO_PRERIDE_DEFAULT, -2: [4, 4]}      # the curator's entry wins
+
+
+def test_resolving_twice_changes_nothing(capsys):
+    c = _resolved()
+    before = copy.deepcopy(c)
+    capsys.readouterr()
+    assert event_relation.resolve_into_config(c) is c["_event"]
+    assert c == before
+    assert capsys.readouterr().out == ""
+
+
+def test_nothing_to_feature_stops_the_build(tmp_path, capsys):
+    body = _rel(-20, type="event", ref="spring")
+    with pytest.raises(SystemExit):
+        event_relation.resolve_into_config(_config_for(tmp_path, body))
+    assert ('event relation "spring" has no course member and the config features no other '
+            "route; event mode needs something to feature") in capsys.readouterr().out
+    # A route the config features itself is enough.
+    event_relation.resolve_into_config(_config_for(tmp_path, body, featured=[5]))
+
+
+def test_a_bad_relation_stops_the_build(capsys):
+    with pytest.raises(SystemExit):
+        _resolved(relation="winter")
+    assert "ref=winter" in capsys.readouterr().out
+
+
+def test_unknown_group_name_stops_the_build(capsys):
+    with pytest.raises(SystemExit):
+        _resolved(default_groups=["Infeild"])
+    out = capsys.readouterr().out
+    assert "Infeild" in out and "Infield" in out and "Marshals" in out
+
+
+def test_groups_of_yaml_points_follow_the_relations():
+    c = _resolved(pois=[{"group": "Parking"}, {"group": "Infield"}, {}],
+                  forced_groups=["Parking"])
+    assert event_relation.event_groups(c) == ["Infield", "Marshals", "Parking"]
+
+
+def test_group_names_are_checked_without_a_relation(capsys):
+    from build import _event_mode_prepass
+
+    config = {"event_mode": {"featured": [1], "pois": [{"group": "Parking"}],
+                             "default_groups": ["Parking"]}}
+    _event_mode_prepass(config)
+    config["event_mode"]["forced_groups"] = ["Praking"]
+    with pytest.raises(SystemExit):
+        _event_mode_prepass(config)
+    out = capsys.readouterr().out
+    assert "Praking" in out and "Parking" in out
+
+
+def test_summary_line(capsys):
+    _resolved()
+    assert 'Event "race3-2027": 2 courses, 6 points (4 kinds), 2 zones, 1 line, 2 groups' \
+        in capsys.readouterr().out
+
+
+def test_summary_falls_back_to_the_name_and_drops_missing_lines(tmp_path, capsys):
+    event_relation.resolve_into_config(_config_for(
+        tmp_path, _rel(-1, type="route")
+        + _rel(-20, _member("relation", -1, "course"), type="event", name="Spring Race")))
+    out = capsys.readouterr().out
+    assert 'Event "Spring Race": 1 course,' in out and "line" not in out
+
+
+def test_upload_policy_reads_the_root_element(tmp_path):
+    assert upload_policy(FIX) == "never"
+    bare = tmp_path / "bare.osm"
+    bare.write_text("<osm version='0.6' />")
+    assert upload_policy(str(bare)) is None
+
+
+def test_missing_upload_never_warns(tmp_path, capsys):
+    text = "event_fixture.osm is not marked upload='never'"
+    _resolved()
+    assert text not in capsys.readouterr().out
+    with open(FIX, encoding="utf-8") as f:
+        source = f.read()
+    osm = tmp_path / "event_fixture.osm"
+    osm.write_text(source.replace(" upload='never'", ""), encoding="utf-8")
+    config = load_config(FIXTURE_YAML)
+    config["osm_file"] = str(osm)
+    event_relation.resolve_into_config(config)
+    assert text in capsys.readouterr().out
+
+
+def test_strays_warn_once(tmp_path, capsys):
+    stray = "<node id='{}' lat='42.8' lon='-83.18'><tag k='name' v='{}' /><tag k='kind' v='aid' /></node>"
+    event_relation.resolve_into_config(_config_for(
+        tmp_path, stray.format(-1, "Lost") + stray.format(-2, "Found") + _rel(-3, type="route")
+        + _rel(-20, _member("relation", -3, "course"), type="event", ref="spring")))
+    warned = [ln for ln in capsys.readouterr().out.splitlines() if "warn:" in ln]
+    assert len(warned) == 1 and "Lost" in warned[0] and "Found" in warned[0]

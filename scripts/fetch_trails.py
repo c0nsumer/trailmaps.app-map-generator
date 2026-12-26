@@ -26,6 +26,7 @@ from compute_route_stats import repeat_meters
 # full path-resolution path lives in build.py for the standard
 # pipeline).
 from config_io import load_config_for_fetch
+from event_relation import resolve_into_config
 from osm_parser import (
     extract_relations,
     extract_ways,
@@ -827,6 +828,8 @@ def fetch_trails(config_or_path, output_path, cache_dir="cache", refresh=False):
     """
     config = (config_or_path if isinstance(config_or_path, dict)
               else load_config_for_fetch(config_or_path))
+    # Already done in a build; a standalone run needs the courses too.
+    resolve_into_config(config)
     source_ids = list(config.get("relations") or [])
     if not source_ids:
         # No OSM relations. A race/event or route-only map supplies its
@@ -839,7 +842,7 @@ def fetch_trails(config_or_path, output_path, cache_dir="cache", refresh=False):
         console.error(
             "config must specify `relations:` (a non-empty list of "
             "OSM relation IDs) or supply `custom_routes` / "
-            "`event_mode.routes` geometry."
+            "`event_mode.routes` / `event_mode.relation` geometry."
         )
         sys.exit(1)
     # Discard outcomes from any earlier query so the summary below describes this fetch only.

@@ -24,6 +24,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -71,26 +72,44 @@ def _wait_for_port(port, proc, timeout=15):
     return False
 
 
-def _build_example(tmp_path):
+def _run_build(config_path, out_dir, cache_dir, *flags):
+    """Build a map in this process, without tiles; returns what it printed."""
     import console
-    from test_shipped_outputs import _seed_cache
 
     import build
+
+    printed = io.StringIO()
+    # A dead proxy fails any network attempt, so a pass proves the build
+    # ran offline.
+    dead_proxy = dict.fromkeys(
+        ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"), "http://127.0.0.1:9")
+    try:
+        with mock.patch.dict(os.environ, dead_proxy), contextlib.redirect_stdout(printed):
+            build.main([
+                str(config_path), "--output-dir", out_dir, "--cache-dir", cache_dir,
+                "--no-basemap", "--no-terrain", "--no-minify", "--no-precompress",
+                *flags,
+            ])
+    finally:
+        console.set_verbosity()
+    return printed.getvalue()
+
+
+def _build_map(config_path, tmp_path):
+    """Build a map into tmp_path/out from a cache seeded in tmp_path/cache,
+    skipping the test when the repo has no warm cache to seed it from."""
+    from test_shipped_outputs import _seed_cache
 
     cache_dir = str(tmp_path / "cache")
     out_dir = str(tmp_path / "out")
     if not _seed_cache(cache_dir):
         pytest.skip("no warm cache for configs/example (build it once first)")
-    try:
-        with contextlib.redirect_stdout(io.StringIO()):
-            build.main([
-                str(EXAMPLE), "--output-dir", out_dir, "--cache-dir", cache_dir,
-                "--no-basemap", "--no-terrain", "--no-minify", "--no-precompress",
-                "--quiet",
-            ])
-    finally:
-        console.set_verbosity()
+    _run_build(config_path, out_dir, cache_dir, "--quiet")
     return out_dir
+
+
+def _build_example(tmp_path):
+    return _build_map(EXAMPLE, tmp_path)
 
 
 def test_example_map_boots_headless(tmp_path):

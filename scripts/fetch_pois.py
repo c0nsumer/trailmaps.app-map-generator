@@ -20,6 +20,7 @@ import os
 import cli
 import console
 from config_io import load_config_for_fetch
+from event_relation import resolve_into_config
 from geodesy import haversine_m
 from osm_parser import EXPOSURE_TAG, POI_TAG_FILTERS
 from overpass import describe_outcomes, drain_outcomes
@@ -493,6 +494,8 @@ def fetch_pois(config_or_path, output_path, cache_dir="cache", refresh=False):
     cache directory's other entries.
     """
     config = config_or_path if isinstance(config_or_path, dict) else load_config_for_fetch(config_or_path)
+    # Already done in a build; a standalone run needs the event too.
+    resolve_into_config(config)
     bbox = config["bbox"]
     config_parking = config.get("parking", [])
     config_trailheads = config.get("trailheads", [])

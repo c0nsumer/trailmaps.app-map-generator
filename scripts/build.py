@@ -59,6 +59,7 @@ sys.path.insert(0, SCRIPTS_DIR)
 import basemap_paths
 import cache_manifest
 import console
+import event_relation
 import stable_mtimes
 from cache_signatures import (
     BASE_FORMAT_CHANGED,
@@ -1196,6 +1197,9 @@ def _print_dry_run_summary(config, args, output_dir, cache_dir):
             ids = config.get(key) or []
             if ids:
                 console.info(f"  {key}: {ids}")
+    event_selector = (config.get("event_mode") or {}).get("relation")
+    if event_selector:
+        console.info(f"Event relation: {event_selector} (read from the .osm file at build time)")
     custom = _as_list(config.get("custom_routes"))
     if custom:
         console.info(f"  custom_routes ({len(custom)}):")
@@ -1538,6 +1542,9 @@ def _event_mode_prepass(config):
     # (so the check sees the resolved value). The companion
     # relations-side pass runs in inject_config_into_template later.
     if config.get("event_mode"):
+        # Here as well as in resolve_into_config: a map without an event
+        # relation can still have groups, on event_mode.pois.
+        event_relation.check_group_lists(config)
         em = config["event_mode"] or {}
         em_routes_count = len(_as_list(em.get("routes")))
         em_featured_count = len(em.get("featured") or [])
@@ -2191,6 +2198,18 @@ def main(argv=None, prog=None):
             console.error(str(e))
             sys.exit(1)
 
+    if console.is_verbose():
+        console.step(f"Building map: {config['title']}")
+        console.step(f"Output: {output_dir}")
+        console.blank()
+    else:
+        console.step(f"Building {config['title']} → {console.rel_path(output_dir)}")
+
+    # Before the marker comes off, for the same reason as the tool check,
+    # and before the trails stage, whose fetch and fingerprint both read
+    # the relations this adds.
+    event_relation.resolve_into_config(config)
+
     os.makedirs(output_dir, exist_ok=True)
     # Before any other write: from here until the last step, the dir is
     # not a finished build.
@@ -2211,13 +2230,6 @@ def main(argv=None, prog=None):
     # directory itself is left alone: it's SHARED across every map
     # (plus the vendor-lib and accent-derivation caches), so the old
     # rmtree here threw away all the other maps' responses too.
-
-    if console.is_verbose():
-        console.step(f"Building map: {config['title']}")
-        console.step(f"Output: {output_dir}")
-        console.blank()
-    else:
-        console.step(f"Building {config['title']} → {console.rel_path(output_dir)}")
 
     trails_geojson, trails_fetch_ran, trails_path, trails_src_path = _stage_trails(
         config, args, output_dir, cache_dir)
