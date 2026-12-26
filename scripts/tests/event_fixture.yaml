@@ -1,0 +1,8 @@
+name: Event Fixture
+slug: event-fixture
+osm_file: event_fixture.osm
+event_mode:
+  relation: auto
+  direction_arrows: true
+  poi_color: "#B3261E"
+  default_groups: [Infield]

@@ -33,9 +33,9 @@ from logo import svg_script_problem
 # ----------------------------------------------------------------------
 
 # Top-level keys that are required. Empty values still fail.
-# A geometry source (`relations` / `custom_routes` / `event_mode.routes`) is
-# deliberately NOT listed here - it's enforced separately by
-# _validate_geometry_source below, which accepts ANY of the three so a
+# A geometry source (`relations` / `custom_routes` / `event_mode.routes` /
+# `event_mode.relation`) is deliberately NOT listed here - it's enforced
+# separately by _validate_geometry_source below, which accepts ANY of them so a
 # race/event or route-only map can ship a GeoJSON route with no OSM relations.
 # `title` is NOT required: build.load_config derives it as "{name} Map"
 # whenever the key is absent, so a name+slug config reaches the
@@ -934,6 +934,32 @@ def _validate_weekdays(report, config):
     _reject_unknown_keys(report, "direction_schedule", ds, {"reverse_days", "per_route"})
 
 
+def _validate_dash_dict(report, where, spec):
+    """The dict form of a dash style: pattern, cap, and colors."""
+    # `colors` is documented (docs/configuration.md "Alternating-color
+    # dashes") and consumed by the injector (dashColors); validated so a
+    # string value or typo'd key can't flow straight to the runtime.
+    _reject_unknown_keys(report, where, spec, {"pattern", "cap", "colors"})
+    if "pattern" in spec and not _is_dash_pattern(spec["pattern"]):
+        report.err(f"{where}.pattern", f"{DASH_PATTERN_RULE}, got {spec['pattern']!r}")
+    if "cap" in spec and _not_in(spec["cap"], VALID_LINE_CAPS):
+        report.err(
+            f"{where}.cap", f"must be one of {sorted(VALID_LINE_CAPS)}, got {spec['cap']!r}"
+        )
+    if "colors" in spec:
+        c = spec["colors"]
+        if (
+            not isinstance(c, list)
+            or not (1 <= len(c) <= 2)
+            or not all(_is_line_color(x) for x in c)
+        ):
+            report.err(
+                f"{where}.colors",
+                f"must be a list of 1-2 valid colors "
+                f"(e.g. ['#000000', '#ffffff']), got {c!r} {_LINE_COLOR_HINT}",
+            )
+
+
 def _validate_dashed_relations(report, config):
     dr = config.get("dashed_relations")
     if not isinstance(dr, dict):
@@ -944,29 +970,7 @@ def _validate_dashed_relations(report, config):
             if not _is_dash_pattern(spec):
                 report.err(where, f"{DASH_PATTERN_RULE}, got {spec!r}")
         elif isinstance(spec, dict):
-            # `colors` is documented (docs/configuration.md
-            # "Alternating-color dashes") and consumed by the injector
-            # (dashColors); validated so a string value or typo'd key
-            # can't flow straight to the runtime.
-            _reject_unknown_keys(report, where, spec, {"pattern", "cap", "colors"})
-            if "pattern" in spec and not _is_dash_pattern(spec["pattern"]):
-                report.err(f"{where}.pattern", f"{DASH_PATTERN_RULE}, got {spec['pattern']!r}")
-            if "cap" in spec and _not_in(spec["cap"], VALID_LINE_CAPS):
-                report.err(
-                    f"{where}.cap", f"must be one of {sorted(VALID_LINE_CAPS)}, got {spec['cap']!r}"
-                )
-            if "colors" in spec:
-                c = spec["colors"]
-                if (
-                    not isinstance(c, list)
-                    or not (1 <= len(c) <= 2)
-                    or not all(_is_line_color(x) for x in c)
-                ):
-                    report.err(
-                        f"{where}.colors",
-                        f"must be a list of 1-2 valid colors "
-                        f"(e.g. ['#000000', '#ffffff']), got {c!r} {_LINE_COLOR_HINT}",
-                    )
+            _validate_dash_dict(report, where, spec)
         else:
             report.err(where, f"expected list or dict, got {type(spec).__name__}")
 
@@ -1584,6 +1588,32 @@ def _validate_about(report, config):
 
 
 _BACKGROUND_STYLE_ALLOWED = {"color", "pattern", "cap"}
+_GROUP_LIST_KEYS = ("default_groups", "forced_groups")
+
+
+def _is_name(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _validate_group_lists(report, em):
+    """default_groups / forced_groups: group names as the .osm file spells
+    them. Whether a name exists is the build's check, not this one's."""
+    names = {}
+    for key in _GROUP_LIST_KEYS:
+        if key not in em:
+            continue
+        value = em[key]
+        if not isinstance(value, list) or not all(_is_name(v) for v in value):
+            report.err(f"event_mode.{key}", f"must be a list of group names, got {value!r}")
+            continue
+        names[key] = set(value)
+    both = names.get("default_groups", set()) & names.get("forced_groups", set())
+    if both:
+        report.err(
+            "event_mode.forced_groups",
+            f"{sorted(both)} also in default_groups; a forced group has no toggle, "
+            "so list it in one only",
+        )
 
 
 def _validate_event_mode(report, config):
@@ -1606,8 +1636,13 @@ def _validate_event_mode(report, config):
           color: gray
           pattern: [0, 2]
           cap: round
+        relation: auto           # "auto" or the ref= of a type=event
+                                 # relation in osm_file.
+        no_preride_style: {}     # dash dict (pattern, cap, colors).
+        default_groups: []       # group names on at first visit.
+        forced_groups: []        # group names on with no toggle.
 
-    At least one of `routes` or `featured` must be non-empty.
+    At least one of `routes`, `featured`, or `relation` must be given.
     """
     em = config.get("event_mode")
     if em is None:
@@ -1621,7 +1656,10 @@ def _validate_event_mode(report, config):
         report,
         "event_mode",
         em,
-        {"routes", "featured", "background_style", "direction_arrows", "pois", "poi_color", "gpx"},
+        {
+            "routes", "featured", "background_style", "direction_arrows", "pois", "poi_color",
+            "gpx", "relation", "no_preride_style", *_GROUP_LIST_KEYS,
+        },
     )
 
     routes = em.get("routes")
@@ -1636,18 +1674,46 @@ def _validate_event_mode(report, config):
 
     routes_nonempty = isinstance(routes, list) and len(routes) > 0
     featured_nonempty = isinstance(featured, list) and len(featured) > 0
-    if not (routes_nonempty or featured_nonempty):
+    # Presence, not validity: a bad value gets its own error below and
+    # should not also read as "nothing to feature".
+    has_relation = "relation" in em
+    if not (routes_nonempty or featured_nonempty or has_relation):
         report.err(
             "event_mode",
-            "at least one of `routes` or `featured` must be "
-            "non-empty (event mode needs something to feature)",
+            "at least one of `routes`, `featured`, or `relation` must be "
+            "given (event mode needs something to feature)",
         )
+
+    if has_relation:
+        selector = em["relation"]
+        # The build compares it to the ref= tag as a string.
+        if not _is_name(selector):
+            report.err(
+                "event_mode.relation",
+                "must be auto, or an event relation's ref= as a non-empty string "
+                f'(quote a number, e.g. "2027"), got {selector!r}',
+            )
+        elif not config.get("osm_file"):
+            report.err(
+                "event_mode.relation",
+                "needs `osm_file`: the event relation is read from that file",
+            )
+
+    if "no_preride_style" in em:
+        style = em["no_preride_style"]
+        if isinstance(style, dict):
+            _validate_dash_dict(report, "event_mode.no_preride_style", style)
+        else:
+            report.err("event_mode.no_preride_style", f"expected dict, got {type(style).__name__}")
+
+    _validate_group_lists(report, em)
 
     # Trail labels name the ways a featured route runs on, and only OSM
     # relations have named ways; inline routes and custom_routes are bare
     # geometry. Warning, not error: the map still works, the labels are
-    # just empty along the course.
-    has_osm_featured = featured_nonempty and any(_is_int(f) for f in featured)
+    # just empty along the course. The event relation's courses are OSM
+    # relations too.
+    has_osm_featured = has_relation or (featured_nonempty and any(_is_int(f) for f in featured))
     if (routes_nonempty or featured_nonempty) and not has_osm_featured:
         for key in ("default_labels", "forced_labels"):
             if config.get(key) == "trails":
@@ -1746,7 +1812,8 @@ def _validate_event_mode(report, config):
     if da is not None and not isinstance(da, bool):
         report.err("event_mode.direction_arrows", f"must be true or false, got {da!r}")
 
-    # pois: optional list of {name, coordinates, description?, directions?} entries.
+    # pois: optional list of {name, coordinates, description?, directions?,
+    # kind?, group?} entries.
     # Always-on at runtime (no rider toggle). Used for event-specific
     # locations: start / finish, aid stations, support areas, etc.
     pois = em.get("pois")
@@ -1785,9 +1852,20 @@ def _validate_event_mode(report, config):
                         f"{where}.directions",
                         f"must be true or false, got {entry['directions']!r}",
                     )
+                # kind picks the glyph. A warning: an unknown one still
+                # draws, with the flag.
+                if "kind" in entry and entry["kind"] not in EVENT_KINDS:
+                    report.warn(
+                        f"{where}.kind",
+                        f"unknown kind {entry['kind']!r}, drawn with the flag glyph; "
+                        f"built-in kinds: {', '.join(EVENT_KINDS)}",
+                    )
+                if "group" in entry and not _is_name(entry["group"]):
+                    report.err(f"{where}.group", f"must be a group name, got {entry['group']!r}")
                 # Reject unknown keys in entry.
                 _reject_unknown_keys(
-                    report, where, entry, {"name", "coordinates", "description", "directions"}
+                    report, where, entry,
+                    {"name", "coordinates", "description", "directions", "kind", "group"},
                 )
 
     # poi_color: optional CSS color (hex or named). Default: deep red.
@@ -2035,6 +2113,8 @@ def _validate_geometry_source(report, config):
     relation IDs). It can now instead - or additionally - come from
     `custom_routes` or inline `event_mode.routes` (raw GeoJSON), so a
     race/event map can ship a route alone with no OSM relations at all.
+    `event_mode.relation` counts too: its courses are only known once the
+    build reads the file.
 
     This enforces "at least one source present" and still rejects the
     structurally-useless `relations: []` when nothing else supplies
@@ -2052,7 +2132,9 @@ def _validate_geometry_source(report, config):
         isinstance(em, dict) and isinstance(em.get("routes"), list) and len(em["routes"]) > 0
     )
 
-    if has_relations or has_custom or has_event_routes:
+    has_event_relation = isinstance(em, dict) and "relation" in em
+
+    if has_relations or has_custom or has_event_routes or has_event_relation:
         return
 
     # Nothing supplies geometry. If they tried `relations` (present but
@@ -2062,13 +2144,14 @@ def _validate_geometry_source(report, config):
         report.err(
             "relations",
             "must be a non-empty list of OSM relation IDs, or supply route "
-            "geometry via `custom_routes` / `event_mode.routes` instead",
+            "geometry via `custom_routes` / `event_mode.routes` / "
+            "`event_mode.relation` instead",
         )
     else:
         report.err(
             "relations",
             "config has no geometry source: provide a non-empty `relations` "
-            "list, `custom_routes`, or `event_mode.routes`",
+            "list, `custom_routes`, `event_mode.routes`, or `event_mode.relation`",
         )
 
 

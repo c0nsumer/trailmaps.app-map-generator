@@ -13,7 +13,14 @@ import os
 import tempfile
 
 import pytest
-from validate_config import _RETIRED_KEYS, assert_spec_coverage, validate_config
+from validate_config import (
+    _RETIRED_KEYS,
+    EVENT_KINDS,
+    assert_spec_coverage,
+    validate_config,
+)
+
+import build
 
 # A minimal valid LineString FeatureCollection, used to satisfy the
 # geometry path-existence + content checks in route-only test configs.
@@ -344,6 +351,97 @@ def test_event_poi_directions_is_optional_and_boolean():
     assert not any("pois" in e for e in _event_poi_errors(directions=False))
     assert any("directions" in e for e in _event_poi_errors(directions="yes"))
     assert any("directions" in e for e in _event_poi_errors(directions=1))
+
+
+# --- event_mode.relation and the keys that go with it -----------------------
+
+_FIXTURE_YAML = os.path.join(os.path.dirname(os.path.abspath(__file__)), "event_fixture.yaml")
+
+
+# Only its existence is checked: the validator never reads it.
+_FIXTURE_OSM = os.path.join(os.path.dirname(_FIXTURE_YAML), "event_fixture.osm")
+
+
+def _event_config(**event_mode):
+    # No `relations` and no `featured`: the event relation is the only source.
+    return {"name": "E", "slug": "e", "osm_file": _FIXTURE_OSM,
+            "event_mode": {"relation": "auto", **event_mode}}
+
+
+def _event_errors(**event_mode):
+    errors, _ = validate_config(_event_config(**event_mode))
+    return errors
+
+
+def test_event_relation_is_a_geometry_source():
+    errors, warnings = validate_config(build.load_config(_FIXTURE_YAML),
+                                       config_path=_FIXTURE_YAML)
+    assert errors == [], errors
+    assert warnings == [], warnings
+
+
+def test_event_relation_needs_an_osm_file():
+    cfg = _event_config()
+    del cfg["osm_file"]
+    errors, _ = validate_config(cfg)
+    assert len(errors) == 1, errors
+    assert "event_mode.relation" in errors[0] and "osm_file" in errors[0]
+
+
+def test_event_relation_must_be_a_nonempty_string():
+    for value in (5, "", None):
+        errors = _event_errors(relation=value)
+        assert len(errors) == 1, (value, errors)
+        assert "event_mode.relation" in errors[0], errors
+    # An unquoted ref parses as an int; the message has to say how to fix it.
+    assert "quote" in _event_errors(relation=2027)[0]
+
+
+def test_no_preride_style_takes_the_dash_shape():
+    good = {"pattern": [2, 1], "cap": "butt", "colors": ["black", "red"]}
+    assert _event_errors(no_preride_style=good) == []
+    for bad in ({"pattern": [0, 0]}, {"cap": "wavy"}, {"colors": ["red", "red", "red"]},
+                {"color": "red"}, [2, 1]):
+        errors = _event_errors(no_preride_style=bad)
+        assert len(errors) == 1, (bad, errors)
+        assert "event_mode.no_preride_style" in errors[0], errors
+
+
+def test_group_lists_are_lists_of_names():
+    assert _event_errors(default_groups=["Infield"], forced_groups=["Parking"]) == []
+    for key in ("default_groups", "forced_groups"):
+        for bad in ("Infield", ["Infield", ""], [5]):
+            errors = _event_errors(**{key: bad})
+            assert any(f"event_mode.{key}" in e for e in errors), (key, bad, errors)
+    errors = _event_errors(default_groups=["Infield"], forced_groups=["Infield"])
+    assert len(errors) == 1, errors
+    assert "event_mode.forced_groups" in errors[0] and "Infield" in errors[0]
+
+
+def test_poi_kind_and_group():
+    def check(**poi):
+        entry = {"name": "Tent", "coordinates": [-83.1, 42.4], **poi}
+        return validate_config(_event_config(pois=[entry]))
+
+    assert check(kind="aid", group="Infield") == ([], [])
+    errors, warnings = check(kind="banana")
+    assert errors == [], errors
+    assert len(warnings) == 1 and "pois[0].kind" in warnings[0], warnings
+    assert all(kind in warnings[0] for kind in EVENT_KINDS), warnings
+    for bad in ("", 5):
+        errors, _ = check(group=bad)
+        assert any("pois[0].group" in e for e in errors), (bad, errors)
+
+
+def test_trails_labels_do_not_warn_with_an_event_relation():
+    cfg = _event_config()
+    cfg["default_labels"] = "trails"
+    assert validate_config(cfg) == ([], [])
+
+
+def test_dry_run_passes_on_the_fixture(tmp_path):
+    build.main([_FIXTURE_YAML, "--dry-run", "--output-dir", str(tmp_path)])
+    assert list(tmp_path.iterdir()) == []
 
 
 # --- color_by: route | difficulty --------------------------------------------
