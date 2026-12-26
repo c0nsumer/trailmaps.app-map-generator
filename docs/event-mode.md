@@ -55,7 +55,8 @@ an event map does not draw.
 
 The event relation is a relation with `type=event` in the map's `osm_file`. Its
 members' roles say what the event is made of. The relation is private: the file
-should carry `upload='never'`, and it must never be uploaded to OpenStreetMap.
+should carry `upload='never'` on its root `<osm>` element, and it must never be
+uploaded to OpenStreetMap.
 
 The roles are:
 
@@ -164,9 +165,14 @@ A zone's name is its label. The label is hidden until the zone is wide enough on
 screen to hold it. The map's maximum zoom is 18, so a very small zone never shows
 its label. Tapping a zone shows its name and `description`.
 
-A line draws above the zones and below the trails, in its `colour=` tag. It never
-joins the side-by-side lanes and has no label on the map. Tapping a line shows its
-name.
+A line draws above the zones and below the trails, in its `colour=` tag. A line
+with no `colour` draws in a theme color: dark in light mode, and light in dark
+mode. A line never joins the side-by-side lanes and has no label on the map.
+Tapping a line shows its name.
+
+A zone's or line's `colour` is a CSS color name or an opaque hex color. If it is
+anything else, the build drops it, draws the default color, and warns:
+`zone <member>: colour=<value> is not a CSS color name or an opaque hex color, ignored`.
 
 Zones and lines are not in Search.
 
@@ -264,6 +270,8 @@ These warnings let the build carry on:
 - `zone <member>: some of its nodes are not in the file, skipped`
 - `zone <member>: fewer than 4 nodes, skipped`
 - `line <member>: fewer than 2 nodes, skipped`
+- `zone <member>: colour=<value> is not a CSS color name or an opaque hex color, ignored`
+  (also for `line`)
 - `tagged like event objects but in no event relation: <list of objects>` (a
   hand-drawn node or way with `kind=` or `group=`, eg: a zone you drew but didn't
   add to the relation)
@@ -271,9 +279,13 @@ These warnings let the build carry on:
 
 The YAML checks report these against the key they name:
 
+- ``at least one of `routes`, `featured`, or `relation` must be given (event mode needs something to feature)``
 - `must be auto, or an event relation's ref= as a non-empty string` (the message
   goes on to show how to quote a number)
 - ``needs `osm_file`: the event relation is read from that file``
+- `expected dict, got <type>` (on `event_mode.no_preride_style`; its `pattern`,
+  `cap`, and `colors` get the same checks as in
+  [Dash patterns](configuration.md#dash-patterns))
 - `must be a list of group names, got <value>`
 - `<groups> also in default_groups; a forced group has no toggle, so list it in one only`
 - `must be a group name, got <value>` (on `event_mode.pois`)
@@ -579,8 +591,8 @@ Each entry needs:
   the same "Get Directions" link that parking and trailhead popups have. The
   link opens Apple Maps in Safari and Google Maps elsewhere, with the POI as
   the destination. Leave it off for places a rider reaches on the course, such
-  as the start, the finish and the aid stations. Those stay plain flags. Turn
-  it on for a place riders drive to, such as event parking.
+  as the start, the finish and the aid stations. Those need no directions link.
+  Turn it on for a place riders drive to, such as event parking.
 - **`kind`** (optional): one of the [built-in kinds](#points-and-kinds).
 - **`group`** (optional): the name of the [group](#groups) the POI belongs to.
 
