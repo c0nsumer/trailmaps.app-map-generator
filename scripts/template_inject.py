@@ -20,7 +20,7 @@ import console
 from colors import FRAMEWORK_DEFAULT_ACCENT
 from enrichment import resolve_color_modes
 from event_mode import _apply_event_mode_to_relations
-from event_relation import event_groups, has_points, has_shapes
+from event_relation import event_groups, has_points, has_shapes, listed_groups
 from font_trimmer import (
     check_webfont_coverage,
     collect_text_from_config,
@@ -660,8 +660,8 @@ def inject_config_into_template(template_content, config, trails_geojson):
     config_obj["eventGroups"] = [
         {
             "name": name,
-            "on": name in (em.get("default_groups") or []),
-            "forced": name in (em.get("forced_groups") or []),
+            "on": name in listed_groups(em, "default_groups"),
+            "forced": name in listed_groups(em, "forced_groups"),
         }
         for name in event_groups(config)
     ]

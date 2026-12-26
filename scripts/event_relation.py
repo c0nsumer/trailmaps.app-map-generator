@@ -26,7 +26,7 @@ from osm_parser import (
     plain_css_color,
     upload_policy,
 )
-from validate_config import EVENT_KINDS
+from validate_config import EVENT_KINDS, _is_line_color
 
 _ROUTE_ROLES = ("course", "no_preride")
 
@@ -107,6 +107,18 @@ def group_name(value):
     return value.strip() if isinstance(value, str) else ""
 
 
+def _color(label, tags, warnings):
+    """A zone's or line's colour= when the map can draw it, else "" for the
+    default look. plain_css_color alone lets any bare word through, and
+    MapLibre can't parse one that names no color."""
+    value = tags.get("colour", "")
+    if not value or (plain_css_color(value) and _is_line_color(value)):
+        return value
+    warnings.append(
+        f"{label}: colour={value} is not a CSS color name or an opaque hex color, ignored")
+    return ""
+
+
 def _point(ref, node, warnings):
     lon, lat, tags = node
     kind = tags.get("kind", "")
@@ -144,7 +156,7 @@ def _zone(ref, way, nodes, warnings):
     return {
         "id": ref,
         "name": tags.get("name", ""),
-        "color": plain_css_color(tags.get("colour")) or "",
+        "color": _color(f"zone {label}", tags, warnings),
         "description": tags.get("description", ""),
         "group": group_name(tags.get("group")),
         "ring": ring,
@@ -160,7 +172,7 @@ def _line(ref, way, nodes, warnings):
     return {
         "id": ref,
         "name": tags.get("name", ""),
-        "color": plain_css_color(tags.get("colour")) or "",
+        "color": _color(f"line {_label('way', ref, tags)}", tags, warnings),
         "group": group_name(tags.get("group")),
         "coords": coords,
     }
@@ -343,6 +355,12 @@ def event_groups(config):
     return list(dict.fromkeys(name for name in names if name))
 
 
+def listed_groups(em, key):
+    """The names in ``default_groups`` or ``forced_groups``, spelled as
+    event_groups spells them."""
+    return [group_name(name) for name in em.get(key) or []]
+
+
 def has_points(config):
     """Whether the map has any event point, from the relation or the YAML."""
     return bool((config.get("_event") or {}).get("points")
@@ -368,7 +386,7 @@ def check_group_lists(config):
     groups = event_groups(config)
     problems = []
     for key in ("default_groups", "forced_groups"):
-        unknown = [name for name in em.get(key) or [] if name not in groups]
+        unknown = [name for name in listed_groups(em, key) if name not in groups]
         if unknown:
             problems.append(f"event_mode.{key} names {', '.join(map(repr, unknown))}")
     if problems:

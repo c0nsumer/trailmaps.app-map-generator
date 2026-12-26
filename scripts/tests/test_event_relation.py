@@ -301,6 +301,28 @@ def test_a_hostile_zone_color_is_dropped(tmp_path):
     assert event_relation.shapes_geojson(ev)["features"][0]["properties"]["color"] == ""
 
 
+def test_a_color_the_map_cannot_draw_is_dropped_with_a_warning(tmp_path):
+    def colors(value):
+        parsed = _parse(tmp_path, _nodes(-1, -2, -3)
+                        + _way(-10, [-1, -2, -3, -1], name="Tents", colour=value)
+                        + _way(-11, [-1, -2], name="Chute", colour=value)
+                        + _rel(-20, _member("way", -10, "zone") + _member("way", -11, "line"),
+                               type="event"))
+        ev = event_relation.parse_event(parsed, "auto")
+        return ev["zones"][0]["color"], ev["lines"][0]["color"], ev["warnings"]
+
+    for bad in ("blurple", "transparent"):
+        zone, line, warnings = colors(bad)
+        assert zone == line == ""
+        assert warnings == [
+            f"zone way -10 (Tents): colour={bad} is not a CSS color name or an opaque "
+            "hex color, ignored",
+            f"line way -11 (Chute): colour={bad} is not a CSS color name or an opaque "
+            "hex color, ignored"]
+    for good in ("#2E6FD9", "rebeccapurple"):
+        assert colors(good) == (good, good, [])
+
+
 def test_a_stale_event_geojson_is_removed(tmp_path):
     path = tmp_path / "event.geojson"
     config = {"_event": _event()}
@@ -441,6 +463,13 @@ def test_unknown_group_name_stops_the_build(capsys):
         _resolved(default_groups=["Infeild"])
     out = capsys.readouterr().out
     assert "Infeild" in out and "Infield" in out and "Marshals" in out
+
+
+def test_group_lists_are_stripped_like_the_groups():
+    em = _resolved(default_groups=["Infield "], forced_groups=[" Marshals"])["event_mode"]
+    groups = inject_config({**MINIMAL_CONFIG, "_event": _event(), "event_mode": em})["eventGroups"]
+    assert groups == [{"name": "Infield", "on": True, "forced": False},
+                      {"name": "Marshals", "on": False, "forced": True}]
 
 
 def test_groups_of_yaml_points_follow_the_relations():

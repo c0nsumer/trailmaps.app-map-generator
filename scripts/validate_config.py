@@ -1606,7 +1606,8 @@ def _validate_group_lists(report, em):
         if not isinstance(value, list) or not all(_is_name(v) for v in value):
             report.err(f"event_mode.{key}", f"must be a list of group names, got {value!r}")
             continue
-        names[key] = set(value)
+        # Trimmed as the build trims them, so the overlap below is seen.
+        names[key] = {v.strip() for v in value}
     both = names.get("default_groups", set()) & names.get("forced_groups", set())
     if both:
         report.err(

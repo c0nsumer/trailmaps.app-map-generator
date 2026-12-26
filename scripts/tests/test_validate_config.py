@@ -10,6 +10,7 @@ Run from repo root:
 
 import contextlib
 import os
+import shutil
 import tempfile
 
 import pytest
@@ -416,6 +417,8 @@ def test_group_lists_are_lists_of_names():
     errors = _event_errors(default_groups=["Infield"], forced_groups=["Infield"])
     assert len(errors) == 1, errors
     assert "event_mode.forced_groups" in errors[0] and "Infield" in errors[0]
+    # The same group, whitespace aside.
+    assert len(_event_errors(default_groups=["Infield "], forced_groups=["Infield"])) == 1
 
 
 def test_poi_kind_and_group():
@@ -442,6 +445,17 @@ def test_trails_labels_do_not_warn_with_an_event_relation():
 def test_dry_run_passes_on_the_fixture(tmp_path):
     build.main([_FIXTURE_YAML, "--dry-run", "--output-dir", str(tmp_path)])
     assert list(tmp_path.iterdir()) == []
+
+
+def test_dry_run_never_opens_the_osm_file(tmp_path):
+    # Part of the CLI contract the orchestrator relies on: a dry run checks
+    # the YAML alone, so a file it could not parse must not stop it.
+    config = tmp_path / "event_fixture.yaml"
+    shutil.copy(_FIXTURE_YAML, config)
+    (tmp_path / "event_fixture.osm").write_text("not XML <<<", encoding="utf-8")
+    before = sorted(tmp_path.rglob("*"))
+    build.main([str(config), "--dry-run", "--output-dir", str(tmp_path / "out")])
+    assert sorted(tmp_path.rglob("*")) == before
 
 
 # --- color_by: route | difficulty --------------------------------------------

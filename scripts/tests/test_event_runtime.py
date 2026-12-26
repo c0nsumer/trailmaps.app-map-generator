@@ -51,7 +51,7 @@ def seen(tmp_path_factory):
         assert _wait_for_port(port, server), "dev server did not start"
         proc = subprocess.run(
             [node, str(DRIVER), f"http://127.0.0.1:{port}/", chromium],
-            cwd=REPO_ROOT, capture_output=True, text=True, timeout=180)
+            cwd=REPO_ROOT, capture_output=True, text=True, timeout=420)
     finally:
         server.terminate()
         server.wait(timeout=10)
@@ -331,6 +331,20 @@ def test_a_search_pick_shows_an_off_group_until_cleared(seen):
     assert s["shareHash"].startswith("#groups=Infield&share=")
 
 
+def test_a_shared_pick_shows_its_off_group_until_cleared(seen):
+    first, returning = seen["sharedPick"]["withGroups"], seen["sharedPick"]["viewOnly"]
+    assert first["path"].startswith("#groups=Infield&share=")
+    assert returning["path"].startswith("#share=")
+    for s in (first, returning):
+        assert s["picked"] == ["ALPHA"]
+        assert "ALPHA" in s["mountedWhilePicked"]
+        assert s["mountedAfterClear"] == WITHOUT_MARSHALS
+        assert s["on"] == ["true", "false"]
+    # Infield is the link's own; the pick adds and changes nothing.
+    assert first["stored"] == {STORED + "Infield": "true"}
+    assert returning["stored"] == {STORED + "Marshals": "false"}
+
+
 def test_a_toggle_under_a_search_pick(seen):
     s = seen["searchPick"]
     assert "ALPHA" in s["mountedOffUnderPick"]
@@ -387,6 +401,14 @@ def test_no_groups_means_no_event_section(seen):
         assert state["zonesRendered"] == ["Closed Parking", "Team Tents"]
         assert state["shareHash"].startswith("#share=")
     assert forced["allMounted"] is True
+
+
+def test_an_older_page_without_the_section_still_boots(seen):
+    page = seen["olderPage"]
+    assert page["section"] is False
+    assert page["mounted"] == WITHOUT_MARSHALS
+    assert page["unavailable"] is False
+    assert page["trailTap"] == ["Ridge Run"]
 
 
 def test_a_malformed_shapes_file_leaves_the_map_working(seen):

@@ -12656,7 +12656,7 @@ const EVENT_KINDS = {
 // The kind's entry, or null. Own keys only: a kind is text from a file,
 // and "constructor" is on every object.
 function eventKind(kind) {
-    return Object.hasOwn(EVENT_KINDS, kind) ? EVENT_KINDS[kind] : null;
+    return Object.prototype.hasOwnProperty.call(EVENT_KINDS, kind) ? EVENT_KINDS[kind] : null;
 }
 
 // The kind's glyph, or the event flag for a point with no known kind.
@@ -14013,9 +14013,12 @@ function setupFloatingChrome() {
         }, t.defaultVisibleName, !!t.proximity);
     }
     // Event groups: one row each, in the build's order. Names come from
-    // the event's file, so they are only ever set as text.
+    // the event's file, so they are only ever set as text. A cached
+    // index.html from before the section has nowhere to put the rows; the
+    // map does without them rather than failing to boot.
     const groupSection = document.getElementById("event-groups-section");
-    CONFIG.eventGroups.filter((g) => !g.forced).forEach(({ name }, i) => {
+    const rowGroups = groupSection ? CONFIG.eventGroups.filter((g) => !g.forced) : [];
+    rowGroups.forEach(({ name }, i) => {
         const row = document.createElement("div");
         row.className = "opt-row opt-toggle-row";
         row.id = `toggle-event-group-${i}`;

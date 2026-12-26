@@ -79,10 +79,10 @@ async function open({ groups = Object.fromEntries(GROUPS.map((g) => [g, true])),
   if (before) await before(page);
   await page.goto(url + path, { waitUntil: "load" });
   await booted(page);
-  const close = page.locator("#welcome-modal-close");
-  if (await close.waitFor({ state: "visible", timeout: 2000 }).then(() => true, () => false)) {
-    await close.click();
-  }
+  // Every context is a first visit, so the modal always comes. A bounded
+  // wait here could give up before a slow machine showed it, and the modal
+  // would then swallow the scenario's clicks.
+  await page.locator("#welcome-modal-close").click();
   await page.waitForTimeout(500);
   return { context, page };
 }
@@ -131,10 +131,12 @@ async function search(page, text) {
     () => document.getElementById("search-overlay").classList.contains("is-open"));
   if (!isOpen) {
     await page.evaluate(() => document.getElementById("route-panel-search").click());
-    await page.waitForTimeout(350);
+    await page.waitForFunction(
+      () => document.getElementById("search-overlay").classList.contains("is-open"));
   }
+  // The list is rebuilt inside the input event, so there is nothing to
+  // wait for after it.
   await page.fill("#finder-input", text);
-  await page.waitForTimeout(350);
   return page.evaluate(() => [...document.querySelectorAll(".finder-row-poi")].map((row) => ({
     name: row.querySelector(".finder-row-name").textContent,
     meta: row.querySelector(".finder-row-meta").textContent,
@@ -157,9 +159,8 @@ scenario("fixture as built", async () => {
     (await search(page, "")).map((row) => [row.name, row.glyph]));
   await search(page, "first aid");
   await page.locator(".finder-row-poi").first().click();
-  await page.waitForTimeout(500);
-  r.chipGlyph = await page.evaluate(() =>
-    document.querySelector("#highlight-chip .highlight-chip-swatch path")?.getAttribute("d") ?? null);
+  r.chipGlyph = await page.locator("#highlight-chip .highlight-chip-swatch path")
+    .first().getAttribute("d");
   await context.close();
   return r;
 });
@@ -194,7 +195,7 @@ scenario("awkward names", async () => {
   };
   r.alphaRow = await search(page, "alpha");
   await page.locator(".finder-row-poi").first().click();
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => _highlightedPois.length > 0);
   r.alphaHighlighted = await page.evaluate(() => _highlightedPois.map((p) => p.uid));
   await context.close();
   return r;
@@ -593,6 +594,63 @@ scenario("groups: links", async () => {
   return r;
 });
 
+// The receiving side of a link to one point of a group that is off
+// there: once on a first visit, with the sender's own groups in front,
+// and once with the view alone, for a rider who turned the group off.
+scenario("groups: a shared pick", async () => {
+  const sender = await open({ groups: {} });
+  await search(sender.page, "alpha");
+  await sender.page.locator(".finder-row-poi").first().click();
+  await sender.page.waitForFunction(() => _highlightedPois.length > 0);
+  const hash = await sender.page.evaluate(() => new URL(buildShareUrl()).hash);
+  await sender.context.close();
+
+  const receive = async (path, groups) => {
+    const { context, page } = await open({ groups, path });
+    await page.waitForFunction(() => _highlightedPois.length > 0);
+    const r = {
+      path,
+      picked: await page.evaluate(() => _highlightedPois.map((p) => p.name)),
+      mountedWhilePicked: await mountedNames(page),
+    };
+    await page.locator("#highlight-chip").click();
+    await page.waitForFunction(() => _highlightedPois.length === 0);
+    r.mountedAfterClear = await mountedNames(page);
+    const { on, stored } = await groupState(page);
+    await context.close();
+    return { ...r, on, stored };
+  };
+  return { sharedPick: {
+    withGroups: await receive(hash, {}),
+    viewOnly: await receive(hash.replace(/^#groups=[^&]*&/, "#"), { Marshals: false }),
+  } };
+});
+
+// A cached index.html from before the Event section, with this app.js.
+scenario("groups: an older page", async () => {
+  const { context, page } = await open({ groups: {}, before: (p) => p.route(
+    (u) => u.pathname === "/", async (route) => {
+      const response = await route.fetch();
+      const src = await response.text();
+      const body = src.replace(/<section[^>]*id="event-groups-section"[\s\S]*?<\/section>/, "");
+      if (body === src) throw new Error("no event-groups-section in the built index.html");
+      await route.fulfill({ response, body });
+    }) });
+  const r = { olderPage: {
+    mounted: await mountedNames(page),
+    ...await page.evaluate(() => ({
+      section: !!document.getElementById("event-groups-section"),
+      // init() catches a throw at boot and shows this card instead.
+      unavailable: !!document.getElementById("map-unavailable"),
+    })),
+  } };
+  // Taps are wired after the rows are built.
+  await lookAt(page, [-83.1825, 42.79975], 18);
+  r.olderPage.trailTap = (await tap(page, [-83.1825, 42.79975])).map((p) => p.title);
+  await context.close();
+  return r;
+});
+
 scenario("groups: a hostile name", async () => {
   const name = "Food & Drink, 50% <b>";
   const build = { groups: {}, mapGroup: (g) => (g === "Marshals" ? name : g),
@@ -642,12 +700,17 @@ scenario("malformed shapes", async () => {
   return r;
 });
 
-await Promise.all(scenarios.map(async ([name, fn]) => {
-  try {
-    Object.assign(out, await fn());
-  } catch (err) {
-    out.crashed[name] = String(err && err.stack ? err.stack : err).slice(0, 1500);
-  }
-}));
+// A few at a time: every page renders in software, and with all of them at
+// once a slow machine runs past the waits inside a scenario.
+const BATCH = 4;
+for (let i = 0; i < scenarios.length; i += BATCH) {
+  await Promise.all(scenarios.slice(i, i + BATCH).map(async ([name, fn]) => {
+    try {
+      Object.assign(out, await fn());
+    } catch (err) {
+      out.crashed[name] = String(err && err.stack ? err.stack : err).slice(0, 1500);
+    }
+  }));
+}
 await browser.close();
 console.log(JSON.stringify(out));
