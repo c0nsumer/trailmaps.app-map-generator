@@ -46,8 +46,9 @@ relations:
 #   pois: []                         # always-on event POIs ({name, coordinates, description, directions, kind, group})
 #   poi_color: "#D32F2F"             # event POI chip color
 #   relation: auto                   # build from a type=event relation in osm_file: auto, or its ref= (quoted)
+#                                    # the relation is private: never upload it to OpenStreetMap
 #   no_preride_style: {}             # dash for no_preride courses ({pattern, cap, colors})
-#   default_groups: []               # event groups on at first visit
+#   default_groups: []               # event groups (group= in the file, or on pois) on at first visit
 #   forced_groups: []                # event groups always on, with no toggle
 #   gpx:                             # downloadable GPX files (FAB + download sheet)
 #     routes:
