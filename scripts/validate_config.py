@@ -271,6 +271,13 @@ def match_day_token(token):
 # dashed_relations[..], event_mode.background_style).
 VALID_LINE_CAPS = {"butt", "round", "square"}
 
+# The built-in kinds of an event point. A kind picks the glyph, so the list
+# is closed: there is no config key for adding one.
+EVENT_KINDS = (
+    "start", "finish", "aid", "water", "toilet", "first_aid", "parking", "location",
+    "token", "food", "info",
+)
+
 # Matched with fullmatch, never `^...$` with match: `$` also accepts a
 # trailing newline.
 HEX_COLOR_RE = re.compile(r"#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")

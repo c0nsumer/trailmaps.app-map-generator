@@ -1,0 +1,192 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- Hand-maintained. One event at 42.8 N, 83.18 W, with every role, the
+     awkward cases the parser has to survive, and one stray object. -->
+<osm version='0.6' upload='never' generator='JOSM'>
+  <!-- Trail vertices -->
+  <node id='-1001' lat='42.7990' lon='-83.1840' />
+  <node id='-1002' lat='42.7995' lon='-83.1830' />
+  <node id='-1003' lat='42.8000' lon='-83.1820' />
+  <node id='-1004' lat='42.8015' lon='-83.1810' />
+  <node id='-1005' lat='42.8020' lon='-83.1835' />
+  <node id='-1006' lat='42.8030' lon='-83.1805' />
+  <node id='-1007' lat='42.7992' lon='-83.1805' />
+  <node id='-1008' lat='42.7970' lon='-83.1842' />
+
+  <!-- Team Tents, about 80 m square -->
+  <node id='-2001' lat='42.8005' lon='-83.1832' />
+  <node id='-2002' lat='42.8005' lon='-83.1822' />
+  <node id='-2003' lat='42.8012' lon='-83.1822' />
+  <node id='-2004' lat='42.8012' lon='-83.1832' />
+  <!-- Closed Parking, about 10 m square -->
+  <node id='-2011' lat='42.80080' lon='-83.18190' />
+  <node id='-2012' lat='42.80080' lon='-83.18178' />
+  <node id='-2013' lat='42.80089' lon='-83.18178' />
+  <node id='-2014' lat='42.80089' lon='-83.18190' />
+  <!-- Start/Finish lane -->
+  <node id='-2021' lat='42.8002' lon='-83.1830' />
+  <node id='-2022' lat='42.8002' lon='-83.1824' />
+
+  <!-- Event points -->
+  <node id='-31' lat='42.8016' lon='-83.1811'>
+    <tag k='name' v='ALPHA' />
+    <tag k='kind' v='location' />
+    <tag k='group' v='Marshals' />
+  </node>
+  <node id='-32' lat='42.7991' lon='-83.1839'>
+    <tag k='name' v='BRAVO' />
+    <tag k='kind' v='location' />
+    <tag k='group' v='Marshals' />
+  </node>
+  <node id='-33' lat='42.8006' lon='-83.1820'>
+    <tag k='name' v='First Aid' />
+    <tag k='kind' v='first_aid' />
+    <tag k='group' v='Infield' />
+  </node>
+  <node id='-34' lat='42.8010' lon='-83.1820'>
+    <tag k='name' v='Toilets' />
+    <tag k='kind' v='toilet' />
+    <tag k='group' v='Infield' />
+    <tag k='amenity' v='toilets' />
+  </node>
+  <!-- More than 300 m east of every way, so only the points can put it
+       inside the map's bounds -->
+  <node id='-35' lat='42.8000' lon='-83.1760'>
+    <tag k='name' v='Start' />
+    <tag k='kind' v='start' />
+  </node>
+  <node id='-36' lat='42.8004' lon='-83.1818'>
+    <tag k='name' v='Mystery' />
+    <tag k='kind' v='banana' />
+  </node>
+
+  <!-- Stray: looks like an event point, but is in no relation -->
+  <node id='-41' lat='42.8022' lon='-83.1822'>
+    <tag k='name' v='Stray' />
+    <tag k='kind' v='aid' />
+  </node>
+
+  <!-- A park trail marker beside way -11 -->
+  <node id='-51' lat='42.7996' lon='-83.1830'>
+    <tag k='tourism' v='information' />
+    <tag k='information' v='guidepost' />
+    <tag k='ref' v='3' />
+  </node>
+
+  <way id='-11'>
+    <nd ref='-1001' />
+    <nd ref='-1002' />
+    <nd ref='-1003' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Ridge Run' />
+  </way>
+  <way id='-12'>
+    <nd ref='-1003' />
+    <nd ref='-1004' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='East Climb' />
+  </way>
+  <way id='-13'>
+    <nd ref='-1004' />
+    <nd ref='-1005' />
+    <nd ref='-1001' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='North Loop' />
+  </way>
+  <way id='-14'>
+    <nd ref='-1004' />
+    <nd ref='-1006' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Kids Cutoff' />
+  </way>
+  <way id='-15'>
+    <nd ref='-1003' />
+    <nd ref='-1007' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Race Chute' />
+  </way>
+  <!-- In no relation: an unused trail -->
+  <way id='-16'>
+    <nd ref='-1001' />
+    <nd ref='-1008' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Quiet Spur' />
+  </way>
+
+  <!-- highway=service is deliberate: tagged so it shows up in JOSM -->
+  <way id='-21'>
+    <nd ref='-2001' />
+    <nd ref='-2002' />
+    <nd ref='-2003' />
+    <nd ref='-2004' />
+    <nd ref='-2001' />
+    <tag k='name' v='Team Tents' />
+    <tag k='colour' v='#2E6FD9' />
+    <tag k='group' v='Infield' />
+    <tag k='highway' v='service' />
+  </way>
+  <way id='-22'>
+    <nd ref='-2011' />
+    <nd ref='-2012' />
+    <nd ref='-2013' />
+    <nd ref='-2014' />
+    <nd ref='-2011' />
+    <tag k='name' v='Closed Parking' />
+    <tag k='group' v='Infield' />
+    <tag k='description' v='Closed on race day' />
+  </way>
+  <way id='-23'>
+    <nd ref='-2021' />
+    <nd ref='-2022' />
+    <tag k='name' v='Start/Finish lane' />
+    <tag k='group' v='Infield' />
+  </way>
+
+  <relation id='-101'>
+    <member type='way' ref='-11' role='' />
+    <member type='way' ref='-12' role='' />
+    <member type='way' ref='-13' role='' />
+    <!-- Ridden twice, on purpose -->
+    <member type='way' ref='-11' role='' />
+    <tag k='type' v='route' />
+    <tag k='route' v='mtb' />
+    <tag k='name' v='Advanced Course' />
+    <tag k='colour' v='#7A1F5C' />
+  </relation>
+  <relation id='-102'>
+    <member type='way' ref='-12' role='' />
+    <member type='way' ref='-14' role='' />
+    <tag k='type' v='route' />
+    <tag k='route' v='mtb' />
+    <tag k='name' v='Beginner Course' />
+    <tag k='colour' v='#F08A1C' />
+    <tag k='group' v='Kids' />
+  </relation>
+  <relation id='-103'>
+    <member type='way' ref='-15' role='' />
+    <tag k='type' v='route' />
+    <tag k='route' v='mtb' />
+    <tag k='name' v='Race Day Only' />
+  </relation>
+
+  <relation id='-200'>
+    <member type='relation' ref='-101' role='course' />
+    <member type='relation' ref='-102' role='course' />
+    <member type='relation' ref='-103' role='no_preride' />
+    <member type='way' ref='-23' role='line' />
+    <member type='way' ref='-21' role='zone' />
+    <member type='way' ref='-22' role='zone' />
+    <member type='node' ref='-31' role='point' />
+    <member type='node' ref='-32' role='point' />
+    <member type='node' ref='-33' role='point' />
+    <member type='node' ref='-34' role='point' />
+    <member type='node' ref='-35' role='point' />
+    <member type='node' ref='-36' role='point' />
+    <!-- Listed twice: drawn once -->
+    <member type='node' ref='-31' role='point' />
+    <!-- Not a role the engine knows -->
+    <member type='node' ref='-35' role='banner' />
+    <tag k='type' v='event' />
+    <tag k='ref' v='race3-2027' />
+    <tag k='name' v='Test Race' />
+  </relation>
+</osm>
