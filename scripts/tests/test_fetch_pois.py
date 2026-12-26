@@ -4,6 +4,7 @@ hand-built `elements` list."""
 
 import console
 import pytest
+from event_relation import event_groups
 from fetch_pois import POI_SHOW_FLAGS, build_pois_geojson
 
 # (poi_type, OSM tags, the show_* flag that drops it). Each node sits far
@@ -86,6 +87,27 @@ def test_event_poi_directions_defaults_off_in_the_poi_data():
     fc = build_pois_geojson({"elements": []}, [], [], config_event_pois=pois)
     got = {f["properties"]["name"]: f["properties"]["directions"] for f in fc["features"]}
     assert got == {"Start / Finish": False, "Event Parking": True, "Aid 1": False}
+
+
+def _event_poi(**extra):
+    pois = [{"name": "Aid 1", "coordinates": [-83.3, 42.6], **extra}]
+    fc = build_pois_geojson({"elements": []}, [], [], config_event_pois=pois)
+    return fc["features"][0]["properties"]
+
+
+def test_yaml_pois_take_kind_and_group():
+    plain = {"poi_type": "event", "name": "Aid 1", "description": "", "directions": False}
+    assert _event_poi() == plain
+    assert _event_poi(kind="aid", group="Infield") == {**plain, "kind": "aid", "group": "Infield"}
+    # A blank group and a kind the runtime has no glyph for are left out.
+    for kind in ("banana", 5, ["aid"], None):
+        assert _event_poi(kind=kind, group="  ") == plain
+
+
+def test_a_yaml_group_is_named_the_same_everywhere():
+    poi = {"name": "Aid 1", "coordinates": [-83.3, 42.6], "group": "Infield "}
+    config = {"_event": {"groups": ["Infield"]}, "event_mode": {"pois": [poi]}}
+    assert event_groups(config) == [_event_poi(group=poi["group"])["group"]] == ["Infield"]
 
 
 # --- ITRS exposure points -----------------------------------------------------

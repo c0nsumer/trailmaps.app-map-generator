@@ -7,6 +7,7 @@ import os
 import event_relation
 import pytest
 from basemap_paths import local_file_ways
+from conftest import MINIMAL_CONFIG, inject_config
 from osm_parser import extract_pois, parse_osm_file, upload_policy
 
 import build
@@ -238,6 +239,86 @@ def test_extent_points_are_every_point_and_vertex():
     assert (-83.1760, 42.8000) in points  # the far point
     assert (-83.1832, 42.8005) in points  # a zone corner
     assert (-83.1824, 42.8002) in points  # a line end
+
+
+# ---- what the runtime is sent ----
+
+def test_points_as_pois_match_the_yaml_shape():
+    pois = {p["name"]: p for p in event_relation.points_as_pois(_event())}
+    assert pois["ALPHA"] == {
+        "name": "ALPHA", "coordinates": [-83.1811, 42.8016], "description": "",
+        "directions": False, "kind": "location", "group": "Marshals"}
+
+
+def test_relation_points_come_before_the_yaml_ones(tmp_path):
+    from fetch_pois import fetch_pois
+
+    config = _resolved(pois=[{"name": "Lot", "coordinates": [-83.18, 42.8]}])
+    config["bbox"] = [-83.2, 42.7, -83.1, 42.9]
+    pois = fetch_pois(config, str(tmp_path / "pois.geojson"))["features"]
+    names = [f["properties"]["name"] for f in pois if f["properties"]["poi_type"] == "event"]
+    assert names == [*(p["name"] for p in _event()["points"]), "Lot"]
+
+
+def test_shapes_geojson():
+    feats = {f["properties"]["name"]: f
+             for f in event_relation.shapes_geojson(_event())["features"]}
+    parking = feats["Closed Parking"]
+    assert parking["geometry"]["type"] == "Polygon"
+    ring = parking["geometry"]["coordinates"][0]
+    assert len(ring) == 5 and ring[0] == ring[-1]
+    assert parking["properties"] == {
+        "shape": "zone", "name": "Closed Parking", "color": "",
+        "description": "Closed on race day", "group": "Infield",
+        "label_minzoom": parking["properties"]["label_minzoom"]}
+    line = feats["Start/Finish lane"]
+    assert line["geometry"] == {
+        "type": "LineString", "coordinates": [[-83.1830, 42.8002], [-83.1824, 42.8002]]}
+    assert line["properties"] == {
+        "shape": "line", "name": "Start/Finish lane", "color": "", "group": "Infield"}
+
+
+def test_label_minzoom_is_where_the_name_fits():
+    def minzoom(name, width_deg):
+        ring = [[0, 0], [width_deg, 0], [width_deg, 0.001], [0, 0.001], [0, 0]]
+        return event_relation._label_minzoom(name, ring)
+
+    # 78 px of label over 0.01 degrees (1113 m): log2(78 * 78271.517 / 1113.2) = 12.42.
+    assert minzoom("Team Tents", 0.01) == 12.5
+    assert minzoom("Team Tents", 1) == 10.0
+    assert minzoom("Team Tents", 0) == 19.0    # no width at all still has an answer
+
+
+def test_a_hostile_zone_color_is_dropped(tmp_path):
+    parsed = _parse(tmp_path, _nodes(-1, -2, -3)
+                    + _way(-10, [-1, -2, -3, -1], colour="url(http://x/y.png)")
+                    + _rel(-20, _member("way", -10, "zone"), type="event"))
+    ev = event_relation.parse_event(parsed, "auto")
+    assert event_relation.shapes_geojson(ev)["features"][0]["properties"]["color"] == ""
+
+
+def test_a_stale_event_geojson_is_removed(tmp_path):
+    path = tmp_path / "event.geojson"
+    config = {"_event": _event()}
+    build._stage_event_shapes(config, str(tmp_path))
+    assert path.exists() and config["_shipped"] == {"event.geojson"}
+    # Points alone, then no event relation at all: neither draws a shape.
+    for later in ({"_event": {**_event(), "zones": [], "lines": []}}, {}):
+        path.write_text("{}")
+        build._stage_event_shapes(later, str(tmp_path))
+        assert not path.exists() and "_shipped" not in later
+
+
+def test_config_keys_follow_the_event():
+    def keys(**config):
+        c = inject_config({**MINIMAL_CONFIG, **config})
+        return c["hasEventPois"], c["hasEventShapes"], c["eventGroups"]
+
+    assert keys() == (False, False, [])
+    assert keys(_event={**_event(), "zones": [], "lines": []}, event_mode={})[:2] == (True, False)
+    pois = [{"name": "Lot", "coordinates": [0, 0], "group": "Parking"}]
+    assert keys(event_mode={"featured": [1], "pois": pois, "forced_groups": ["Parking"]}) == (
+        True, False, [{"name": "Parking", "on": False, "forced": True}])
 
 
 def test_the_basemap_stage_leaves_out_event_ways(monkeypatch, tmp_path):

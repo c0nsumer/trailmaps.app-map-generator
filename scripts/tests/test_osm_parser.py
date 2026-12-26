@@ -4,6 +4,7 @@ This parser feeds every OSM-file map, so it must produce the same shapes
 the Overpass path does.
 """
 
+import copy
 import os
 
 import event_relation
@@ -228,9 +229,9 @@ def test_event_members_are_not_pois():
 
 
 def test_an_excluded_way_is_not_a_poi():
-    parsed = parse_osm_file(EVENT_FIXTURE)
-    nodes, ways, _ = parsed
-    ways[-22]["tags"]["amenity"] = "toilets"
+    # A copy: the parse is memoized, so an edit would reach every later test.
+    parsed = copy.deepcopy(parse_osm_file(EVENT_FIXTURE))
+    parsed[1][-22]["tags"]["amenity"] = "toilets"
     world = [-180, -90, 180, 90]
     assert any(e["id"] == -22 for e in extract_pois(parsed, world)["elements"])
     kept = extract_pois(parsed, world, exclude={"node": set(), "way": {-22}})["elements"]

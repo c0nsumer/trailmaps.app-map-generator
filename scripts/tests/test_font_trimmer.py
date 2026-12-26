@@ -215,3 +215,13 @@ def test_plan_trim_matches_what_copy_trimmed_fonts_ships(tmp_path, monkeypatch):
     assert plan.faces == set(plan.available_faces)
     font_trimmer.copy_trimmed_fonts(str(out), str(fonts_src))
     assert len(shipped()) == 4
+
+
+def test_zone_names_keep_their_canvas_glyphs(tmp_path):
+    import font_trimmer
+
+    (tmp_path / "fonts").mkdir()
+    zone = {"type": "Feature", "geometry": None, "properties": {"name": "Žluté"}}
+    (tmp_path / "event.geojson").write_text(json.dumps({"features": [zone]}), encoding="utf-8")
+    plan = font_trimmer.plan_trim(str(tmp_path), str(tmp_path / "fonts"))
+    assert "Ž" in plan.chars and (256, 511) in plan.ranges

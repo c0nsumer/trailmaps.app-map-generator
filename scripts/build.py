@@ -1734,7 +1734,7 @@ def _stage_pois(config, args, output_dir, cache_dir):
     # hits the Overpass cache, so a cached map pays under a second.
     pois_path = os.path.join(output_dir, "pois.geojson")
     # Event POIs are always on, so they keep the fetch stage alive.
-    has_event_pois = bool((config.get("event_mode") or {}).get("pois"))
+    has_event_pois = event_relation.has_points(config)
     # The scale is the gate for exposure points (no show_* flag), so an ITRS
     # map keeps the fetch alive even with every other layer off.
     has_exposure = config.get("difficulty_scale", "imba") == "itrs"
@@ -1749,6 +1749,24 @@ def _stage_pois(config, args, output_dir, cache_dir):
         fetch_pois(config, pois_path, cache_dir, refresh=args.refresh or args.refresh_pois)
     ship(config, "pois.geojson")
     return pois_path
+
+
+def _stage_event_shapes(config, output_dir):
+    """Write event.geojson, the event relation's zones and lines.
+
+    With neither, a stale file from an earlier build is removed instead,
+    so nothing outdated is left to deploy beside the map.
+    """
+    path = os.path.join(output_dir, "event.geojson")
+    if event_relation.has_shapes(config):
+        shapes = event_relation.shapes_geojson(config["_event"])
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(shapes, f, separators=(",", ":"))
+        console.detail(f"Wrote {path} ({len(shapes['features'])} shapes)")
+        ship(config, "event.geojson")
+    elif os.path.exists(path):
+        os.remove(path)
+        console.detail(f"Removed stale {path}")
 
 
 def _count_pois(config, pois_path):
@@ -2280,6 +2298,7 @@ def main(argv=None, prog=None):
     _stage_bbox(config, trails_geojson)
 
     pois_path = _stage_pois(config, args, output_dir, cache_dir)
+    _stage_event_shapes(config, output_dir)
     overpass_pois_paths = cache_manifest.drain()
     console.blank(detail=True)
     # MUST run below _stage_pois: pois.geojson is read from disk.

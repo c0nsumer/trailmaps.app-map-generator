@@ -405,8 +405,8 @@ def plan_trim(output_dir, fonts_src, minzoom=0):
     all_chars = set()
 
     # No basemap (a --no-basemap build into a fresh directory) means no
-    # basemap labels can render, so trails, POIs and the 0-255 baseline
-    # cover every glyph the page needs.
+    # basemap labels can render, so trails, POIs, event shapes and the
+    # 0-255 baseline cover every glyph the page needs.
     basemap_path = os.path.join(output_dir, "basemap.pmtiles")
     if os.path.exists(basemap_path):
         found = basemap_chars(basemap_path, minzoom=minzoom)
@@ -416,7 +416,7 @@ def plan_trim(output_dir, fonts_src, minzoom=0):
     else:
         console.detail("No basemap - font scan covers trails and POIs only")
 
-    for geojson_name in ["trails.geojson", "pois.geojson"]:
+    for geojson_name in ["trails.geojson", "pois.geojson", "event.geojson"]:
         all_chars.update(collect_text_from_geojson(os.path.join(output_dir, geojson_name)))
 
     return TrimPlan(

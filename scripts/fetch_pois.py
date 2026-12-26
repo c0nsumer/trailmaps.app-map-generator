@@ -20,12 +20,12 @@ import os
 import cli
 import console
 from config_io import load_config_for_fetch
-from event_relation import resolve_into_config
+from event_relation import group_name, points_as_pois, resolve_into_config
 from geodesy import haversine_m
 from osm_parser import EXPOSURE_TAG, POI_TAG_FILTERS
 from overpass import describe_outcomes, drain_outcomes
 from overpass import query as overpass_query
-from validate_config import EXPOSURE_POINT_MIN, EXPOSURE_POINT_RANGE
+from validate_config import EVENT_KINDS, EXPOSURE_POINT_MIN, EXPOSURE_POINT_RANGE
 
 # Every show_* flag that gates a POI category in build_pois_geojson.
 # build.py iterates this same tuple for its skip-the-fetch gate and the
@@ -462,24 +462,33 @@ def build_pois_geojson(
                 }
             )
 
-    # Event POIs from event_mode.pois (always-on at runtime; no toggle).
+    # Event POIs from the event relation and event_mode.pois. No show_*
+    # flag gates them; a group's toggle is the only thing that hides one.
     # Used for race-day fixtures: start / finish, aid stations, support
     # vehicles, etc. Distinct from OSM POIs in that they never get
     # proximity-filtered (they're race fixtures, not bbox-incidental).
     for ep in config_event_pois or []:
         elon, elat = ep["coordinates"]
+        properties = {
+            "poi_type": "event",
+            "name": ep.get("name", "Event"),
+            "description": ep.get("description", ""),
+            # Whether the popup offers "Get Directions". Off
+            # unless the curator asks: see validate_config.
+            "directions": ep.get("directions") is True,
+        }
+        # Written only when set, so a map that uses neither keeps its
+        # pois.geojson byte for byte.
+        if ep.get("kind") in EVENT_KINDS:
+            properties["kind"] = ep["kind"]
+        group = group_name(ep.get("group"))
+        if group:
+            properties["group"] = group
         features.append(
             {
                 "type": "Feature",
                 "geometry": {"type": "Point", "coordinates": [elon, elat]},
-                "properties": {
-                    "poi_type": "event",
-                    "name": ep.get("name", "Event"),
-                    "description": ep.get("description", ""),
-                    # Whether the popup offers "Get Directions". Off
-                    # unless the curator asks: see validate_config.
-                    "directions": ep.get("directions") is True,
-                },
+                "properties": properties,
             }
         )
 
@@ -500,9 +509,11 @@ def fetch_pois(config_or_path, output_path, cache_dir="cache", refresh=False):
     config_parking = config.get("parking", [])
     config_trailheads = config.get("trailheads", [])
     config_hubs = config.get("hubs", [])
-    # event_mode.pois are always-on, not gated by show_*; if event mode
-    # is absent the list is just empty and contributes nothing.
-    config_event_pois = (config.get("event_mode") or {}).get("pois") or []
+    # Not gated by show_*; if event mode is absent the list is just empty
+    # and contributes nothing.
+    event = config.get("_event")
+    config_event_pois = (points_as_pois(event) if event else []) + (
+        (config.get("event_mode") or {}).get("pois") or [])
 
     osm_file = config.get("osm_file")
     # Exposure points exist only on ITRS maps; the scale is their gate.
@@ -523,7 +534,6 @@ def fetch_pois(config_or_path, output_path, cache_dir="cache", refresh=False):
 
         # load_config has already made osm_file absolute against the config dir.
         parsed = parse_osm_file(osm_file)
-        event = config.get("_event")
         osm_data = extract_pois(parsed, bbox, itrs=itrs,
                                 exclude=event["all_member_ids"] if event else None)
     elif not standard and not itrs:
@@ -570,7 +580,7 @@ def fetch_pois(config_or_path, output_path, cache_dir="cache", refresh=False):
     console.detail(f"Config defines {len(config_trailheads)} trailheads")
     console.detail(f"Config defines {len(config_hubs)} trail hubs")
     if config_event_pois:
-        console.detail(f"event_mode defines {len(config_event_pois)} event POI(s)")
+        console.detail(f"Event mode has {len(config_event_pois)} event POI(s)")
 
     # Warn when show_* is enabled but no data exists for that POI type
     if config.get("show_markers", True) and marker_count == 0:

@@ -7,9 +7,12 @@ network; the seeded cache supplies the vendor libraries.
 import json
 import re
 import shutil
+import urllib.parse
 from pathlib import Path
 
 import pytest
+import yaml
+from fetch_pois import POI_SHOW_FLAGS
 from test_boot_smoke import _build_map, _run_build
 
 FIXTURE_YAML = Path(__file__).with_name("event_fixture.yaml")
@@ -20,8 +23,20 @@ def built(tmp_path_factory):
     return Path(_build_map(FIXTURE_YAML, tmp_path_factory.mktemp("event")))
 
 
+def _json(out, name):
+    return json.loads((out / name).read_text(encoding="utf-8"))
+
+
 def _trails(out):
-    return json.loads((out / "trails.geojson").read_text(encoding="utf-8"))
+    return _json(out, "trails.geojson")
+
+
+def _poi_props(out):
+    return [f["properties"] for f in _json(out, "pois.geojson")["features"]]
+
+
+def _event_props(out):
+    return [p for p in _poi_props(out) if p["poi_type"] == "event"]
 
 
 def _config(out):
@@ -59,7 +74,51 @@ def test_bounds_reach_the_far_point(built):
 
 
 def test_event_members_are_not_park_pois(built):
-    pois = (built / "pois.geojson").read_text(encoding="utf-8")
-    types = [f["properties"]["poi_type"] for f in json.loads(pois)["features"]]
-    # The park's guidepost, without the event's amenity=toilets node.
-    assert types == ["trail_marker"]
+    types = [p["poi_type"] for p in _poi_props(built)]
+    # The event's node is tagged amenity=toilets; the guidepost is the park's.
+    assert "toilet" not in types
+    assert types.count("trail_marker") == 1
+
+
+def test_points_ship_with_kind_and_group(built):
+    ev = _event_props(built)
+    by = {p["name"]: p for p in ev}
+    assert len(ev) == 6
+    assert (by["ALPHA"]["kind"], by["ALPHA"]["group"]) == ("location", "Marshals")
+    assert "kind" not in by["Mystery"] and "group" not in by["Start"]
+
+
+def test_the_tagged_toilet_draws_once(built):
+    assert [p["poi_type"] for p in _poi_props(built) if p.get("name") == "Toilets"] == ["event"]
+
+
+def test_shapes_ship(built):
+    feats = _json(built, "event.geojson")["features"]
+    assert sorted(f["properties"]["shape"] for f in feats) == ["line", "zone", "zone"]
+    by = {f["properties"]["name"]: f["properties"] for f in feats}
+    assert by["Team Tents"]["label_minzoom"] < by["Closed Parking"]["label_minzoom"]
+
+
+def test_config_carries_the_groups(built):
+    c = _config(built)
+    assert c["hasEventPois"] is True and c["hasEventShapes"] is True
+    assert c["eventGroups"] == [
+        {"name": "Infield", "on": True, "forced": False},
+        {"name": "Marshals", "on": False, "forced": False}]
+
+
+def test_event_geojson_is_precached(built):
+    sw = (built / "sw.js").read_text(encoding="utf-8")
+    start = re.search(r"const SW_CONFIG = ", sw).end()
+    urls = json.JSONDecoder().raw_decode(sw, start)[0]["PRECACHE_URLS"]
+    assert "event.geojson" in {urllib.parse.unquote(u) for u in urls}
+
+
+def test_points_survive_every_show_flag_off(tmp_path):
+    config = yaml.safe_load(FIXTURE_YAML.read_text(encoding="utf-8"))
+    config["osm_file"] = str(FIXTURE_YAML.with_name("event_fixture.osm"))
+    config.update(dict.fromkeys(POI_SHOW_FLAGS, False))
+    path = tmp_path / "event.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    out = Path(_build_map(path, tmp_path))
+    assert len(_poi_props(out)) == len(_event_props(out)) == 6

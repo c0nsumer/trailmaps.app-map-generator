@@ -14,10 +14,12 @@ The file is not OSM canon and must never be uploaded.
 """
 
 import copy
+import math
 import os
 import sys
 
 import console
+from geodesy import M_PER_DEG_LNG_EQUATOR
 from osm_parser import (
     detect_super_expansions,
     parse_osm_file,
@@ -96,10 +98,13 @@ def _label(kind, ref, tags):
     return f"{kind} {ref} ({name})" if name else f"{kind} {ref}"
 
 
-def _group(tags):
-    # A trailing space typed in JOSM is invisible there and would make a
-    # second group with the same name.
-    return tags.get("group", "").strip()
+def group_name(value):
+    """A group= tag or YAML ``group`` as the map knows it, "" for none.
+
+    A trailing space is invisible where it was typed and would make a
+    second group with the same name.
+    """
+    return value.strip() if isinstance(value, str) else ""
 
 
 def _point(ref, node, warnings):
@@ -117,7 +122,7 @@ def _point(ref, node, warnings):
         "kind": kind,
         "description": tags.get("description", ""),
         "directions": tags.get("directions") == "yes",
-        "group": _group(tags),
+        "group": group_name(tags.get("group")),
     }
 
 
@@ -141,7 +146,7 @@ def _zone(ref, way, nodes, warnings):
         "name": tags.get("name", ""),
         "color": plain_css_color(tags.get("colour")) or "",
         "description": tags.get("description", ""),
-        "group": _group(tags),
+        "group": group_name(tags.get("group")),
         "ring": ring,
     }
 
@@ -156,7 +161,7 @@ def _line(ref, way, nodes, warnings):
         "id": ref,
         "name": tags.get("name", ""),
         "color": plain_css_color(tags.get("colour")) or "",
-        "group": _group(tags),
+        "group": group_name(tags.get("group")),
         "coords": coords,
     }
 
@@ -250,6 +255,64 @@ def extent_points(event):
     return points
 
 
+def points_as_pois(event):
+    """The event's points, shaped like ``event_mode.pois`` entries."""
+    return [
+        {"coordinates": [p["lon"], p["lat"]],
+         **{k: p[k] for k in ("name", "description", "directions", "kind", "group")}}
+        for p in event["points"]
+    ]
+
+
+def _label_minzoom(name, ring):
+    """The zoom from which ``name`` fits across the zone, in half steps.
+
+    Precomputed because the runtime's label filter can compare a number
+    but can't measure a polygon.
+    """
+    lons = [c[0] for c in ring]
+    cos_lat = math.cos(math.radians(sum(c[1] for c in ring) / len(ring)))
+    width_m = (max(lons) - min(lons)) * M_PER_DEG_LNG_EQUATOR * cos_lat
+    # Roughly 7 px a character plus padding: tuned by eye, not measured.
+    label_px = 7 * len(name) + 8
+    # 78271.517 m/px at zoom 0 for MapLibre's 512 px tiles.
+    z = math.log2(label_px * 78271.517 * cos_lat / max(width_m, 0.1))
+    return min(19.0, max(10.0, math.ceil(z * 2) / 2))
+
+
+def shapes_geojson(event):
+    """The event's zones and lines as the FeatureCollection the runtime draws."""
+    features = [
+        {
+            "type": "Feature",
+            "geometry": {"type": "Polygon", "coordinates": [zone["ring"]]},
+            "properties": {
+                "shape": "zone",
+                "name": zone["name"],
+                "color": zone["color"],
+                "description": zone["description"],
+                "group": zone["group"],
+                "label_minzoom": _label_minzoom(zone["name"], zone["ring"]),
+            },
+        }
+        for zone in event["zones"]
+    ]
+    features += [
+        {
+            "type": "Feature",
+            "geometry": {"type": "LineString", "coordinates": line["coords"]},
+            "properties": {
+                "shape": "line",
+                "name": line["name"],
+                "color": line["color"],
+                "group": line["group"],
+            },
+        }
+        for line in event["lines"]
+    ]
+    return {"type": "FeatureCollection", "features": features}
+
+
 def stray_event_objects(parsed):
     """Hand-drawn nodes and ways that look like event pieces but are in no
     event relation: the JOSM slip of drawing one and not adding it.
@@ -275,8 +338,21 @@ def event_groups(config):
     """Every group name on the map: the relation's, then any that only
     ``event_mode.pois`` uses, each in order of first appearance."""
     names = list((config.get("_event") or {}).get("groups") or [])
-    names += [p.get("group") for p in (config.get("event_mode") or {}).get("pois") or []]
+    names += [group_name(p.get("group"))
+              for p in (config.get("event_mode") or {}).get("pois") or []]
     return list(dict.fromkeys(name for name in names if name))
+
+
+def has_points(config):
+    """Whether the map has any event point, from the relation or the YAML."""
+    return bool((config.get("_event") or {}).get("points")
+                or (config.get("event_mode") or {}).get("pois"))
+
+
+def has_shapes(config):
+    """Whether the map has a zone or a line to draw."""
+    event = config.get("_event") or {}
+    return bool(event.get("zones") or event.get("lines"))
 
 
 def _exit_with(message):
