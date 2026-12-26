@@ -12370,7 +12370,7 @@ function poiMarkerAriaLabel(poiType, props) {
 
 function createPoiMarkers({ poiType, className, labelFn, contentFn,
                             popupHtmlFn, popupMaxWidth, popupClass,
-                            anchorFn = () => "center", offset = [0, 0],
+                            anchor = "center", anchorFn, offset = [0, 0],
                             addToMap, targetArray }) {
     const features = poisData.features.filter((f) => f.properties.poi_type === poiType);
     for (const feature of features) {
@@ -12393,7 +12393,12 @@ function createPoiMarkers({ poiType, className, labelFn, contentFn,
         el.setAttribute("aria-label", poiMarkerAriaLabel(poiType, props));
         el.setAttribute("role", popupHtmlFn ? "button" : "img");
 
-        const marker = new maplibregl.Marker({ element: el, anchor: anchorFn(props), offset }).setLngLat(coords);
+        const marker = new maplibregl.Marker({
+            element: el,
+            // anchorFn is for a type whose points don't all hang the same way.
+            anchor: anchorFn ? anchorFn(props) : anchor,
+            offset,
+        }).setLngLat(coords);
 
         if (popupHtmlFn) {
             // focusAfterOpen: false. MapLibre's default moves focus into

@@ -32,6 +32,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 PLAYWRIGHT = REPO_ROOT / "node_modules" / "playwright-core"
 DRIVER = Path(__file__).with_name("boot_smoke.mjs")
 EXAMPLE = REPO_ROOT / "configs" / "example" / "example.yaml"
+ITRS_FIXTURE = Path(__file__).with_name("itrs_fixture.osm")
 
 # Newest first within each pattern; the headless shell is lighter, so it wins.
 BROWSER_GLOBS = [
@@ -115,7 +116,9 @@ def _build_example(tmp_path):
     return _build_map(EXAMPLE, tmp_path)
 
 
-def test_example_map_boots_headless(tmp_path):
+def _boot(build_map):
+    """Serve the map ``build_map()`` writes, boot it once, and return what the
+    driver saw. The map is built only once the tooling is known to be there."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("Node.js not installed; boot smoke test is optional dev tooling")
@@ -126,7 +129,7 @@ def test_example_map_boots_headless(tmp_path):
         pytest.skip("no cached Chromium under ~/.cache/ms-playwright "
                     "(set TRAILMAPS_CHROMIUM to an executable)")
 
-    out_dir = _build_example(tmp_path)
+    out_dir = build_map()
 
     port = _free_port()
     server = subprocess.Popen(
@@ -145,7 +148,11 @@ def test_example_map_boots_headless(tmp_path):
     if proc.returncode == 2:
         pytest.skip(f"Chromium would not launch here:\n{proc.stderr}")
     assert proc.returncode == 0, proc.stderr
-    result = json.loads(proc.stdout)
+    return json.loads(proc.stdout)
+
+
+def test_example_map_boots_headless(tmp_path):
+    result = _boot(lambda: _build_example(tmp_path))
     shown = json.dumps(result, indent=2)
 
     assert result["pageErrors"] == [], shown
@@ -155,3 +162,27 @@ def test_example_map_boots_headless(tmp_path):
     assert result["finderRows"] > 0, shown
     zoom = result["zoom"]
     assert isinstance(zoom, (int, float)) and math.isfinite(zoom), shown
+
+
+def test_an_exposure_marker_hangs_from_its_tip(tmp_path):
+    # The exposure card's tip has to be on the node, so its bottom edge is
+    # the anchor; every other marker is centered on its point.
+    osm = ITRS_FIXTURE.read_text(encoding="utf-8").replace("</osm>", """
+  <node id='-7' lat='46.5025' lon='-87.600'>
+    <tag k='tourism' v='information' />
+    <tag k='information' v='guidepost' />
+    <tag k='ref' v='7' />
+  </node>
+</osm>""")
+    (tmp_path / "itrs.osm").write_text(osm, encoding="utf-8")
+    config = tmp_path / "itrs.yaml"
+    config.write_text(
+        "name: ITRS Fixture\nslug: itrs-fixture\nosm_file: itrs.osm\n"
+        "relations: [-190]\ndifficulty_scale: itrs\n", encoding="utf-8")
+
+    result = _boot(lambda: _build_map(config, tmp_path))
+    shown = json.dumps(result, indent=2)
+    assert result["pageErrors"] == [], shown
+    (exposure,), (post,) = result["markers"]["exposure"], result["markers"]["trailMarker"]
+    assert "maplibregl-marker-anchor-bottom" in exposure.split(), shown
+    assert "maplibregl-marker-anchor-center" in post.split(), shown

@@ -106,7 +106,19 @@ try {
     finderRows = await page.locator(".finder-row").count();
   }
 
-  result = { pageErrors, consoleErrors, ...state, finderRows };
+  // POIs load after the map does. A map without any has no markers to wait
+  // for, so running out of time is not a failure here.
+  await page
+    .waitForFunction(() => poiIndex.length > 0, null, { timeout: 5000 })
+    .catch(() => {});
+  // MapLibre writes a marker's anchor into its class list. Null when
+  // app.js never ran, which pageErrors explains better than a crash here.
+  const markers = await page.evaluate(() => {
+    const classes = (list) => list.map((m) => m.getElement().className);
+    return { exposure: classes(exposureMarkers), trailMarker: classes(trailMarkerMarkers) };
+  }).catch(() => null);
+
+  result = { pageErrors, consoleErrors, ...state, finderRows, markers };
 } finally {
   await browser.close();
 }
