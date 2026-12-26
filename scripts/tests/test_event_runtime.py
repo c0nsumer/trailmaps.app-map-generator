@@ -1,5 +1,5 @@
-"""The event fixture in headless Chromium: how event points draw and how
-Search finds them.
+"""The event fixture in headless Chromium: how event points, zones, and
+lines draw, what a tap on them answers, and how Search finds the points.
 
 One driver run (event_runtime.mjs) observes everything; each test here
 judges one behavior from its observations. Skips under the same
@@ -151,8 +151,110 @@ def test_a_nameless_point_goes_by_its_kind(seen):
     assert {"Location", "Water"} <= rows and "" not in rows
 
 
+def test_a_kind_the_runtime_does_not_know_draws_the_flag(seen):
+    banana, constructor = seen["awkwardMarkers"][8:10]
+    assert banana["glyphPath"] == constructor["glyphPath"] == FLAG
+    assert (banana["label"], constructor["label"]) == ("Odd", "Odder")
+
+
 def test_names_from_the_file_are_text(seen):
     tent, mess = seen["awkwardMarkers"][4:6]
     assert tent["text"] == tent["popupTitle"] == '<b>Tent</b> & "Co"'
     assert mess["label"] == mess["popupTitle"] == "<i>Mess</i>"
     assert seen["injectedTags"] == 0
+
+
+SHAPE_LAYERS = ["event-zone-fill", "event-zone-outline", "event-line", "event-zone-label"]
+
+
+def test_zones_and_lines_draw_under_the_trails(seen):
+    order = seen["layerOrder"]
+    lanes = seen["laneLayerIndex"]
+    assert lanes >= 0
+    assert order.index("event-zone-fill") < order.index("event-zone-outline") \
+        < order.index("event-line") < lanes < order.index("event-zone-label")
+
+
+def test_a_highlight_wash_covers_the_zones(seen):
+    # With the wash under them, zones would stay bright while the
+    # basemap around them receded.
+    order = seen["layerOrder"]
+    assert order.index("event-line") < order.index("dim-tint")
+    assert seen["zoneTextUnderHighlight"] != seen["shapePaintDark"]["text"]
+
+
+def test_a_small_zone_drops_its_label_when_zoomed_out(seen):
+    assert "Team Tents" in seen["zoneLabelsAtZ19"] and "Closed Parking" in seen["zoneLabelsAtZ19"]
+    assert "Closed Parking" not in seen["zoneLabelsAtZ14"]
+    # Each zone goes by its own size, not one zoom for all.
+    assert seen["zoneLabelsAtZ17"] == ["Team Tents"]
+
+
+def test_a_zone_is_labeled_once(seen):
+    # MapLibre labels a polygon once per tile it touches.
+    assert seen["bigZoneLabels"].count("Over the trail") == 1
+
+
+def test_a_zone_label_sits_inside_its_zone(seen):
+    assert seen["uLabelPoint"] == [8, 5]
+
+
+def test_tapping_a_zone_shows_its_name_and_description(seen):
+    assert "Closed Parking" in seen["zonePopup"] and "Closed on race day" in seen["zonePopup"]
+
+
+def test_tapping_a_line_shows_its_name(seen):
+    assert "Start/Finish lane" in seen["linePopup"]
+    assert "popup-event-poi" in seen["linePopups"][0]["className"]
+
+
+def test_a_shape_popup_closes_like_a_trail_popup(seen):
+    assert seen["popupsAfterEscape"] == 0
+    assert seen["popupsAfterGroundTap"] == 0
+
+
+def test_a_trail_or_a_marker_in_a_zone_wins_the_tap(seen):
+    assert [p["title"] for p in seen["trailInZonePopups"]] == ["Ridge Run"]
+    assert [p["title"] for p in seen["zoneBesideTrailPopups"]] == ["Over the trail"]
+    assert [p["title"] for p in seen["markerInZonePopups"]] == ["In the zone"]
+
+
+def test_shape_names_and_descriptions_are_text(seen):
+    (zone,), (line,) = seen["hostileZonePopups"], seen["hostileLinePopups"]
+    assert zone["title"] == "<b>Tent</b>"
+    assert '<img src="x"> & <u>more</u>' in zone["text"]
+    assert line["title"] == "<i>Chute</i>"
+    assert zone["tags"] == line["tags"] == 0
+
+
+def test_a_zone_with_nothing_to_say_opens_no_popup(seen):
+    assert seen["namelessZonePopups"] == []
+
+
+def test_zones_are_not_in_search(seen):
+    assert seen["searchZone"] == []
+
+
+def test_shapes_survive_a_scheme_switch(seen):
+    light, dark = seen["shapePaintLight"], seen["shapePaintDark"]
+    assert light["ids"] == dark["ids"] == SHAPE_LAYERS
+    assert "#333333" in light["line"] and "#dddddd" in dark["line"]
+    assert light["text"] == light["tokens"]["labelText"]
+    assert dark["text"] == dark["tokens"]["labelText"] != light["text"]
+    assert seen["layerOrderDark"] == seen["layerOrder"]
+    assert {"event-zone-fill", "event-zone-outline", "event-zone-label"} \
+        <= set(seen["shapesDrawnDark"])
+
+
+def test_a_failed_shapes_fetch_leaves_the_map_working(seen):
+    failed = seen["shapesFailed"]
+    assert failed["warned"] and failed["toast"] == ""
+    assert not failed["source"] and failed["layers"] == [] and failed["popups"] == []
+    assert failed["markers"] > 0
+
+
+def test_a_map_without_shapes_does_nothing_new(seen):
+    plain = seen["noShapes"]
+    assert plain["flipped"]
+    assert plain["requests"] == [] and plain["queries"] == 0
+    assert not plain["source"] and plain["layers"] == [] and plain["popups"] == []

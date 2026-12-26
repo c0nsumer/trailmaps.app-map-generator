@@ -168,6 +168,8 @@ const MAP_PAINT_TOKENS = {
         contourLine:      "rgba(96,74,48,0.42)",
         contourLabelText: "#7c6144",
         contourLabelHalo: "rgba(245,242,234,0.9)",
+        // An event line the file gives no color.
+        eventLine:        "#333333",
     },
     dark: {
         labelText:  "#f0f0f0",
@@ -194,6 +196,7 @@ const MAP_PAINT_TOKENS = {
         contourLine:      "rgba(214,208,190,0.25)",
         contourLabelText: "#c9c2ae",
         contourLabelHalo: "rgba(26,26,24,0.9)",
+        eventLine:        "#dddddd",
     },
 };
 
@@ -1102,6 +1105,9 @@ function applyMapPaintForScheme(scheme) {
         map.setPaintProperty("contour-lines", "line-color", t.contourLine);
         map.setPaintProperty("contour-labels", "text-color", t.contourLabelText);
         map.setPaintProperty("contour-labels", "text-halo-color", t.contourLabelHalo);
+    }
+    if (map.getLayer("event-line")) {
+        map.setPaintProperty("event-line", "line-color", eventShapeColor(t.eventLine));
     }
     // Name labels (decor-*-name*, trail-label-<id>): updateLabels()
     // paints every visible one in the new scheme with its highlight
@@ -5815,6 +5821,7 @@ async function init() {
         try {
             await loadTrails();
             await loadPOIs();
+            if (CONFIG.hasEventShapes) await loadEventShapes();
             buildRouteIndex();
             buildTrailIndex();
             buildPoiIndex();
@@ -8235,6 +8242,7 @@ function startPoisLoad() {
 
 async function loadTrails() {
     _poisLoad = startPoisLoad();
+    if (CONFIG.hasEventShapes) _eventShapesLoad = startEventShapesLoad();
     // trails.geojson is required, if it 404s or fails to parse, the
     // app has nothing to render. Fail loudly with a visible message
     // instead of letting downstream addSource calls die opaquely.
@@ -8766,6 +8774,14 @@ function setLabelLayerPaint(layerId, mode, matchExprFn, t) {
 
 function updateLabels() {
     const t = mapPaintTokens();
+    // A zone belongs to no route or rating, so any highlight dims its
+    // name along with the wash over its fill.
+    if (map.getLayer("event-zone-label")) {
+        map.setPaintProperty("event-zone-label", "text-color",
+            highlight ? washDim(t.labelText) : t.labelText);
+        map.setPaintProperty("event-zone-label", "text-halo-color",
+            highlight ? washDim(t.labelHalo) : t.labelHalo);
+    }
     // Per-route route-name label layers, each scoped to one route via
     // its baseline filter (set at layer creation, not here). They read
     // the lane features and show shared lanes only;
@@ -11944,6 +11960,178 @@ function buildPoiIndex() {
 }
 
 // ============================================================
+// Event zones and lines
+// ============================================================
+// event.geojson: the event relation's filled areas and plain lines,
+// drawn under the trails. Nothing here runs unless the build shipped
+// the file (CONFIG.hasEventShapes).
+const EVENT_SHAPES_SOURCE = "event-shapes";
+const EVENT_ZONE_COLOR = "#8a8a8a";
+let eventShapesData = null;
+
+// Started beside the trails and POIs, for the same reason as
+// startPoisLoad: the shapes are then in hand when they are asked for.
+let _eventShapesLoad = null;
+
+function startEventShapesLoad() {
+    const load = fetchWithTimeout("event.geojson", undefined, undefined, readJsonOk);
+    load.catch(() => {});  // loadEventShapes reports a failure
+    return load;
+}
+
+async function loadEventShapes() {
+    try {
+        eventShapesData = await _eventShapesLoad;
+    } catch (e) {
+        // The courses and points still work, so the map carries on.
+        console.warn("loadEventShapes: event.geojson failed to load:", e);
+        return;
+    }
+    addEventShapeLayers();
+}
+
+// Where a zone's name goes: the middle of the widest stretch inside the
+// zone at half its height. Always inside, where the center of an
+// L-shaped zone may not be.
+function zoneLabelPoint(ring) {
+    const lats = ring.map((c) => c[1]);
+    const y = (Math.min(...lats) + Math.max(...lats)) / 2;
+    const xs = [];
+    for (let i = 1; i < ring.length; i++) {
+        const [ax, ay] = ring[i - 1];
+        const [bx, by] = ring[i];
+        if ((ay > y) !== (by > y)) xs.push(ax + (y - ay) / (by - ay) * (bx - ax));
+    }
+    xs.sort((a, b) => a - b);
+    let best = null;
+    for (let i = 1; i < xs.length; i += 2) {
+        if (!best || xs[i] - xs[i - 1] > best[1] - best[0]) best = [xs[i - 1], xs[i]];
+    }
+    // A zone drawn with no height has no inside.
+    return best ? [(best[0] + best[1]) / 2, y] : ring[0];
+}
+
+// The file's features plus one label point per zone, carrying the zone's
+// own properties. MapLibre labels a polygon once in every tile it
+// touches, so a zone zoomed in on showed its name up to four times.
+function eventShapesSourceData() {
+    const labels = eventShapesData.features
+        .filter((f) => f.properties.shape === "zone")
+        .map((f) => ({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: zoneLabelPoint(f.geometry.coordinates[0]) },
+            properties: { ...f.properties, shape: "zone-label" },
+        }));
+    return { type: "FeatureCollection", features: [...eventShapesData.features, ...labels] };
+}
+
+// The file's own color, the same in both schemes, or `fallback`.
+function eventShapeColor(fallback) {
+    return ["case", ["!=", ["get", "color"], ""], ["get", "color"], fallback];
+}
+
+// Adds the source and layers, or does nothing when they are there. The
+// fill, outline and lines go directly under the lanes; promoteBasemapLabels
+// then stacks the basemap labels and the highlight wash between them, so
+// a zone never covers a street name and recedes with the rest of the
+// ground under a highlight.
+function addEventShapeLayers() {
+    if (!eventShapesData || map.getSource(EVENT_SHAPES_SOURCE)) return;
+    map.addSource(EVENT_SHAPES_SOURCE, { type: "geojson", data: eventShapesSourceData() });
+
+    const isShape = (shape) => ["==", ["get", "shape"], shape];
+    const underLanes = map.getLayer(LANE_LAYER_ID) ? LANE_LAYER_ID : laneLayerAnchor();
+    map.addLayer({
+        id: "event-zone-fill",
+        type: "fill",
+        source: EVENT_SHAPES_SOURCE,
+        filter: isShape("zone"),
+        paint: {
+            "fill-color": eventShapeColor(EVENT_ZONE_COLOR),
+            "fill-opacity": 0.25,
+        },
+    }, underLanes);
+    // Its own line layer: a fill's built-in outline is always 1 px and
+    // takes the fill's opacity.
+    map.addLayer({
+        id: "event-zone-outline",
+        type: "line",
+        source: EVENT_SHAPES_SOURCE,
+        filter: isShape("zone"),
+        layout: { "line-join": "round" },
+        paint: {
+            "line-color": eventShapeColor(EVENT_ZONE_COLOR),
+            "line-width": 1.5,
+        },
+    }, underLanes);
+    map.addLayer({
+        id: "event-line",
+        type: "line",
+        source: EVENT_SHAPES_SOURCE,
+        filter: isShape("line"),
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+            "line-color": eventShapeColor(mapPaintTokens().eventLine),
+            "line-width": 3,
+        },
+    }, underLanes);
+    // Above the lanes, so a trail crossing a zone does not cut its name.
+    map.addLayer({
+        id: "event-zone-label",
+        type: "symbol",
+        source: EVENT_SHAPES_SOURCE,
+        // label_minzoom is the zoom from which the name fits its zone
+        // (event_relation._label_minzoom). MapLibre evaluates this per
+        // whole zoom level, so a half step takes effect at the next one.
+        filter: ["all", isShape("zone-label"), ["<=", ["get", "label_minzoom"], ["zoom"]]],
+        layout: {
+            "text-field": ["get", "name"],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 12,
+        },
+        paint: nameLabelPaint(),
+    });
+}
+
+// The zone or line a tap answers for: a line within `buffer` px (it is
+// 3 px wide), else the zone under the exact point, since next to a
+// zone's edge a buffered tap could name the neighbor. The topmost shape
+// with something to say wins.
+function eventShapeAt(point, buffer) {
+    if (!map.getLayer("event-zone-fill")) return null;
+    const box = [[point.x - buffer, point.y - buffer], [point.x + buffer, point.y + buffer]];
+    return [
+        ...map.queryRenderedFeatures(box, { layers: ["event-line"] }),
+        ...map.queryRenderedFeatures(point, { layers: ["event-zone-fill"] }),
+    ].map((f) => f.properties).find((p) => p.name || p.description) || null;
+}
+
+// The popup is held as _trailPopup, so everything that closes a trail's
+// card (Escape, a new highlight, a visibility change) closes this too.
+// There is no lane hit behind it, and so nothing to lift or re-measure.
+function openEventShapePopup(props, lngLat) {
+    closeTrailPopup();
+    let html = "";
+    if (props.name) html += `<div class="popup-title">${escapeHtml(props.name)}</div>`;
+    if (props.description) {
+        html += `<div class="popup-description">${escapeHtml(props.description)}</div>`;
+    }
+    const popup = new maplibregl.Popup({
+        maxWidth: "240px",
+        closeButton: false,
+        focusAfterOpen: false,
+        className: "popup-event-poi",
+    })
+        .setLngLat(lngLat)
+        .setHTML(html)
+        .addTo(map);
+    _trailPopup = popup;
+    popup.on("close", () => {
+        if (_trailPopup === popup) _trailPopup = null;
+    });
+}
+
+// ============================================================
 // POI loading
 // ============================================================
 async function loadPOIs() {
@@ -12331,15 +12519,21 @@ const EVENT_KINDS = {
     info: { label: "Info", path: "M13,9H11V7H13M13,17H11V11H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z" },
 };
 
+// The kind's entry, or null. Own keys only: a kind is text from a file,
+// and "constructor" is on every object.
+function eventKind(kind) {
+    return Object.hasOwn(EVENT_KINDS, kind) ? EVENT_KINDS[kind] : null;
+}
+
 // The kind's glyph, or the event flag for a point with no known kind.
 function eventKindGlyphSvg(kind, attrs) {
-    return glyphSvg((EVENT_KINDS[kind] || POI_GLYPHS[POI.EVENT]).path, attrs);
+    return glyphSvg((eventKind(kind) || POI_GLYPHS[POI.EVENT]).path, attrs);
 }
 
 // "" when the point has neither a name nor a kind; each surface then
 // supplies its own generic text.
 function eventPointName(props) {
-    return props.name || EVENT_KINDS[props.kind]?.label || "";
+    return props.name || eventKind(props.kind)?.label || "";
 }
 
 // The kind a set of POI index entries shares, or "" (the flag) when
@@ -14256,7 +14450,7 @@ function buildFinderList() {
                 // kind: "marshals" lists every marshal's post, "aid"
                 // every aid station, whatever each one is named.
                 || (!!p.group && searchRank(p.group, q) >= 0)
-                || (!!p.kind && searchRank(EVENT_KINDS[p.kind]?.label || "", q) >= 0);
+                || (!!p.kind && searchRank(eventKind(p.kind)?.label || "", q) >= 0);
         })
                  : inScopePois);
 
@@ -15052,7 +15246,13 @@ function setupInteractions() {
         // leads with the tapped lane.
         if (!laneLayer) return;
         const laneHit = laneLayer.queryLane(e.point, TRAIL_TAP_BUFFER_PX);
-        if (!laneHit) return;
+        if (!laneHit) {
+            const shape = CONFIG.hasEventShapes && eventShapeAt(e.point, TRAIL_TAP_BUFFER_PX);
+            if (!shape) return;
+            openEventShapePopup(shape, e.lngLat);
+            popupClickAt = performance.now();
+            return;
+        }
         openTrailPopup(laneHit, laneHit.lngLat || [e.lngLat.lng, e.lngLat.lat]);
         popupClickAt = performance.now();
     });
@@ -15605,6 +15805,9 @@ function rebuildBasemapLayers() {
     map.setStyle(newStyle, { diff: true });
 
     placeTerrainLayers();
+    // The zones come back with the other overlays above, so this adds
+    // nothing unless the rebuild lost them.
+    addEventShapeLayers();
 
     // Re-promote basemap labels above trail layers after style rebuild
     promoteBasemapLabels();
