@@ -5,11 +5,13 @@ tippecanoe, tile-join or the pmtiles CLI is not installed.
 """
 
 import json
+import os
 import subprocess
 
 import basemap_paths as bp
 import basemap_water_joins as wj
 import pytest
+from osm_parser import parse_osm_file
 from pmtiles_util import find_pmtiles_cli
 
 # About 1 m per 0.00001 degree of latitude here, which keeps the
@@ -620,3 +622,31 @@ def test_water_only_in_the_shallow_tiles_still_gets_its_shoreline(tmp_path):
     assert funnels == 0
     assert {f["properties"]["kind"] for f in features} == {"shore"}
     assert {f["tippecanoe"]["minzoom"] for f in features} == {12, 13}
+
+
+EVENT_FIXTURE = os.path.join(os.path.dirname(__file__), "event_fixture.osm")
+
+
+def test_event_ways_stay_out_of_the_basemap():
+    nodes, ways, _ = parse_osm_file(EVENT_FIXTURE)
+    zones_and_lines = {-21, -22, -23}
+    assert -21 in bp.local_file_ways(nodes, ways)
+    kept = bp.local_file_ways(nodes, ways, exclude_ids=zones_and_lines)
+    assert -21 not in kept
+    assert -16 in kept  # an unused trail stays
+
+
+def test_generate_keeps_excluded_ways_out(monkeypatch, tmp_path):
+    seen = {}
+
+    def build_features(ways, *args):
+        seen.update(ways)
+        return [], {"lines": 0, "pieces": 0, "drawn_m": 0}
+
+    monkeypatch.setattr(bp, "require_tools", lambda: None)
+    monkeypatch.setattr(bp, "fetch_ways", lambda *a, **k: {})
+    monkeypatch.setattr(bp, "build_features", build_features)
+    monkeypatch.setattr(bp, "tile_and_join", lambda *a, **k: None)
+    bp.generate(_trails([], {}), "in", "out", str(tmp_path), BOUNDS, 10, 15,
+                osm_file_path=EVENT_FIXTURE, exclude_way_ids={-21})
+    assert -21 not in seen and -16 in seen

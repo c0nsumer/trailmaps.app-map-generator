@@ -523,7 +523,9 @@ def fetch_pois(config_or_path, output_path, cache_dir="cache", refresh=False):
 
         # load_config has already made osm_file absolute against the config dir.
         parsed = parse_osm_file(osm_file)
-        osm_data = extract_pois(parsed, bbox, itrs=itrs)
+        event = config.get("_event")
+        osm_data = extract_pois(parsed, bbox, itrs=itrs,
+                                exclude=event["all_member_ids"] if event else None)
     elif not standard and not itrs:
         # Reached only for event POIs, which come from the config: with
         # every layer off there is nothing to ask Overpass for.

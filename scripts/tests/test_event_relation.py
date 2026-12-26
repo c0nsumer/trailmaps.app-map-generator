@@ -6,8 +6,10 @@ import os
 
 import event_relation
 import pytest
-from osm_parser import parse_osm_file, upload_policy
+from basemap_paths import local_file_ways
+from osm_parser import extract_pois, parse_osm_file, upload_policy
 
+import build
 from build import load_config
 
 FIX = os.path.join(os.path.dirname(__file__), "event_fixture.osm")
@@ -208,6 +210,55 @@ def test_group_names_are_stripped(tmp_path):
     assert ev["groups"] == ["Infield"]
     assert [p["group"] for p in ev["points"]] == ["Infield", ""]
     assert ev["zones"][0]["group"] == ev["lines"][0]["group"] == "Infield"
+
+
+def test_every_events_members_stay_off_the_map(tmp_path):
+    toilet = ("<node id='{}' lat='42.8' lon='-83.18'>"
+              "<tag k='amenity' v='toilets' /></node>")
+    parsed = _parse(tmp_path, _nodes(-1, -2) + toilet.format(-4) + toilet.format(-5)
+                    + _way(-10, [-1, -2], highway="service")
+                    + _way(-11, [-1, -2], highway="service")
+                    + _rel(-20, _member("node", -4, "point") + _member("way", -10, "line"),
+                           type="event", ref="spring")
+                    + _rel(-21, _member("node", -5, "pont") + _member("way", -11, "line"),
+                           type="event", ref="fall"))
+    ev = event_relation.parse_event(parsed, "spring")
+    assert ev["member_ids"] == {"node": {-4}, "way": {-10}}
+    assert extract_pois(parsed, [-180, -90, 180, 90],
+                        exclude=ev["all_member_ids"])["elements"] == []
+    nodes, ways, _ = parsed
+    assert local_file_ways(nodes, ways, exclude_ids=ev["all_member_ids"]["way"]) == {}
+
+
+def test_extent_points_are_every_point_and_vertex():
+    ev = _event()
+    points = event_relation.extent_points(ev)
+    assert len(points) == (len(ev["points"]) + sum(len(z["ring"]) for z in ev["zones"])
+                           + sum(len(line["coords"]) for line in ev["lines"]))
+    assert (-83.1760, 42.8000) in points  # the far point
+    assert (-83.1832, 42.8005) in points  # a zone corner
+    assert (-83.1824, 42.8002) in points  # a line end
+
+
+def test_the_basemap_stage_leaves_out_event_ways(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(build.basemap_paths, "generate",
+                        lambda *a, **k: seen.append(k["exclude_way_ids"]))
+    monkeypatch.setattr(build, "_save_signature", lambda *a: None)
+    monkeypatch.setattr(build.basemap_paths, "input_signature", lambda *a: "sig")
+    out = str(tmp_path / "basemap.pmtiles")
+    for config in ({"_event": _event()}, {}):
+        build._do_basemap(config, False, False, False, {}, out, out, str(tmp_path),
+                          [0, 0, 1, 1], 10, 15, "sig", out)
+    assert seen == [{-21, -22, -23}, frozenset()]
+
+
+def test_a_relation_without_an_osm_file_stops_the_build(capsys):
+    # A standalone fetch run skips validation.
+    with pytest.raises(SystemExit):
+        event_relation.resolve_into_config({"event_mode": {"relation": "auto"}})
+    assert ("event_mode.relation needs `osm_file`: the event relation is read from that file"
+            in capsys.readouterr().out)
 
 
 # ---- resolving the relation into the config ----

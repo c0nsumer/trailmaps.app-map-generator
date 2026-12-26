@@ -30,3 +30,14 @@ def test_margin_has_a_floor_for_a_tiny_system():
 def test_no_geometry_is_an_error():
     with pytest.raises(ValueError):
         compute_bbox_from_trails({"features": []})
+
+
+def test_bounds_cover_event_members():
+    trail = _fc((0, 0), (0.01, 0))
+    assert compute_bbox_from_trails(trail)[2] < 0.02
+    assert compute_bbox_from_trails(trail, extra_points=[(0.05, 0.0)])[2] > 0.05
+
+
+def test_extra_points_do_not_stand_in_for_missing_trails():
+    with pytest.raises(ValueError):
+        compute_bbox_from_trails({"features": []}, extra_points=[(0.05, 0.0)])

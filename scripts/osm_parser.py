@@ -396,7 +396,7 @@ def _way_centroid(way, nodes):
     return (sum(c[0] for c in coords) / n, sum(c[1] for c in coords) / n)
 
 
-def extract_pois(parsed, bbox, itrs=False):
+def extract_pois(parsed, bbox, itrs=False, exclude=None):
     """Extract the POI_TAG_FILTERS categories within a bounding box.
 
     Yields the node form of every category and the way (building
@@ -418,14 +418,19 @@ def extract_pois(parsed, bbox, itrs=False):
     With ``itrs``, nodes carrying EXPOSURE_TAG are yielded too, as the
     Overpass query does on an ITRS map.
 
+    ``exclude`` ({"node": ids, "way": ids}) names objects that are not the
+    park's: an event's own nodes and ways can carry amenity tags.
+
     bbox is [west, south, east, north].
     """
     nodes, ways, _relations = parsed
     west, south, east, north = bbox
+    skip_nodes = exclude["node"] if exclude else frozenset()
+    skip_ways = exclude["way"] if exclude else frozenset()
 
     elements = []
     for node_id, (lon, lat, tags) in nodes.items():
-        if not (west <= lon <= east and south <= lat <= north):
+        if node_id in skip_nodes or not (west <= lon <= east and south <= lat <= north):
             continue
 
         if _poi_match(tags) or (itrs and EXPOSURE_TAG in tags):
@@ -446,7 +451,7 @@ def extract_pois(parsed, bbox, itrs=False):
     # approximation of Overpass, see the docstring).
     for way_id, way in ways.items():
         tags = way["tags"]
-        if not _poi_match(tags, ways_only=True):
+        if way_id in skip_ways or not _poi_match(tags, ways_only=True):
             continue
         c = _way_centroid(way, nodes)
         if c is None:

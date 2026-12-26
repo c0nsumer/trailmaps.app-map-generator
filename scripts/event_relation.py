@@ -43,6 +43,16 @@ def _event_relations(relations):
     return [rel for rel in relations.values() if rel["tags"].get("type") == "event"]
 
 
+def _all_member_ids(relations):
+    """The node and way members of every event relation, whatever their role."""
+    ids = {"node": set(), "way": set()}
+    for rel in _event_relations(relations):
+        for member in rel["members"]:
+            if member["type"] in ids:
+                ids[member["type"]].add(member["ref"])
+    return ids
+
+
 def _listing(rels):
     return ", ".join(
         f"ref={rel['tags'].get('ref') or '(none)'} "
@@ -222,8 +232,22 @@ def parse_event(parsed, selector):
         "lines": drawn["line"],
         "groups": list(groups),
         "member_ids": member_ids,
+        # A venue file can hold several events, and another event's pieces
+        # are no more the park's POIs or paths than this one's.
+        "all_member_ids": _all_member_ids(relations),
         "warnings": warnings,
     }
+
+
+def extent_points(event):
+    """Every (lon, lat) the event draws, for the map's bounds: a parking
+    zone or a start line can lie well off the trails."""
+    points = [(p["lon"], p["lat"]) for p in event["points"]]
+    for zone in event["zones"]:
+        points += [tuple(c) for c in zone["ring"]]
+    for line in event["lines"]:
+        points += [tuple(c) for c in line["coords"]]
+    return points
 
 
 def stray_event_objects(parsed):
@@ -235,11 +259,7 @@ def stray_event_objects(parsed):
     parse_event skipped already has a warning of its own.
     """
     nodes, ways, relations = parsed
-    used = {"node": set(), "way": set()}
-    for rel in _event_relations(relations):
-        for member in rel["members"]:
-            if member["type"] in used:
-                used[member["type"]].add(member["ref"])
+    used = _all_member_ids(relations)
 
     candidates = [("node", ref, node[2]) for ref, node in nodes.items()]
     candidates += [("way", ref, way["tags"]) for ref, way in ways.items()]
@@ -318,7 +338,11 @@ def resolve_into_config(config):
     if "_event" in config:
         return config["_event"]
 
-    osm_file = config["osm_file"]
+    # Validation requires it, but a standalone fetch run skips validation.
+    osm_file = config.get("osm_file")
+    if not osm_file:
+        _exit_with("event_mode.relation needs `osm_file`: the event relation is read "
+                   "from that file")
     parsed = parse_osm_file(osm_file)
     try:
         event = parse_event(parsed, em["relation"])

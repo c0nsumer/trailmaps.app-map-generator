@@ -252,11 +252,15 @@ def fetch_ways(bounds, cache_dir, refresh=False):
     return ways
 
 
-def local_file_ways(nodes, ways):
-    """Generated-class ways of a parsed local .osm file, same shape as fetch_ways."""
+def local_file_ways(nodes, ways, exclude_ids=frozenset()):
+    """Generated-class ways of a parsed local .osm file, same shape as fetch_ways.
+
+    ``exclude_ids`` are event ways: a zone or line may carry highway= so it
+    shows in JOSM, and is no path on the ground.
+    """
     out = {}
     for way_id, way in ways.items():
-        if not is_generated_class(way["tags"]):
+        if way_id in exclude_ids or not is_generated_class(way["tags"]):
             continue
         coords = [nodes[ref][:2] for ref in way["nd_refs"] if ref in nodes]
         if len(coords) >= 2:
@@ -781,6 +785,7 @@ def generate(
     maxzoom,
     refresh=False,
     osm_file_path=None,
+    exclude_way_ids=frozenset(),
 ):
     """Write the basemap with generated paths, service roads and streets to `output_path`."""
     require_tools()
@@ -790,7 +795,7 @@ def generate(
     local = 0
     if osm_file_path:
         nodes, file_ways, _ = osm_parser.parse_osm_file(osm_file_path)
-        from_file = local_file_ways(nodes, file_ways)
+        from_file = local_file_ways(nodes, file_ways, exclude_ids=exclude_way_ids)
         local = len(from_file)
         ways = merge_sources(ways, from_file)
     features, stats = build_features(ways, trails_geojson, bounds, minzoom, maxzoom)

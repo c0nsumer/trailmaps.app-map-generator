@@ -82,7 +82,10 @@ def _run_build(config_path, out_dir, cache_dir, *flags):
     # A dead proxy fails any network attempt, so a pass proves the build
     # ran offline.
     dead_proxy = dict.fromkeys(
-        ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"), "http://127.0.0.1:9")
+        ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"),
+        "http://127.0.0.1:9")
+    # An inherited exemption list would let those hosts past the dead proxy.
+    dead_proxy.update(NO_PROXY="", no_proxy="")
     try:
         with mock.patch.dict(os.environ, dead_proxy), contextlib.redirect_stdout(printed):
             build.main([

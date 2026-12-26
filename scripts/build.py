@@ -1021,7 +1021,8 @@ def load_config(config_path):
     return config
 
 
-def compute_bbox_from_trails(trails_geojson, buffer_frac=0.03, buffer_min=0.001, buffer_max=0.01):
+def compute_bbox_from_trails(trails_geojson, buffer_frac=0.03, buffer_min=0.001, buffer_max=0.01,
+                             extra_points=()):
     """Compute bounding box from trail geometry with a proportional buffer.
 
     Returns [west, south, east, north] with a buffer added on all sides.
@@ -1034,6 +1035,9 @@ def compute_bbox_from_trails(trails_geojson, buffer_frac=0.03, buffer_min=0.001,
     it wastes viewport. The clamp floor ensures degenerate tiny bboxes
     still get a visible margin; the ceiling caps the absolute margin at
     ~1000m so a huge bbox doesn't pull in distant irrelevant terrain.
+
+    ``extra_points`` (lon, lat) widen the box, but don't stand in for
+    missing trail geometry.
     """
     min_lon = float("inf")
     min_lat = float("inf")
@@ -1060,6 +1064,12 @@ def compute_bbox_from_trails(trails_geojson, buffer_frac=0.03, buffer_min=0.001,
             "any ways. Check the relation ids in the config against the data source, "
             "or set an explicit 'bbox' in the config."
         )
+
+    for lon, lat in extra_points:
+        min_lon = min(min_lon, lon)
+        min_lat = min(min_lat, lat)
+        max_lon = max(max_lon, lon)
+        max_lat = max(max_lat, lat)
 
     extent = max(max_lon - min_lon, max_lat - min_lat)
     buffer = min(buffer_max, max(buffer_min, extent * buffer_frac))
@@ -1696,7 +1706,10 @@ def _stage_bbox(config, trails_geojson):
     _check_bbox_holds_trails(config, trails_geojson)
     # Compute bbox from trail geometry if not specified in config
     if "bbox" not in config:
-        config["bbox"] = compute_bbox_from_trails(trails_geojson)
+        event = config.get("_event")
+        config["bbox"] = compute_bbox_from_trails(
+            trails_geojson,
+            extra_points=event_relation.extent_points(event) if event else ())
         console.detail(f"Computed bbox from trails: {config['bbox']}")
 
     # pan_bbox drives maxBounds and the basemap/terrain extraction
@@ -1791,6 +1804,7 @@ def _do_basemap(config, refresh, extract_stale, refresh_paths, trails_geojson,
         _clear_signature(extract_path)
         fetch_basemap(config, extract_path)
         _save_signature(extract_path, basemap_sig)
+    event = config.get("_event")
     try:
         # Whatever refreshes the trails refreshes the path
         # data with them: a way split in OSM between two
@@ -1799,7 +1813,8 @@ def _do_basemap(config, refresh, extract_stale, refresh_paths, trails_geojson,
         basemap_paths.generate(
             trails_geojson, extract_path, basemap_path, cache_dir,
             paths_bounds, tiles_minzoom, basemap_maxzoom,
-            refresh=refresh_paths, osm_file_path=config.get("osm_file"))
+            refresh=refresh_paths, osm_file_path=config.get("osm_file"),
+            exclude_way_ids=event["all_member_ids"]["way"] if event else frozenset())
     except basemap_paths.BasemapPathsError as e:
         console.error(str(e))
         sys.exit(1)

@@ -6,6 +6,7 @@ network; the seeded cache supplies the vendor libraries.
 
 import json
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -45,8 +46,20 @@ def test_the_repeated_way_is_still_measured(built):
     assert _trails(built)["metadata"]["routes"]["-101"].get("repeat_m", 0) > 0
 
 
-def test_a_second_build_reuses_the_base_and_matches(built):
-    before = (built / "trails.geojson").read_bytes()
-    printed = _run_build(FIXTURE_YAML, str(built), str(built.parent / "cache"))
+def test_a_second_build_reuses_the_base_and_matches(built, tmp_path):
+    # On a copy: the module's other tests read `built` as the first build left it.
+    again = Path(shutil.copytree(built, tmp_path / "out"))
+    printed = _run_build(FIXTURE_YAML, str(again), str(built.parent / "cache"))
     assert "reused from the previous build" in printed
-    assert (built / "trails.geojson").read_bytes() == before
+    assert (again / "trails.geojson").read_bytes() == (built / "trails.geojson").read_bytes()
+
+
+def test_bounds_reach_the_far_point(built):
+    assert _config(built)["bbox"][2] > -83.1760  # node -35
+
+
+def test_event_members_are_not_park_pois(built):
+    pois = (built / "pois.geojson").read_text(encoding="utf-8")
+    types = [f["properties"]["poi_type"] for f in json.loads(pois)["features"]]
+    # The park's guidepost, without the event's amenity=toilets node.
+    assert types == ["trail_marker"]

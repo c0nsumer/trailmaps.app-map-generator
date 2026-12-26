@@ -4,6 +4,9 @@ This parser feeds every OSM-file map, so it must produce the same shapes
 the Overpass path does.
 """
 
+import os
+
+import event_relation
 import pytest
 from osm_parser import (
     detect_super_expansions,
@@ -209,3 +212,26 @@ def test_an_unchanged_file_is_parsed_once_and_a_resave_is_reread(tmp_path):
     again = parse_osm_file(str(path))
     assert again is not first
     assert again[2][100]["tags"]["name"] == "Ridge Loop Renamed"
+
+
+EVENT_FIXTURE = os.path.join(os.path.dirname(__file__), "event_fixture.osm")
+
+
+def test_event_members_are_not_pois():
+    parsed = parse_osm_file(EVENT_FIXTURE)
+    ev = event_relation.parse_event(parsed, "auto")
+    world = [-180, -90, 180, 90]
+    assert any(e["id"] == -34 for e in extract_pois(parsed, world)["elements"])
+    kept = extract_pois(parsed, world, exclude=ev["member_ids"])["elements"]
+    assert all(e["id"] != -34 for e in kept)
+    assert any(e["id"] == -51 for e in kept)  # the park's guidepost stays
+
+
+def test_an_excluded_way_is_not_a_poi():
+    parsed = parse_osm_file(EVENT_FIXTURE)
+    nodes, ways, _ = parsed
+    ways[-22]["tags"]["amenity"] = "toilets"
+    world = [-180, -90, 180, 90]
+    assert any(e["id"] == -22 for e in extract_pois(parsed, world)["elements"])
+    kept = extract_pois(parsed, world, exclude={"node": set(), "way": {-22}})["elements"]
+    assert all(e["id"] != -22 for e in kept)
