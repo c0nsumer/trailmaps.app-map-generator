@@ -315,3 +315,12 @@ def test_the_lanes_stay_under_the_labels_without_the_chevron_layers(seen):
             assert above and min(above) > top, f"{step} {prefix}\n{shown}"
         # The basemap's names stay under the lanes.
         assert order.index("roads_labels_major") < lanes, f"{step}\n{shown}"
+
+
+def test_way_facts_carry_the_scheduled_parents(seen):
+    g, shown = _group(seen, "wayFacts")
+    assert g["errors"] == [], shown
+    # The example has no direction_schedule, so the fact is there and
+    # empty, and ends no lane edge.
+    assert g["schedules"] == [], shown
+    assert g["scheduled"] and set(g["scheduled"]) == {""}, shown

@@ -1,8 +1,9 @@
 // Headless driver for test_event_runtime.py.
 //
-// Usage: node event_runtime.mjs <url> <chromium-executable>
+// Usage: node event_runtime.mjs <url> <chromium-executable> <example-url> <mixed-url>
 //
-// Drives the built event fixture and prints one JSON object of named
+// Drives the built event fixture (and, for the riding order, the example
+// event and a map of its trails in mixed color modes) and prints one JSON object of named
 // observations; the pass/fail judgment lives in the Python test. Each
 // scenario returns an object whose keys are merged into that output, so
 // a new one adds its keys without touching the others. Exit 2 means the
@@ -10,7 +11,7 @@
 
 import { chromium } from "playwright-core";
 
-const [url, executablePath] = process.argv.slice(2);
+const [url, executablePath, exampleUrl, mixedUrl] = process.argv.slice(2);
 
 let browser;
 try {
@@ -718,6 +719,86 @@ scenario("malformed shapes", async () => {
   await lookAt(page, PARKING, 18);
   const r = { malformedShapes: { ...await shapeState(page), rows: await page.evaluate(
     () => document.querySelectorAll("#event-groups-section .opt-toggle-row").length) } };
+  await context.close();
+  return r;
+});
+
+// The riding order as the plugin holds it, read from a map of its own.
+// `logged` collects what the page says from before its first script runs:
+// the plugin only warns when it turns a ride down.
+async function openRide(base) {
+  const context = await browser.newContext({ serviceWorkers: "block", viewport: PHONE });
+  const page = await context.newPage();
+  const logged = [];
+  page.on("pageerror", (e) => logged.push(String(e && e.message ? e.message : e)));
+  page.on("console", (m) => {
+    if (!["error", "warning"].includes(m.type())) return;
+    // Expected here: the build has no tile archives, this driver blocks
+    // the service worker, and software rendering has the browser warn
+    // about its own GL calls.
+    const expected = /\.pmtiles|pmtiles\.js|service worker|SW update watcher|GL Driver Message/i;
+    if (!expected.test(`${m.text()} ${m.location().url}`)) logged.push(m.text());
+  });
+  await page.goto(base, { waitUntil: "load" });
+  await booted(page);
+  // The layer has no lane features until its first layout, a frame or
+  // more after the layer itself is there.
+  await page.waitForFunction(() => laneLayer.laneFeatures().features.length > 0);
+  return { context, page, logged };
+}
+const readLanes = (page) => page.evaluate(() => laneLayer.laneFeatures().features.map((f) => ({
+  route: f.properties.route, trail: f.properties.trail_name, pass: f.properties.pass ?? null,
+})));
+
+scenario("riding order", async () => {
+  const { context, page, logged } = await openRide(exampleUrl);
+  const r = { ridingOrder: {
+    joined: await page.evaluate(() => [...(laneGraph.rides || new Map()).values()].map(
+      (steps) => steps.map((s) => s.joined))),
+    rides: await page.evaluate(() => Object.fromEntries([...(laneGraph.rides || new Map())].map(
+      ([id, steps]) => [id, steps.map((s) => laneGraph.edges[s.edge].properties.trail_name)]))),
+    lanes: await readLanes(page),
+    console: logged,
+  } };
+  await context.close();
+  return r;
+});
+
+scenario("mixed color modes", async () => {
+  const { context, page, logged } = await openRide(mixedUrl);
+  const scheduled = () => page.evaluate(() => Object.fromEntries(laneGraph.edges.map(
+    (e) => [e.properties.trail_name, e.properties.sched_routes ?? null])));
+  const r = { mixedModes: {
+    rides: await page.evaluate(() => [...(laneGraph.rides || new Map()).keys()]),
+    lanes: await readLanes(page),
+    scheduled: await scheduled(),
+    ownRide: await page.evaluate(() => laneFeaturesByMode()
+      .filter((f) => f.properties.color_key === "-101").every((f) => !!f.properties.ride)),
+    borrowed: await page.evaluate(() => {
+      const all = routesData.features;
+      // Whether a shared way's feature under `key` has a ride once
+      // `without` has no copies of its own.
+      const rides = (without, key) => {
+        routesData.features = all.filter((f) => f.properties.route_id !== without);
+        return laneFeaturesByMode()
+          .filter((f) => f.properties.color_key === key && f.properties.route_id === without)
+          .map((f) => "ride" in f.properties);
+      };
+      try {
+        return { rating: rides("-102", ""), route: rides("-101", "-101") };
+      } finally {
+        routesData.features = all;
+      }
+    }),
+  } };
+  await page.evaluate(() => {
+    visibleRoutes.clear();
+    visibleRoutes.add("-101");
+    refreshLaneGraph();
+  });
+  await page.waitForFunction(() => laneGraph.routes.size === 1);
+  r.mixedModes.scheduledCourseOnly = await scheduled();
+  r.mixedModes.console = logged;
   await context.close();
   return r;
 });

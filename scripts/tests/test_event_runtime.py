@@ -7,6 +7,7 @@ judges one behavior from its observations. Skips under the same
 conditions as test_boot_smoke.py, whose helpers it borrows.
 """
 
+import contextlib
 import json
 import shutil
 import subprocess
@@ -25,8 +26,39 @@ from test_boot_smoke import (
 
 DRIVER = Path(__file__).with_name("event_runtime.mjs")
 FIXTURE_YAML = Path(__file__).with_name("event_fixture.yaml")
+EXAMPLE_YAML = REPO_ROOT / "configs" / "example" / "example-event.yaml"
+
+# The example's trails as an ordinary map that mixes the color modes, for
+# the lane graph that is built per visibility pass. The Short Course is
+# drawn by rating, so its oneway=yes gives it no direction and its
+# schedule holds.
+MIXED_YAML = f"""\
+name: Mixed Modes
+slug: mixed-modes
+osm_file: {EXAMPLE_YAML.with_suffix(".osm")}
+relations: [-101, -102, -103]
+color_by_difficulty: [-102]
+direction_schedule:
+  per_route:
+    -102: {{reverse_days: [tuesday]}}
+"""
 
 FLAG = "M14.4,6L14,4H5V21H7V14H12.6L13,16H20V6H14.4Z"
+
+
+@contextlib.contextmanager
+def _served(out_dir):
+    port = _free_port()
+    server = subprocess.Popen(
+        [sys.executable, str(REPO_ROOT / "scripts" / "serve.py"), out_dir,
+         "--port", str(port)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        assert _wait_for_port(port, server), "dev server did not start"
+        yield f"http://127.0.0.1:{port}/"
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
 
 
 @pytest.fixture(scope="module")
@@ -41,20 +73,14 @@ def seen(tmp_path_factory):
         pytest.skip("no cached Chromium under ~/.cache/ms-playwright "
                     "(set TRAILMAPS_CHROMIUM to an executable)")
 
-    out_dir = _build_map(FIXTURE_YAML, tmp_path_factory.mktemp("event-runtime"))
-    port = _free_port()
-    server = subprocess.Popen(
-        [sys.executable, str(REPO_ROOT / "scripts" / "serve.py"), out_dir,
-         "--port", str(port)],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        assert _wait_for_port(port, server), "dev server did not start"
+    mixed = tmp_path_factory.mktemp("mixed") / "mixed.yaml"
+    mixed.write_text(MIXED_YAML, encoding="utf-8")
+    with contextlib.ExitStack() as servers:
+        urls = [servers.enter_context(_served(_build_map(config, tmp_path_factory.mktemp("map"))))
+                for config in (FIXTURE_YAML, EXAMPLE_YAML, mixed)]
         proc = subprocess.run(
-            [node, str(DRIVER), f"http://127.0.0.1:{port}/", chromium],
+            [node, str(DRIVER), urls[0], chromium, *urls[1:]],
             cwd=REPO_ROOT, capture_output=True, text=True, timeout=420)
-    finally:
-        server.terminate()
-        server.wait(timeout=10)
 
     if proc.returncode == 2:
         pytest.skip(f"Chromium would not launch here:\n{proc.stderr}")
@@ -423,3 +449,49 @@ def test_a_malformed_shapes_file_leaves_the_map_working(seen):
     bad = seen["malformedShapes"]
     assert not bad["source"] and bad["layers"] == []
     assert bad["markers"] == 6 and bad["rows"] == 2
+
+
+def test_the_plugin_is_given_the_riding_order(seen):
+    g = seen["ridingOrder"]
+    assert g["console"] == []
+    # In riding order, by trail; the finish is two ways of one name.
+    assert g["rides"] == {
+        "-101": ["Start Straight", "Meadow Climb", "Ridge Loop",
+                 "Short Cut", "Short Cut", "Creek Return"],
+        "-102": ["Start Straight", "Meadow Climb", "Short Cut",
+                 "Creek Return", "Creek Return"]}
+    # Every leg goes on from the one before it.
+    assert g["joined"] == [[False] + [True] * 5, [False] + [True] * 4]
+    lanes = {(m["route"], m["trail"]): m["pass"] for m in g["lanes"]}
+    assert {trail for (route, trail), p in lanes.items() if p == 0} == {"Short Cut"}
+    assert lanes["-101", "Short Cut"] == 0 and lanes["-102", "Short Cut"] in (1, -1)
+    for m in g["lanes"]:
+        assert (m["pass"] is None) == (m["route"] == "-103"), m
+
+
+def test_a_mixed_map_directs_only_the_route_lane(seen):
+    g = seen["mixedModes"]
+    assert g["console"] == []
+    # The Short Course's lane is keyed by its rating, unrated here.
+    assert g["rides"] == ["-101"]
+    assert {m["route"] for m in g["lanes"]} == {"-101", "-103", ""}
+    for m in g["lanes"]:
+        assert (m["pass"] is None) == (m["route"] != "-101"), m
+
+
+def test_a_borrowed_copy_lends_no_ride(seen):
+    borrowed = seen["mixedModes"]["borrowed"]
+    # Each parent's own copies taken away in turn, so its lanes are made
+    # from the other's; only the course's own copies carry its ride.
+    assert borrowed["rating"] and not any(borrowed["rating"])
+    assert borrowed["route"] and not any(borrowed["route"])
+    assert seen["mixedModes"]["ownRide"] is True
+
+
+def test_way_facts_name_a_hidden_scheduled_parent(seen):
+    g = seen["mixedModes"]
+    expected = {"Start Straight": "-102", "Meadow Climb": "-102", "Short Cut": "-102",
+                "Creek Return": "-102", "Ridge Loop": "", "Field Crossing": ""}
+    assert g["scheduled"] == expected
+    del expected["Field Crossing"]  # hidden along with the Short Course
+    assert g["scheduledCourseOnly"] == expected

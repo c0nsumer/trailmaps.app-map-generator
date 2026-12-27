@@ -422,21 +422,30 @@
   </way>
 
   <!-- The courses: ordinary route relations, with their ways listed in
-       riding order. Both use Start Straight, Meadow Climb, and the upper
-       half of Creek Return, so those draw as two lanes.
+       riding order. Both use Start Straight, Meadow Climb, Short Cut, and
+       the upper half of Creek Return, so those draw as two lanes.
+
+       oneway=yes on a course says that its member order is the direction it
+       is ridden in. The Long Course comes back down the Short Cut from the
+       end of Ridge Loop, then climbs it again, so it lists that way (-14)
+       twice: once for each time it is ridden.
 
        The Long Course finishes across a field that is open on race day
        only. That way (Field Crossing, -17) is left out of the Long Course
        and put in a relation of its own, which the event relation lists as
-       no_preride. Its black and red dash fills the gap in the course. -->
+       no_preride. Its black and red dash fills the gap in the course. It
+       has no oneway=yes: a single open way fits both directions. -->
   <relation id='-101'>
     <member type='way' ref='-11' role='' />
     <member type='way' ref='-12' role='' />
     <member type='way' ref='-13' role='' />
+    <member type='way' ref='-14' role='' />
+    <member type='way' ref='-14' role='' />
     <member type='way' ref='-15' role='' />
     <tag k='type' v='route' />
     <tag k='route' v='mtb' />
     <tag k='name' v='Long Course' />
+    <tag k='oneway' v='yes' />
     <tag k='colour' v='#7A1F5C' />
   </relation>
   <relation id='-102'>
@@ -448,6 +457,7 @@
     <tag k='type' v='route' />
     <tag k='route' v='mtb' />
     <tag k='name' v='Short Course' />
+    <tag k='oneway' v='yes' />
     <tag k='colour' v='#F08A1C' />
   </relation>
   <relation id='-103'>

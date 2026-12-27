@@ -534,6 +534,17 @@ group("laneStack", async () => {
   return r;
 });
 
+group("wayFacts", async () => {
+  const { context, page, errors } = await open();
+  const r = await page.evaluate(() => ({
+    schedules: Object.keys(CONFIG.directionSchedules),
+    scheduled: laneGraph.edges.map((e) => e.properties.sched_routes ?? null),
+  }));
+  r.errors = errors;
+  await context.close();
+  return r;
+});
+
 await Promise.all(Object.values(lanes).map(async (groups) => {
   for (const run of groups) await run();
 }));

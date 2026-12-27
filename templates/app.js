@@ -3689,7 +3689,7 @@ function updateDecorationsHighlight() {
 // State
 // ============================================================
 let map;
-let routesData = null; // trails.geojson as loaded (filtered once in loadTrails, never mutated after)
+let routesData = null; // trails.geojson as loaded (stamped once in loadTrails, never mutated after)
 let poisData = null;
 // Continuation-arrow source data for clipped relations. Held at module
 // scope so recomputeClipEndpointVisibility() can mutate per-feature
@@ -8303,6 +8303,19 @@ function startPoisLoad() {
     return load;
 }
 
+// Names each way's scheduled parents on its features, as a way fact for
+// the lane graphs. A schedule reverses the way whichever of its routes
+// are drawn, and a graph edge knows only the visible ones, or a rating
+// in place of them. Fixed for the page's life, as the schedules are, so
+// it is stamped once and not per visibility pass.
+function stampScheduledRoutes() {
+    const scheduled = new Set(Object.keys(CONFIG.directionSchedules || {}));
+    for (const { properties: p } of routesData.features) {
+        const parents = new Set([p.route_id, ...wayParents(p)].map(String));
+        p.sched_routes = [...parents].filter((id) => scheduled.has(id)).sort().join(",");
+    }
+}
+
 async function loadTrails() {
     _poisLoad = startPoisLoad();
     if (CONFIG.hasEventShapes) _eventShapesLoad = startEventShapesLoad();
@@ -8333,6 +8346,7 @@ async function loadTrails() {
         if (window.__hideMapLoading) window.__hideMapLoading();
         throw e;  // halt init, there's nothing useful to render
     }
+    stampScheduledRoutes();
 
     // Optional sibling file: continuation arrowhead points at bbox-edge
     // endpoints of clipped relations. Build-time flag tells us whether
@@ -9181,14 +9195,16 @@ function initLaneRenderer() {
         colorProperty: "route_colour",
         nameProperty: "route_name",
         routes: laneRouteMeta(),
-        // Way facts the chevron filters read. An edge ends where one of
-        // these changes, and every lane feature carries them by name.
-        uniformProperties: ["oneway", "trail_name", ...SCHEME_WAY_PROPS],
+        // Way facts. An edge ends where one of these changes, and every
+        // lane feature carries them by name.
+        uniformProperties: ["oneway", "trail_name", "sched_routes", ...SCHEME_WAY_PROPS],
         // A one-way leg's flow picks which legs a route joins at a
         // junction: a loose end joins a leg riders can reach it from,
         // not the straightest one. Without it an event route that
         // passes a T twice drew its turn from the wrong side.
         onewayProperty: "oneway",
+        // A directed route joins its legs in the order it is ridden.
+        rideProperty: "ride",
     });
     refreshLaneGraph();
 }
@@ -9247,6 +9263,14 @@ function laneFeaturesByMode() {
         if (!parents.length) continue;
         const reverses = parents.some((id) => !!schedules[id]);
         const copyOf = (id) => copies.find((f) => f.properties.route_id === id) || copies[0];
+        // A copy's facts for a lane of route `id`, or of a rating (null).
+        // `ride` is the one property that belongs to the route and not to
+        // the way: on any other lane it would name a ride nobody takes.
+        const factsFor = (base, id) => {
+            const facts = { ...base.properties };
+            if (facts.route_id !== id) delete facts.ride;
+            return facts;
+        };
         // The rating lane first: the plugin keeps the first feature's
         // uniformProperties for an edge, and the rating feature's
         // route_id is the one the popup reads.
@@ -9257,7 +9281,7 @@ function laneFeaturesByMode() {
             out.push({
                 ...base,
                 properties: {
-                    ...base.properties,
+                    ...factsFor(base, null),
                     route_id: owner,
                     color_key: wayKey(base.properties),
                     reverses_by_day: reverses,
@@ -9272,7 +9296,7 @@ function laneFeaturesByMode() {
             out.push({
                 ...base,
                 properties: {
-                    ...base.properties,
+                    ...factsFor(base, id),
                     route_id: id,
                     color_key: String(id),
                     reverses_by_day: reverses,
@@ -9320,9 +9344,10 @@ function refreshLaneGraph() {
         next = L.buildLineGraph(difficultyVisibleFeatures, {
             routeProperty: "color_key",
             routes: laneKeyMeta(difficultyVisibleFeatures),
-            uniformProperties: ["oneway", "trail_name", ...SCHEME_WAY_PROPS,
+            uniformProperties: ["oneway", "trail_name", "sched_routes", ...SCHEME_WAY_PROPS,
                 "route_id", "reverses_by_day"],
             onewayProperty: "oneway",
+            rideProperty: "ride",
         });
     }
     const token = ++laneOrderToken;

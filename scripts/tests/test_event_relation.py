@@ -556,3 +556,30 @@ def test_the_shipped_example_is_a_clean_event():
     assert (len(event["points"]), len(event["zones"]), len(event["lines"])) == (12, 2, 1)
     assert {p["kind"] for p in event["points"]} <= set(EVENT_KINDS)
     assert event["groups"] == ["Infield", "Marshals"]
+
+
+def test_the_example_courses_are_directed(tmp_path, capsys):
+    from fetch_trails import fetch_trails
+
+    config = load_config(str(EXAMPLE.with_suffix(".yaml")))
+    trails = fetch_trails(config, str(tmp_path / "trails.geojson"), cache_dir=str(tmp_path / "c"))
+    printed = capsys.readouterr()
+    assert "oneway=yes" not in printed.out + printed.err
+    routes = trails["metadata"]["routes"]
+    assert [bool(routes[r].get("directed")) for r in ("-101", "-102", "-103")] == [
+        True, True, False]
+
+    def rides(rid):
+        return {tuple(f["properties"]["way_ids"]): f["properties"].get("ride")
+                for f in trails["features"] if str(f["properties"]["route_id"]) == rid}
+
+    # The Long Course rides the Short Cut down and back up; the Short
+    # Course rides it up only.
+    assert rides("-101") == {
+        (-11,): [[0, 0, 1]], (-12,): [[1, 1, 1]], (-13,): [[2, 2, 1]],
+        (-14,): [[3, 3, -1], [4, 4, 1]], (-15,): [[5, 5, 1]]}
+    assert rides("-102") == {
+        (-11,): [[0, 0, 1]], (-12,): [[1, 1, 1]], (-14,): [[2, 2, 1]],
+        (-15,): [[3, 3, 1]], (-16,): [[4, 4, 1]]}
+    # One open way fits both directions, so it is left without one.
+    assert rides("-103") == {(-17,): None}
