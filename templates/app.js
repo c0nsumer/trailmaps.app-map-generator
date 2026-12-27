@@ -1950,6 +1950,35 @@ function laneDirectionFor(edge, _route, _direction) {
     return oneway === "reversible" ? 1 : undefined;
 }
 
+// Whether one stretch of trail shows arrows, and which way. An arrow has
+// one look and means "ride this way", so it shows only where the routes
+// in view agree on one direction, and stays quiet where any of them goes
+// both ways or two oppose. The routes in view are the selected ones, else
+// every route that has a say at rest.
+//
+// Two cases go beyond agreement. A one-way trail always shows its own
+// direction at rest, whatever rides it: those are the safety arrows. One
+// selected route that rides the stretch out and back gets both-way arrows
+// on its lane, the only opposing arrows that read clearly.
+//
+// trail: 1 or -1 for a one-way trail (today's direction), else 0.
+// routes: [{ id, ride: 1 | -1 | 0 | null (no direction), counts }].
+// inView: null with nothing selected, else a Set of selected route ids.
+// Returns null or { direction: 1 | -1 | 0, route? }; route puts the
+// arrows on that route's lane instead of the middle of the bundle.
+function decideStretchArrows(trail, routes, inView) {
+    if (!inView && trail) return { direction: trail };
+    const considered = routes.filter((r) => (inView ? inView.has(r.id) : r.counts));
+    if (!considered.length) return null;
+    const lane = inView && considered.length === 1 ? considered[0].id : null;
+    if (lane && considered[0].ride === 0) return { direction: 0, route: lane };
+    // A route with no direction of its own goes the trail's way.
+    const directions = new Set(considered.map((r) => r.ride ?? (trail || "both")));
+    const [direction] = directions;
+    if (directions.size > 1 || direction === "both" || direction === 0) return null;
+    return lane ? { direction, route: lane } : { direction };
+}
+
 // ---- Glyph data-URLs ----
 // The trail popup, the key strips, the lists, and the exposure markers
 // embed the same canvas-drawn glyphs the map uses (difficulty symbol,

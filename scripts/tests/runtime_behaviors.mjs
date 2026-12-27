@@ -695,6 +695,43 @@ group("arrowState", async () => {
   return r;
 });
 
+// The rule alone, over made-up stretches: the example map has few of
+// these cases. The expected answers are in the Python test.
+group("decideStretchArrows", async () => {
+  const { context, page, errors } = await open();
+  const rows = await page.evaluate(() => {
+    const R = (id, ride, counts = true) => ({ id, ride, counts });
+    const sel = (...ids) => new Set(ids);
+    const table = {
+      "bare one-way trail": [1, [], null],
+      "one-way trail, three ordinary routes": [1, [R("a", null), R("b", null), R("c", null)], null],
+      "one-way trail reversed today": [-1, [R("a", null)], null],
+      "two-way trail, ordinary routes": [0, [R("a", null), R("b", null)], null],
+      "directed alone": [0, [R("a", 1)], null],
+      "directed against coordinates": [0, [R("a", -1)], null],
+      "three directed agree": [0, [R("a", 1), R("b", 1), R("c", 1)], null],
+      "two directed oppose": [0, [R("a", 1), R("b", -1)], null],
+      "out and back at rest": [0, [R("a", 0)], null],
+      "four out and back at rest": [0, [R("a", 0), R("b", 0), R("c", 0), R("d", 0)], null],
+      "directed with ordinary company": [0, [R("a", 1), R("b", null)], null],
+      "event: ordinary company not featured": [0, [R("a", 1), R("b", null, false)], null],
+      "directed against a one-way trail, rest": [1, [R("a", -1)], null],
+      "directed against a one-way trail, selected": [1, [R("a", -1)], sel("a")],
+      "one selected, out and back": [0, [R("a", 0), R("b", 0), R("c", 0), R("d", 0)], sel("a")],
+      "one selected, one way, with opposing company": [0, [R("a", 1), R("b", -1)], sel("a")],
+      "ordinary selected, two-way trail": [0, [R("a", null)], sel("a")],
+      "ordinary selected, one-way trail": [1, [R("a", null), R("b", null)], sel("a")],
+      "selection not on this stretch": [1, [R("a", null)], sel("z")],
+      "two selected agree": [0, [R("a", 1), R("b", 1)], sel("a", "b")],
+      "two selected, one out and back": [0, [R("a", 0), R("b", 1)], sel("a", "b")],
+    };
+    return Object.fromEntries(Object.entries(table).map(
+      ([name, args]) => [name, decideStretchArrows(...args)]));
+  });
+  await context.close();
+  return { rows, errors };
+});
+
 await Promise.all(Object.values(lanes).map(async (groups) => {
   for (const run of groups) await run();
 }));

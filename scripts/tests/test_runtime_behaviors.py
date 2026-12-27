@@ -397,3 +397,31 @@ def test_a_reversed_day_turns_the_arrows(seen):
     real = g["realDay"]
     assert real["ordinary"] is None and real["reversed"] == -1, shown
     assert real["after"] == real["before"] > 0, shown
+
+
+def test_decide_stretch_arrows(seen):
+    g, shown = _group(seen, "decideStretchArrows")
+    assert g["errors"] == [], shown
+    assert g["rows"] == {
+        "bare one-way trail": {"direction": 1},
+        "one-way trail, three ordinary routes": {"direction": 1},
+        "one-way trail reversed today": {"direction": -1},
+        "two-way trail, ordinary routes": None,
+        "directed alone": {"direction": 1},
+        "directed against coordinates": {"direction": -1},
+        "three directed agree": {"direction": 1},
+        "two directed oppose": None,
+        "out and back at rest": None,
+        "four out and back at rest": None,
+        "directed with ordinary company": None,
+        "event: ordinary company not featured": {"direction": 1},
+        "directed against a one-way trail, rest": {"direction": 1},
+        "directed against a one-way trail, selected": {"direction": -1, "route": "a"},
+        "one selected, out and back": {"direction": 0, "route": "a"},
+        "one selected, one way, with opposing company": {"direction": 1, "route": "a"},
+        "ordinary selected, two-way trail": None,
+        "ordinary selected, one-way trail": {"direction": 1, "route": "a"},
+        "selection not on this stretch": None,
+        "two selected agree": {"direction": 1},
+        "two selected, one out and back": None,
+    }, shown
