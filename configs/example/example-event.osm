@@ -193,12 +193,13 @@
     <tag k='kind' v='neutral_support' />
     <tag k='colour' v='#2E6FD9' />
   </node>
-  <!-- Where the courses part at the foot of Ridge Loop, and where the
-       Long Course comes off the loop to join the Short Course again -->
-  <node id='-45' lat='43.607380' lon='-83.085120'>
+  <!-- Split: on Meadow Climb, just before the courses part. Merge: a
+       short way up Short Cut, where the Long Course has turned back to
+       ride it in the same direction as the Short Course. -->
+  <node id='-45' lat='43.607310' lon='-83.085140'>
     <tag k='kind' v='split' />
   </node>
-  <node id='-46' lat='43.609090' lon='-83.087720'>
+  <node id='-46' lat='43.607571' lon='-83.085363'>
     <tag k='kind' v='merge' />
   </node>
   <node id='-41' lat='43.606671' lon='-83.085832'>
