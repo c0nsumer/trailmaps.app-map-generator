@@ -78,8 +78,8 @@ An example, with the members' tags beside them:
 
 ```text
 relation  type=event  name=Example Race  ref=example-race
-  role=course      relation    name=Long Course          colour=#7A1F5C
-  role=course      relation    name=Short Course         colour=#F08A1C
+  role=course      relation    name=Long Course          colour=#7A1F5C  oneway=yes
+  role=course      relation    name=Short Course         colour=#F08A1C  oneway=yes
   role=no_preride  relation    name=Race Day Only
   role=line        way         name=Start / Finish Line
   role=zone        closed way  name=Team Tents           colour=#2E6FD9  group=Infield
@@ -107,10 +107,17 @@ restyle it, set `event_mode.no_preride_style`. It takes `pattern`, `cap`, and
 `dashed_relations` entry for the same route wins over both. The dash brings its
 own colors, so a `colour=` tag on a `no_preride` route is not used.
 
-A course's direction arrows come from the `oneway` tags on its ways, as for any
-OSM route (see [Direction arrows](#direction-arrows)). The roles of a course's
-own members (eg: `forward`) are not read, and `event_mode.direction_arrows`
-does not add arrows to a course.
+If a course is tagged `oneway=yes`, it is ridden in the order of its members, and
+arrows in the course's color show the direction on its lane. The same tag works
+on a `no_preride` route. See
+[Directed routes](osm-mapping.md#directed-routes) for how to order the members
+and what the build's warnings mean. In the example, both courses are directed,
+and the Long Course rides Short Cut down and back.
+
+Without that tag, a course's direction arrows come only from the `oneway` tags on
+its ways, as for any OSM route (see [Direction arrows](#direction-arrows)). The
+roles of a course's own members (eg: `forward`) are not read, and
+`event_mode.direction_arrows` does not add arrows to a course.
 
 The routes panel lists the courses by name, whatever their order in the
 relation.
@@ -132,14 +139,18 @@ The quickest way in is to open `example-event.osm` in JOSM and look at its
    editor then shows whether the course is unbroken), and add a way once for
    each time the course rides it (the course's distance counts each pass). You
    can also draw a way that isn't in OpenStreetMap (eg: a connector across a
-   field), and it stays in this file.
+   field), and it stays in this file. If the course has a set direction, add
+   `oneway=yes` to the relation.
 4. If part of a course is ridden on race day only, put those ways in a route
    relation of their own. If you leave them out of the course relation, the dash
    fills the gap in the course line (the example does this). That stretch is
    then not counted in the course's distance, and it stays dim when the course
    is highlighted. If you keep them in the course relation too, the course's
    distance and highlight cover them, and the dash draws as one more lane
-   beside the course color.
+   beside the course color. If the course is tagged `oneway=yes` and the
+   race-day-only part is in the middle, keep those ways in the course relation.
+   A gap there means the course's ways don't connect in order, so the course
+   draws without its direction.
 5. Draw each point as a new node, each zone as a new closed way, and each line
    as a new way. Don't reuse one of the park's own nodes or ways: an event
    member is left out of the basemap paths and the park's ordinary markers.
@@ -535,15 +546,19 @@ Effect:
   actually matter. The build log shows eg:
   `Event mode: stripped oneway from 32 non-featured feature(s) ...` to make the
   behavior visible.
+- **A route relation tagged `oneway=yes` is directed only if it is featured.** The
+  other tagged relations draw as ordinary background routes, without arrows of
+  their own. The build log says how many.
 
-The arrows follow the order of coordinates in your GeoJSON LineString. If the
+The arrows on an inline route follow the order of coordinates in your GeoJSON LineString. If the
 arrows point the wrong way, reverse the coord array. A tool like geojson.io's
 "reverse direction" action works too.
 
 For per-route control (eg: one inline route is one-way, another is two-way),
 set `oneway` on each one-way entry and leave `direction_arrows` out.
 `direction_arrows: true` gives arrows to every inline route that has no
-`oneway` of its own. Without it, one-way trails in the background network keep
+`oneway` of its own. Without it, one-way trails and
+[directed routes](osm-mapping.md#directed-routes) in the background network keep
 their arrows, and the rider can turn arrows off (set
 `forced_visible: [direction_arrows]` to prevent that).
 
@@ -566,8 +581,10 @@ Featured OSM relations keep their normal OSM-tag-driven arrow behavior. That
 covers the IDs in `event_mode.featured` and an event relation's `course` and
 `no_preride` routes. Arrows render on ways tagged `oneway=yes` /
 `oneway=-1` / `oneway=reversible` per the standard rules, and `oneway:bicycle`
-wins over `oneway` where a way has both. `direction_arrows: true` doesn't add
-arrows to a way with neither tag. On these maps it still does its other two
+wins over `oneway` where a way has both. A featured relation that is itself tagged
+`oneway=yes` also gets arrows in its own color, along the order it is ridden (see
+[Directed routes](osm-mapping.md#directed-routes)). `direction_arrows: true`
+doesn't add arrows to a relation or a way without these tags. On these maps it still does its other two
 jobs: it strips the arrows from the background routes, and it keeps the rider
 from turning arrows off.
 

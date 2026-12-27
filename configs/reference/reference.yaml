@@ -138,8 +138,8 @@ relations:
 # Show the Finder's Trails section and the Trails label mode.
 # show_trails: true
 
-# Allow direction arrows on oneway ways. false suppresses them outright and
-# overrides forced_visible.
+# Allow direction arrows, on oneway ways and along route relations tagged
+# oneway=yes. false suppresses them outright and overrides forced_visible.
 # show_direction_arrows: true
 
 # While Locate is on, name the trail the rider is on and give it a blue glow.
@@ -209,7 +209,8 @@ relations:
 # ============================================================
 
 # Day-of-week / date-parity arrow reversal. Required for any oneway=reversible
-# way. See docs/configuration.md (Direction schedules).
+# way. A route relation tagged oneway=yes ignores it. See
+# docs/configuration.md (Direction schedules).
 # direction_schedule: {}
 
 # ============================================================

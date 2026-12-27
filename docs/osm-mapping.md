@@ -51,6 +51,7 @@ renderer expands it one level deep at fetch time.
 | [`ref`](https://wiki.openstreetmap.org/wiki/Key:ref) | short code | Short reference / number for the route. This renderer does not display it. |
 | [`colour`](https://wiki.openstreetmap.org/wiki/Key:colour) | line color | A CSS-compatible color string (`#RRGGBB`, named colors like `red`, `rgb(...)`, etc.). Falls back to the per-map `default_trail_color` (typically `#808080`) when unset. The hex form is preferred; named colors render but vary slightly between consumers. |
 | [`network`](https://wiki.openstreetmap.org/wiki/Key:network) | (not consumed) | Standard OSM network tag (eg: `mtb` / `lcn` / `rcn`). Not used by this renderer but useful elsewhere, so set it. |
+| [`oneway`](https://wiki.openstreetmap.org/wiki/Key:oneway) | route direction | `oneway=yes` says the route is ridden in the order of its members. See [Directed routes](#directed-routes). Other values are ignored on a relation, and so is `oneway:bicycle`. |
 | [`seasonal`](https://wiki.openstreetmap.org/wiki/Key:seasonal) | Winter bucket | `seasonal=winter` puts the route in the Winter bucket, as `winter_relations` does. Other values are ignored. |
 
 ### Relation members
@@ -58,7 +59,9 @@ renderer expands it one level deep at fetch time.
 Each route relation's members should be the **ways** that make up the trail. The
 framework follows the standard OSM convention: member ways, in any order, with
 no role. The renderer reconstructs trail order via shared endpoints when it
-needs to (for label placement, IMBA-tier sequencing, etc.).
+needs to (for label placement, IMBA-tier sequencing, etc.). A route tagged
+`oneway=yes` is the exception: its members must be in riding order. See
+[Directed routes](#directed-routes).
 
 A single physical trail can belong to multiple routes, for example a connector
 segment shared between two loops. Tag it as a member of **every** route
@@ -145,6 +148,82 @@ When you set up a new multi-loop trail system, follow the same shape: one
 super-relation per system, each loop as its own child relation with its own
 color and name. Tag ways at the way level.
 
+## Directed routes
+
+A route relation tagged `oneway=yes` is a directed route: it is ridden in the
+order of its way members. This works on any map, and for the `course` and
+`no_preride` routes of an [event relation](event-mode.md). Use the tag only
+when the route itself has a set direction (eg: a race course, or a loop signed
+for one direction).
+
+The map draws arrows in the route's color on that route's lane. They say how
+this route is ridden. They do not say that the trail is one-way, and the tap
+popup shows "One-way" only where the way itself is tagged. If the trail is
+one-way for everyone, tag the way too (see
+[Direction (one-way trails)](#direction-one-way-trails)). Where a directed route
+follows a one-way trail in the trail's own direction, the trail's neutral arrows
+stand for both.
+
+To make a route directed:
+
+1. Tag the route relation `oneway=yes`.
+2. Put its way members in riding order. Each way must start at the node where the
+   one before it ended. If the route joins or leaves a way partway along, split
+   the way there.
+3. If the route rides a way more than once, list the way once for each time. For
+   an out-and-back, that is once going out and once coming back. The route still
+   has one lane there, and its arrowheads alternate between the two directions.
+
+The direction each way was drawn in doesn't matter, because the build works out
+the riding direction from how the ways connect. Member roles (eg: `forward`) are
+not read. There are two cases where the order can't decide the direction:
+
+- A closed way (a loop drawn as one way) is ridden in the order of its own
+  nodes. The route must enter it at its first node. The build prints no warning
+  about the direction, so check the arrows on the map. If they are wrong, split
+  the loop into three ways and list them in riding order.
+- A route of one open way (listed once, or out and back), or of two ways that
+  form a ring, fits both directions. It is drawn in the direction of its first way, and the build prints
+  a warning.
+
+If a tagged route can't be directed, the build prints one warning and draws it as
+an ordinary route. Arrows from the `oneway` tags on its ways still show. Every
+warning starts with the route's name and ID, then `is tagged oneway=yes`. The
+rest says what to fix:
+
+- `but its ways do not connect in order: ...; drawn without course direction`:
+  The middle part names the way where the build stopped.
+  - `way 12 does not connect to way 34`: The two ways are out of order, a way
+    between them is missing, or they don't share an end node. Reorder the
+    members, add the missing way, or join or split the ways.
+  - `way 12 is a closed way entered away from its first node; split it there`:
+    Split the closed way at the node where the route enters it and at one more
+    node. Then list the pieces in riding order.
+  - `way 12 is not in the data`: The relation lists a way that the build doesn't
+    have. If the map uses a local `.osm` file, download the relation's members in
+    JOSM and save the file. Otherwise, build again with `--refresh-trails`.
+  - `way 12 is not among its members`: The relation and its ways came from
+    different versions of the data. Build again with `--refresh-trails`.
+  - `way 12 has no length`: All of the way's nodes are at one point. Fix the way,
+    or take it out of the relation.
+- `but is clipped at the map edge; drawn without course direction`: The route is
+  in the config's `clipped_relations`. To direct it, list it in `relations`
+  instead. The route then draws in full.
+- `but is drawn in difficulty mode; drawn without course direction`: The route's
+  lanes are colored by rating. To direct it, put it in
+  [route mode](configuration.md#color-modes).
+- `but its members fit both directions; it is drawn in the direction of way 12.
+  Reverse that way, or split it, to turn the course around.`: This route is still
+  directed. If the arrows are right, there is nothing to fix. If they are wrong,
+  split the named way and list the pieces in riding order. You can also reverse
+  the way, but that changes the meaning of any direction tag on it (eg:
+  `oneway`).
+
+An event map with `event_mode.direction_arrows: true` directs only its featured
+routes. See [Direction arrows](event-mode.md#direction-arrows) in the event mode
+guide. A directed route also ignores the config's
+[direction schedule](configuration.md#direction-schedules-day-of-week--date-parity-reversal).
+
 ## Trail-segment (way) tags
 
 These belong on the individual ways that the route relation references rather
@@ -209,6 +288,9 @@ scans `trails.geojson` and skips the control when there's nothing to display.
 |---|---|---|
 | [`oneway`](https://wiki.openstreetmap.org/wiki/Key:oneway) | `yes` / `no` / `-1` / `reversible` | When `yes`, the renderer places direction arrows along the trail, shows a "One-way" line in the tap popup ("One-way (reverses by day)" when a `direction_schedule` covers the way). `-1` draws the arrows in the reverse direction. `reversible` is supported via `direction_schedule:` in the per-map config (alternating direction by day-of-week or parity). |
 | [`oneway:bicycle`](https://wiki.openstreetmap.org/wiki/Key:oneway:bicycle) | `yes` / `no` / `-1` / `reversible` | Wins over `oneway` when both are present. Use this when a trail is one-way for bikes but two-way for hikers (or vice versa). This is the same standard OSM convention used everywhere. |
+
+These tags describe the trail. For a route that has a direction of its own, on
+trails that may be two-way, see [Directed routes](#directed-routes).
 
 ### Names on individual ways (optional)
 

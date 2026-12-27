@@ -202,7 +202,9 @@ OSM data diff vs previous snapshot
 The build writes the full report to
 `cache/osm_diff/<slug>/last-refresh.md`, overwriting it each refresh.
 The report lists routes added, removed, renamed, recolored, or
-reseasoned; trails added, removed, or renamed; per-way `mtb:scale:imba`,
+reseasoned; routes that start or stop being
+[directed](osm-mapping.md#directed-routes), and directed routes whose riding
+direction changed; trails added, removed, or renamed; per-way `mtb:scale:imba`,
 `mtb:type`, and `oneway` changes (plus `mtb:scale:itrs:technical_difficulty`
 and bike-only status on ITRS maps) with `openstreetmap.org/way/<id>` links;
 and per-trail length changes. The previous snapshot itself is kept beside
@@ -221,14 +223,19 @@ Two things the diff deliberately does not do:
   way that gains or loses `freeride` reports as an `mtb:type` change. On an
   ITRS map the signature also carries the ITRS technical rating and the bike-only
   flag; an IMBA map's signature carries neither, so tags it does
-  not draw never re-segment it. The diff keys on OSM way IDs, which survive
+  not draw never re-segment it. Under a directed route, ways also only fuse where
+  the route rides them one after the other. The diff keys on OSM way IDs, which survive
   the merge. The ITRS technical rating reports
   under its OSM key. Bike-only reports as "" to "bike-only" under the label
   `bicycle/foot/horse`. A snapshot from before those fields existed reports no
   change for them. A one-tag edit therefore reports as one tag change rather than
   wholesale churn.
-- **It never compares vertices.** Contributors nudge geometry constantly.
-  Length is the only geometry signal. Per-trail changes under 20 m are
+- **It never reports moved vertices.** Contributors nudge geometry constantly.
+  Length is the only geometry signal, apart from direction. A one-way trail that
+  was turned around, or a directed route that is now ridden in another order,
+  changes no length, so the diff checks for both. A directed route's change reads
+  `direction: previous → reversed`, or `changed` for any other new riding order. A
+  route that becomes directed reads `directed: no → yes`. Per-trail changes under 20 m are
   treated as noise, so real extensions and truncations aren't buried.
 
 Nothing here needs a flag, and nothing changes when no re-fetch happens.

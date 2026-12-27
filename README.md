@@ -39,7 +39,7 @@ This is the framework that generates most of the maps at
 - Optional per-route distance.
 - Trail markers, trailheads, trail hubs, parking, features, toilets, drinking water, and
   bicycle repair stations as configurable POI layers; direction arrows on
-  one-way ways; per-route dash patterns; per-trail difficulty symbols on the
+  one-way trails and along routes with a set direction; per-route dash patterns; per-trail difficulty symbols on the
   IMBA or ITRS scale (ITRS adds exposure points and bike-only trails).
 - Compass heading indicator: on devices with a compass, the Locate dot gets
   a small pointer showing which way the rider is facing. The app reads the device
@@ -196,7 +196,7 @@ is useful to copy to start a new map.
 | [`docs/building.md`](docs/building.md) | Build pipeline: prerequisites, CLI flags, the `build_and_deploy.sh` and `clean_config.py` helpers, the data cache, local `.osm` file support, vendor bundling, font trimming, and the project layout. |
 | [`docs/deployment.md`](docs/deployment.md) | Hosting the output: Caddy config, service worker update cadence, PWA install behavior by platform, PMTiles Range requests, Open Graph share previews. |
 | [`docs/event-mode.md`](docs/event-mode.md) | Event-specific maps (races, group rides). Feature one or more routes prominently while every other route renders as muted context. An event relation in a local `.osm` file can supply the courses, the event's points, zones, and lines, and groups the rider turns on and off. |
-| [`docs/osm-mapping.md`](docs/osm-mapping.md) | Mapping and tagging trail systems in OpenStreetMap: the standard tags this renderer reads (route relation `name` / `colour` / `ref`, way-level `mtb:scale:imba` / `mtb:scale:itrs:*` / `oneway`, POI categories), why "tagging for the renderer" is the wrong frame, and practical advice for trail-system mappers. |
+| [`docs/osm-mapping.md`](docs/osm-mapping.md) | Mapping and tagging trail systems in OpenStreetMap: the standard tags this renderer reads (route relation `name` / `colour` / `ref` / `oneway`, way-level `mtb:scale:imba` / `mtb:scale:itrs:*` / `oneway`, POI categories), why "tagging for the renderer" is the wrong frame, and practical advice for trail-system mappers. |
 | [`docs/troubleshooting.md`](docs/troubleshooting.md) | Common build and runtime issues, and known cosmetic upstream warnings. |
 
 ## Privacy
