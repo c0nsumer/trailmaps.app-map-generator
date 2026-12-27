@@ -2886,12 +2886,13 @@ button.highlight-chip::after {
  * popup back to its marker. 4 px wide, full body height. Uses the
  * same per-type CSS variables that drive marker fill, so curator
  * color overrides (parking_color, trailhead_color) cascade
- * automatically. The popup-parking / popup-trailhead class is
- * added to the OUTER wrapper (.maplibregl-popup) by MapLibre's
- * Popup.addClassName() - that's why the selectors below pair the
- * wrapper class with a descendant .maplibregl-popup-content. */
+ * automatically. Each popup-* class is added to the OUTER wrapper
+ * (.maplibregl-popup) by MapLibre's Popup.addClassName() - that's why
+ * the selectors below pair the wrapper class with a descendant
+ * .maplibregl-popup-content. */
 .maplibregl-popup.popup-parking .maplibregl-popup-content::before,
-.maplibregl-popup.popup-trailhead .maplibregl-popup-content::before {
+.maplibregl-popup.popup-trailhead .maplibregl-popup-content::before,
+.maplibregl-popup.popup-event-marker .maplibregl-popup-content::before {
     content: "";
     position: absolute;
     top: 0;
@@ -2908,11 +2909,17 @@ button.highlight-chip::after {
     background: var(--trailhead-color, #27ae60);
 }
 
+/* The event color, or on a card app.js has given it, the point's own. */
+.maplibregl-popup.popup-event-marker .maplibregl-popup-content::before {
+    background: var(--event-poi-color, #d32f2f);
+}
+
 /* Bump left padding by the strip's width so text doesn't sit on
  * top of the colored bar. Only applies to popups that actually
  * have a strip; default popups keep their original 14 px padding. */
 .maplibregl-popup.popup-parking .maplibregl-popup-content,
-.maplibregl-popup.popup-trailhead .maplibregl-popup-content {
+.maplibregl-popup.popup-trailhead .maplibregl-popup-content,
+.maplibregl-popup.popup-event-marker .maplibregl-popup-content {
     padding-left: 18px;
 }
 

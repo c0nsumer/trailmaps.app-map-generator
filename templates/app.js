@@ -12439,7 +12439,7 @@ function poiMarkerAriaLabel(poiType, props) {
 }
 
 function createPoiMarkers({ poiType, className, labelFn, contentFn,
-                            popupHtmlFn, popupMaxWidth, popupClass,
+                            popupHtmlFn, popupMaxWidth, popupClass, popupOpenFn,
                             anchor = "center", anchorFn, offset = [0, 0],
                             addToMap, targetArray }) {
     const features = poisData.features.filter((f) => f.properties.poi_type === poiType);
@@ -12511,6 +12511,9 @@ function createPoiMarkers({ poiType, className, labelFn, contentFn,
                 if (!e.repeat) marker.togglePopup();
             });
             popup.on("open", () => { _openPoiCardMarker = marker; });
+            // For what one point's card needs beyond its type's class. On
+            // open, because MapLibre makes the card's element anew each time.
+            if (popupOpenFn) popup.on("open", () => popupOpenFn(popup, props));
             popup.on("close", () => {
                 if (_openPoiCardMarker === marker) _openPoiCardMarker = null;
             });
@@ -12949,11 +12952,11 @@ function addBicycleRepairStationMarkers(addToMap) {
 // start / finish, aid stations, support vehicles, etc. A point with a
 // description or directions has a popup, so a tap surfaces the context
 // the rider needs ("Aid Station 1: water, bananas, mechanic on site").
-// The name is already on the map, so a point with neither has none. The point's kind picks the glyph (a flag
-// without one); one saturated red for every kind (configurable via
-// event_mode.poi_color → --event-poi-color)
-// signals "race fixture, not OSM POI" at a glance. A relation point's
-// colour= overrides it for that point.
+// The name is already on the map, so a point with neither has none. The
+// point's kind picks the glyph (a flag without one); one saturated red
+// for every kind (configurable via event_mode.poi_color →
+// --event-poi-color) signals "race fixture, not OSM POI" at a glance. A
+// relation point's colour= overrides it for that point.
 function addEventPoiMarkers(addToMap) {
     createPoiMarkers({
         poiType: POI.EVENT,
@@ -12981,15 +12984,16 @@ function addEventPoiMarkers(addToMap) {
                 + `<span class="event-poi-marker-label">${escapeHtml(eventPointName(props))}</span>`;
         },
         popupHtmlFn: (p, coords) => {
-            if (!p.description && p.directions !== true) return null;
+            const description = (p.description || "").trim();
+            if (!description && p.directions !== true) return null;
             // Description appears below the name when present;
             // suppressed cleanly otherwise. Both fields escaped
             // even though they're curator-supplied (defense in
             // depth, copy-paste from external sources can carry
             // markup unintentionally).
             let h = `<div class="popup-title">${escapeHtml(eventPointName(p) || "Event Marker")}</div>`;
-            if (p.description) {
-                h += `<div class="popup-description">${escapeHtml(p.description)}</div>`;
+            if (description) {
+                h += `<div class="popup-description">${escapeHtml(description)}</div>`;
             }
             // Opt-in per POI (event_mode.pois[].directions). Event
             // parking is somewhere to drive to; a start line or an aid
@@ -12998,7 +13002,12 @@ function addEventPoiMarkers(addToMap) {
             return h;
         },
         popupMaxWidth: "240px",
-        popupClass: "popup-event-poi",
+        // The second class is for the edge strip: zone and line cards
+        // share the first, and are not a marker's.
+        popupClass: "popup-event-poi popup-event-marker",
+        // The strip reads --event-poi-color, which a point's own colour=
+        // has to override on its card as on its marker.
+        popupOpenFn: (popup, p) => applyEventPointColor(popup.getElement(), p),
         addToMap,
         targetArray: eventPoiMarkers,
     });

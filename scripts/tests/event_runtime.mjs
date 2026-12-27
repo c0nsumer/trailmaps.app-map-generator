@@ -207,6 +207,67 @@ scenario("a point's own color", async () => {
   return { ownColor: r };
 });
 
+// Opens a marker's card and reads its edge strip and its text.
+const readCard = (page, name) => page.evaluate((n) => {
+  const marker = [...eventPoiMarkers, ...parkingMarkers]
+    .find((m) => m.getElement().getAttribute("aria-label").endsWith(n));
+  if (!marker.getPopup()) return null;
+  marker.togglePopup();
+  const content = marker.getPopup().getElement().querySelector(".maplibregl-popup-content");
+  const strip = getComputedStyle(content, "::before");
+  const card = {
+    strip: strip.content === "none" ? null : strip.backgroundColor,
+    stripWidth: strip.width,
+    paddingLeft: getComputedStyle(content).paddingLeft,
+    description: content.querySelector(".popup-description")?.textContent ?? null,
+  };
+  marker.togglePopup();
+  return card;
+}, name);
+
+// The strip on point cards, in both schemes, next to a parking card and a
+// zone card, and on a card Search opens for a point of an off group.
+scenario("the strip on a point's card", async () => {
+  const blue = { color: "#2E6FD9", text_color: "#fff", description: "Cold" };
+  const { context, page } = await open({
+    colorScheme: "light", groups: { Infield: false }, addPoints: [
+      point(-83.1825, 42.8018, { name: "Plain card", description: "Cold" }),
+      point(-83.1826, 42.8019, { name: "Own card", ...blue }),
+      point(-83.1827, 42.8020, { name: "Post card", kind: "location", ...blue }),
+      point(-83.1828, 42.8021, { name: "Hidden card", group: "Infield", ...blue }),
+      point(-83.1829, 42.8022, { name: "Blank", description: " \n " }),
+      point(-83.1830, 42.8023, { name: "Drive", description: "  ", directions: true }),
+      point(-83.1831, 42.8024, { poi_type: "parking", name: "Lot" }),
+    ] });
+  const r = {};
+  for (const scheme of ["light", "dark"]) {
+    if (scheme === "dark") {
+      await page.evaluate(() => showColorScheme("dark"));
+      await page.waitForTimeout(350);
+    }
+    const cards = {};
+    for (const name of ["Plain card", "Own card", "Post card", "Blank", "Drive", "Lot"]) {
+      cards[name] = await readCard(page, name);
+    }
+    r[scheme] = cards;
+  }
+  r.zoneStrip = await page.evaluate(() => {
+    openEventShapePopup({ name: "Zone", group: "" }, map.getCenter());
+    const strip = getComputedStyle(
+      document.querySelector(".maplibregl-popup-content"), "::before").content;
+    closeTrailPopup();
+    return strip;
+  });
+  await search(page, "hidden card");
+  await page.locator(".finder-row-poi").first().click();
+  await page.waitForSelector(".popup-event-poi");
+  r.searched = await page.evaluate(() => getComputedStyle(
+    document.querySelector(".popup-event-poi .maplibregl-popup-content"),
+    "::before").backgroundColor);
+  await context.close();
+  return { strips: r };
+});
+
 scenario("the example's colored point", async () => {
   const { context, page } = await openRide(exampleUrl);
   const r = { exampleMarkers: await page.evaluate(readMarkers) };

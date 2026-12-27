@@ -410,6 +410,29 @@ def test_a_search_pick_of_a_silent_point_outlines_it_without_a_card(seen):
     assert seen["cards"]["silentPick"] == {"outlined": ["Food Trucks"], "popups": 0}
 
 
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("name, color", [
+    ("Plain card", EVENT_RED), ("Own card", BLUE), ("Post card", BLUE)])
+def test_a_points_card_has_a_strip_in_its_color(seen, scheme, name, color):
+    card = seen["strips"][scheme][name]
+    assert (card["strip"], card["stripWidth"], card["paddingLeft"]) == (color, "4px", "18px")
+
+
+def test_a_search_pick_of_an_off_groups_point_keeps_the_strip_color(seen):
+    assert seen["strips"]["searched"] == BLUE
+
+
+def test_only_marker_cards_have_a_strip(seen):
+    lot = seen["strips"]["light"]["Lot"]
+    assert (lot["strip"], lot["paddingLeft"]) == ("rgb(41, 128, 185)", "18px")
+    assert seen["strips"]["zoneStrip"] == "none"
+
+
+def test_a_description_of_spaces_is_no_description(seen):
+    assert seen["strips"]["light"]["Blank"] is None
+    assert seen["strips"]["light"]["Drive"]["description"] is None
+
+
 def test_a_zone_still_opens_its_card(seen):
     assert seen["cards"]["zoneTitles"] == ["Spectator Parking"]
 

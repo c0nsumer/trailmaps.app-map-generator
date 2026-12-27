@@ -215,7 +215,8 @@ A point's color comes from the first of these that is set:
 3. The built-in deep red.
 
 The color fills the chip, or borders a `location` label. The label's text and
-background don't change. If a point's `colour=` is pale, its glyph is dark
+background don't change. The same color is a strip on the left edge of the
+point's popup. If a point's `colour=` is pale, its glyph is dark
 instead of white. A point's `colour=` also shows in its Search result. A Search
 row that groups same-named points with different colors shows the event color. A
 point's `colour=` follows the same rule as a zone's or line's
@@ -260,9 +261,9 @@ restyling a kind. A point with an unknown kind, or no kind, draws with the flag
 glyph. A point with no name goes by its kind's name.
 
 Points from the relation behave as [event POIs](#event-pois) do. A point with a
-`description` or `directions=yes` has a popup with its name. A point with neither
-has none. `directions=yes` adds the "Get Directions" link.
-Points show however far they are from a trail.
+`description` or `directions=yes` has a popup with its name and the
+`description`. A point with neither has none. `directions=yes` adds the
+"Get Directions" link. Points show however far they are from a trail.
 
 Search finds a point by its name, its group's name, its kind's name, or its
 family's name. So "marshals" finds every point in the Marshals group, and "aid"
@@ -444,7 +445,7 @@ event_mode:
 
   pois:                            # optional list of event POIs; always
                                    # on, unless in a group
-    - name: <string>               # required; shown in popup
+    - name: <string>               # required; shown on the map
       coordinates: [<lon>, <lat>]  # required
       # description: <string>      # optional; shown below name in popup
       # directions: <bool>         # optional; "Get Directions" link in
