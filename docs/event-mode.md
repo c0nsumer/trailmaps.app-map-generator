@@ -1026,7 +1026,7 @@ The YAML checks report these against the key they name:
   (a warning, on `event_mode.pois`)
 
 A successful build logs one line about the event, eg:
-`Event "example-race": 2 courses, 12 points (9 kinds), 2 zones, 1 line, 2 groups`.
+`Event "example-race": 2 courses, 14 points (11 kinds), 2 zones, 1 line, 2 groups`.
 The course count covers `course` members only. The line count appears only if
 the event has lines.
 
