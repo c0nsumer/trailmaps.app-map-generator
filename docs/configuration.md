@@ -829,8 +829,9 @@ outline carry no meaning.
 
 With nothing selected, a stretch of trail shows arrows only where everything
 drawn there agrees on one direction. A tagged one-way trail always shows its
-arrows. On a two-way trail, a stretch shows none where routes disagree, or where
-a directed route rides it both ways. A route with no set direction counts as
+arrows ([one exception](#reversible-is-required-to-pair-with-a-schedule)). On a
+two-way trail, a stretch shows none where routes disagree, or where a directed
+route rides it both ways. A route with no set direction counts as
 going both ways there. On an event map, only featured routes count. With
 `event_mode.direction_arrows: true`, a one-way trail that no featured route uses
 shows none.
@@ -1018,6 +1019,10 @@ OSM URL and its parent relation IDs, so you can pick where to attach the
 schedule. A [directed route](osm-mapping.md#directed-routes) ignores its schedule,
 so that schedule covers a way only if every route on the way is directed. If any
 ordinary routes share the way, at least one of them needs a schedule too.
+
+If only an ignored schedule covers a `reversible` way, the way has no direction
+of its own. The directed routes on it decide its arrows. It shows none where
+they disagree or ride it both ways.
 
 By contrast, `yes` and `-1` resolved values have an inherent direction in OSM,
 so a schedule for them is optional. Without one they render statically forward;

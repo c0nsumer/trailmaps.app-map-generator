@@ -1121,12 +1121,30 @@ const answersOnTheMap = (page, route = null) => page.evaluate((id) => {
   });
 }, route);
 
+// Taps the middle of the first lane edge that route `id` rides, and
+// returns the popups then open.
+async function tapLaneOf(page, id) {
+  const at = await page.evaluate((route) => {
+    const c = laneGraph.edges.find((e) => e.routes.includes(route)).coords;
+    const i = Math.floor(c.length / 4) * 2;
+    const p = window.maplibreLanes.mercatorToLngLat(c[i], c[i + 1]);
+    return [p[0], p[1]];
+  }, id);
+  await arrowsAt(page, at, 17);
+  const popups = await tap(page, at);
+  await page.keyboard.press("Escape");
+  return popups;
+}
+
 scenario("inline event routes", async () => {
   const { context, page, logged } = await openRide(inlineUrl);
   const r = { rest: await answersOnTheMap(page) };
   for (const id of ["against", "loop", "counter", "climb", "lone", "directed", "plain"]) {
     r[id] = await answersOnTheMap(page, id);
   }
+  await page.evaluate(() => clearHighlight());
+  r.taps = {};
+  for (const id of ["loop", "lone"]) r.taps[id] = await tapLaneOf(page, id);
   r.console = logged;
   await context.close();
   return { inlineRoutes: r };
@@ -1144,6 +1162,8 @@ scenario("custom routes with a direction", async () => {
   });
   await page.waitForFunction(() => !laneGraph.routes.has("-103"));
   r.alone = await answersOnTheMap(page);
+  await page.evaluate(() => clearHighlight());
+  r.taps = { upstream: await tapLaneOf(page, "upstream") };
   r.console = logged;
   await context.close();
   return { customRoutes: r };

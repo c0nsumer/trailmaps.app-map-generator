@@ -146,9 +146,8 @@ def _apply_event_mode_to_feature_oneway(config, trails_geojson):
 
     Without this pass, `event_mode.direction_arrows: true` would make
     every OSM-tagged oneway way render arrows alongside the featured
-    route's arrows (because the runtime arrow emitter checks
-    `way.oneway === "yes"` on every way regardless of route). That
-    clutters an event map with OSM oneway clutter.
+    route's arrows, because the runtime shows a tagged one-way way's
+    arrows whenever nothing is selected. That clutters an event map.
 
     Solution: strip the `oneway` property from any feature whose
     routes are ALL non-featured. A way shared between a featured

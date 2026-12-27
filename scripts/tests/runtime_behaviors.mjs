@@ -561,12 +561,39 @@ const PARK_VIEW = [[-83.165, 42.803], 14];
 const trailLines = (page) => page.evaluate(() => routesData.features.map(({ geometry, properties: p }) => ({
   line: geometry.coordinates, oneway: p.oneway === "yes", route: p.route_id })));
 
+// The longest run of each drawn one-way way that is wholly on screen, as
+// [lng, lat] points and its length in pixels.
+const oneWayStretches = (page) => page.evaluate(() => {
+  const { clientWidth: w, clientHeight: h } = map.getCanvas();
+  const inset = 20;
+  return routesData.features.filter(({ properties: p }) => p.oneway === "yes"
+    && [p.route_id, ...wayParents(p)].some((id) => visibleRoutes.has(String(id)))
+  ).map(({ geometry }) => {
+    let best = { line: [], px: 0 }, run = null, last = null;
+    for (const at of geometry.coordinates) {
+      const q = map.project(at);
+      const inside = q.x > inset && q.x < w - inset && q.y > inset && q.y < h - inset;
+      if (!inside) { run = null; continue; }
+      if (run) {
+        run.line.push(at);
+        run.px += Math.hypot(q.x - last.x, q.y - last.y);
+      } else {
+        run = { line: [at], px: 0 };
+      }
+      last = q;
+      if (run.px > best.px) best = run;
+    }
+    return best;
+  });
+});
+
 group("laneArrows", async () => {
   const { context, page, errors } = await open({ prepare: unforceArrows, colorScheme: "light" });
   const r = { row: await arrowsRow(page) };
   r.on = await arrowsAt(page, ...ONE_WAY_VIEW);
   r.lines = await trailLines(page);
   r.drawn = await arrowsDrawn(page);
+  r.stretches = await oneWayStretches(page);
   await flipArrowsRow(page);
   r.off = await drawnArrows(page);
   await page.evaluate(rebuildLanes);
@@ -600,6 +627,7 @@ group("laneArrows", async () => {
   await flipArrowsRow(page);
   await arrowsAt(page, ...PARK_VIEW);
   r.drawnPark = await arrowsDrawn(page);
+  r.stretchesPark = await oneWayStretches(page);
   r.errors = errors;
   await context.close();
   return r;

@@ -311,8 +311,8 @@ def diff_snapshots(prev, cur):
                     "new": new,
                 })
         # A route that starts or stops being drawn with course direction is
-        # recut and gains or loses its arrows and second lanes, yet none of
-        # the fields above move. The flag is written only when true, so it
+        # recut and gains or loses its course arrows, yet none of the
+        # fields above move. The flag is written only when true, so it
         # reads as yes / no here and never as an empty value.
         was, now = bool(ra[rid].get("directed")), bool(rb[rid].get("directed"))
         if was != now:

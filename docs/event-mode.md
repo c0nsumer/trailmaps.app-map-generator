@@ -583,9 +583,9 @@ Effect:
   default. That hides the rider's arrow-toggle row, so riders can't disable
   event-route arrows. If `forced_visible` is set without `direction_arrows`,
   the flag adds it.
-- **Arrows render only on the event route.** Any OSM-tagged oneway ways on the
-  underlying trail system have their `oneway` property stripped at build time.
-  The arrow renderer then skips them. Without this, an event map sitting on top
+- **Arrows render only on the event route.** An OSM-tagged oneway way that
+  no featured route uses has its `oneway` property stripped at build time. The
+  arrow renderer then skips it. Without this, an event map sitting on top
   of a trail system with OSM oneway flow trails would clutter with arrows on
   every flow segment. Those arrows would drown out the event-route arrows that
   actually matter. The build log shows eg:
@@ -632,8 +632,9 @@ wins over `oneway` where a way has both. A featured relation that is itself tagg
 An arrow means "ride this way", and all arrows look the same. With nothing
 selected, only featured routes count. A stretch shows arrows only where they
 agree on one direction. A tagged one-way way keeps its own arrows, whatever
-rides it. With `direction_arrows: true`, a one-way way that no featured route
-uses shows none. Selecting a route shows its direction on its own lane. On a directed
+rides it ([one exception](configuration.md#reversible-is-required-to-pair-with-a-schedule)).
+With `direction_arrows: true`, a one-way way that no featured route uses shows
+none. Selecting a route shows its direction on its own lane. On a directed
 route's out-and-back stretch, the arrows alternate both ways.
 
 `direction_arrows: true` doesn't add arrows to a relation or a way without these

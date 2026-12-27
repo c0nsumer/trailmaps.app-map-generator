@@ -3669,10 +3669,10 @@ function placeLabelBlock(basemapSymbolIds) {
 // Refresh the diamond filter in response to highlight state changes.
 // Diamonds narrow hard (filtered out entirely outside the highlight)
 // since they'd otherwise punch through the tint on other lines. The
-// direction arrows narrow the same way, in the lanes plugin, through the
-// highlight syncLaneHighlight gives it. Name labels take the softer
-// dim/bright treatment in updateLabels() instead, they stay legible for
-// wayfinding either way.
+// direction arrows narrow the same way, through refreshLaneArrows(),
+// which syncLaneHighlight calls. Name labels take the softer dim/bright
+// treatment in updateLabels() instead, they stay legible for wayfinding
+// either way.
 function updateDecorationsHighlight() {
     if (map.getLayer("decor-diamond")) {
         map.setFilter("decor-diamond", buildDecorFilter(KIND.DIAMOND));
@@ -9940,8 +9940,8 @@ function updateTrailDisplay() {
 //     strength (SCRIM_OPACITY).
 //   - Difficulty icons, direction arrows, and clip-arrows narrow HARD to
 //     the highlighted route or rating only (not drawn elsewhere, so they
-//     don't punch through the tint on other lines). The lane plugin
-//     narrows the direction arrows itself.
+//     don't punch through the tint on other lines). The direction
+//     arrows narrow through refreshLaneArrows(), from syncLaneHighlight.
 //   - Name labels (route AND trail names, whichever labelMode is
 //     active) take a softer treatment in updateLabels(): the ones
 //     belonging to the highlight keep the normal scheme color,
@@ -15760,7 +15760,10 @@ function trailPopupHtml(laneHit, section) {
     // under "Part of" below.
     // Arrows over the whole glow (true), part of it (undefined, a
     // finder pick on a name that is one-way for a stretch), or none.
-    const arrows = glowValue("oneway", (v) => v === "yes" || v === "reversible");
+    // A custom route's own `oneway` is the route's direction and says
+    // nothing about the trail (stampWayFacts).
+    const arrows = !laneProps.oneway_is_routes
+        && glowValue("oneway", (v) => v === "yes" || v === "reversible");
     if (arrows === true || arrows === undefined) {
         // The qualifier follows the config's direction_schedule, the
         // same thing that flips the arrows, not the OSM tag: a

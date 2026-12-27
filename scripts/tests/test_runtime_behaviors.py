@@ -360,6 +360,18 @@ def test_each_arrow_points_along_its_one_way_trail(seen):
     assert any(held_backwards(a) for a in g["drawn"] + g["drawnPark"])
 
 
+def test_each_one_way_trail_has_arrows(seen):
+    g, _ = _group(seen, "laneArrows")
+    for drawn, stretches in (("drawn", "stretches"), ("drawnPark", "stretchesPark")):
+        # Four arrow spacings (80 px each) on screen, so that where the
+        # first arrow of a row falls cannot decide the result.
+        long = [way for way in g[stretches] if way["px"] >= 320]
+        assert long, stretches
+        for way in long:
+            assert any(nearest(arrow["at"], way["line"])[0] < 15 for arrow in g[drawn]), (
+                drawn, way["px"], way["line"][0], way["line"][-1])
+
+
 def test_a_highlighted_routes_arrows_point_along_its_own_trails(seen):
     g, _ = _group(seen, "tappedArrows")
     assert {a["route"] for a in g["drawn"]} == {"2363204"}

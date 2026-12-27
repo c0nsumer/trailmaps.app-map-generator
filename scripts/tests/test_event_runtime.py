@@ -977,3 +977,14 @@ def test_reversible_ways_drawn_head_to_head_each_have_their_own_direction(seen):
     assert sorted(g["ordinary"]) == [[46.5, 46.502], [46.504, 46.502]]
     assert sorted(g["reversed"]) == [[46.502, 46.5], [46.502, 46.504]]
     assert g["arrowEdges"] == [0, 1]
+
+
+def test_the_popup_says_one_way_only_for_a_tagged_trail(seen):
+    # "loop" and "counter" share a way and oppose each other, and "lone"
+    # is alone on its way. Neither way is tagged one-way.
+    for name in ("loop", "lone"):
+        (popup,) = seen["inlineRoutes"]["taps"][name]
+        assert name in popup["text"] and "One-way" not in popup["text"], popup
+    # "upstream" runs against a way tagged oneway=yes.
+    (popup,) = seen["customRoutes"]["taps"]["upstream"]
+    assert "upstream" in popup["text"] and "One-way" in popup["text"], popup
