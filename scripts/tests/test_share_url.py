@@ -75,7 +75,10 @@ for (const c of src.cases) {
     };
     ctx.window = {
         location: { href: "https://example.test/map/", hash: "" },
-        history: { replaceState: (s, t, u) => { ctx.window.location.hash = new URL(u).hash; } },
+        history: { replaceState: (s, t, u) => {
+            if (c.historyBlocked) throw new Error("SecurityError");
+            ctx.window.location.hash = new URL(u).hash;
+        } },
     };
     vm.createContext(ctx);
     vm.runInContext(src.code, ctx);
@@ -86,9 +89,9 @@ for (const c of src.cases) {
     }
     ctx.window.location.href = "https://example.test/map/" + hash;
     ctx.window.location.hash = hash;
-    vm.runInContext("consumeGroupsHash()", ctx);
+    ctx.sharePart = vm.runInContext("consumeGroupsHash()", ctx);
     const handedOn = ctx.window.location.hash;
-    const view = vm.runInContext("consumeShareHash()", ctx);
+    const view = vm.runInContext("consumeShareHash(sharePart)", ctx);
     results.push({ view, hash, handedOn, turnedOn: ctx.turnedOn, stripped: ctx.window.location.hash === "" });
 }
 process.stdout.write(JSON.stringify(results));
@@ -233,6 +236,18 @@ def test_groups_that_are_on_travel_ahead_of_the_view():
     assert on["turnedOn"] == HOSTILE
     assert on["handedOn"] == "#share=14.5/45.67891/-87.12345/r/12345"
     assert on["view"]["highlight"] == {"kind": "route", "key": "12345"} and on["stripped"]
+
+
+def test_a_groups_link_keeps_its_view_where_history_is_off_limits():
+    # replaceState throws in some embedded contexts, so the hash still
+    # reads "#groups=..." when the share part is parsed.
+    [res] = _run([{"hash": "#groups=Marshals&share=14/45/-87/r/12345", "historyBlocked": True,
+                   "lng": 0, "lat": 0, "zoom": 0, "groups": [["Marshals", False, False]]}])
+    assert res["turnedOn"] == ["Marshals"] and not res["stripped"]
+    assert res["view"]["highlight"] == {"kind": "route", "key": "12345"}
+    [bare] = _run([{"hash": "#groups=Marshals", "historyBlocked": True,
+                    "lng": 0, "lat": 0, "zoom": 0, "groups": [["Marshals", False, False]]}])
+    assert bare["view"] is None
 
 
 @pytest.mark.parametrize("hash_, turned_on, handed_on", [

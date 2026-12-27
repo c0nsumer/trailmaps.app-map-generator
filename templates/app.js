@@ -4691,9 +4691,12 @@ function isViewInRange(lon, lat, zoom) {
 // organizer's link still holds after an offline relaunch. It only adds:
 // a group already on stays on. A name the map does not have (an old
 // link, a rebuilt event) or a cut-short escape is skipped.
+// Returns the share part ("share=..." or "") for consumeShareHash, which
+// cannot count on finding it in the URL: where history is off limits
+// (some embedded contexts) the hash still starts with "groups=".
 function consumeGroupsHash() {
     const raw = (window.location.hash || "").replace(/^#/, "");
-    if (!raw.startsWith("groups=")) return;
+    if (!raw.startsWith("groups=")) return "";
     const [list] = raw.slice("groups=".length).split("&", 1);
     const rest = raw.slice("groups=".length + list.length + 1);
     for (const encoded of list.split(",")) {
@@ -4714,6 +4717,7 @@ function consumeGroupsHash() {
     } catch (e) {
         // Best-effort, as in consumeShareHash.
     }
+    return rest.startsWith("share=") ? rest : "";
 }
 
 // Parse a "#share=zoom[e]/lat/lon[/w][/r/<routeId>|/t/<trailName>|/s/<spotKey>|/d/<rating>|/p/<poiRef>]"
@@ -4728,8 +4732,9 @@ function consumeGroupsHash() {
 //
 // Format chosen for: human-readable, URL-encoded for safety,
 // distinguishable from MapLibre's "#zoom/lat/lon" hash format.
-function consumeShareHash() {
-    const raw = (window.location.hash || "").replace(/^#/, "");
+// `handedOn` is the share part consumeGroupsHash took off a groups link.
+function consumeShareHash(handedOn) {
+    const raw = handedOn || (window.location.hash || "").replace(/^#/, "");
     if (!raw.startsWith("share=")) return null;
     // Strip it: the share view is one-shot, not ambient state.
     try {
@@ -5098,8 +5103,7 @@ async function init() {
     // after trails load. The share hash is also stripped from the URL
     // here, it's a one-shot view restoration, not ambient state.
     // Any event groups the link names come off the front first.
-    consumeGroupsHash();
-    const shareState = consumeShareHash();
+    const shareState = consumeShareHash(consumeGroupsHash());
     // A share link opened in a tab already showing this map (pasted
     // into the address bar, or a PWA reusing its window) is a
     // same-document navigation: no boot, so nothing applied it, and
