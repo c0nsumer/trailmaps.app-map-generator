@@ -5,6 +5,7 @@ Contract: a config edit that changes what fetch_trails() consumes
 direction_schedule edit never does, and a trails.geojson changed behind the build's back is refetched.
 """
 
+import cache_signatures
 import pytest
 from cache_signatures import (
     BASE_FORMAT_CHANGED,
@@ -119,8 +120,6 @@ def test_missing_sidecar_triggers_a_refetch(tmp_path):
 
 
 def test_sidecar_without_a_content_line_is_trusted(tmp_path):
-    import cache_signatures
-
     path = str(tmp_path / "trails.src.geojson")
     with open(path, "w", encoding="utf-8") as f:
         f.write("{}")
@@ -130,8 +129,6 @@ def test_sidecar_without_a_content_line_is_trusted(tmp_path):
 
 
 def test_a_base_format_bump_refetches_an_existing_base(built, monkeypatch):
-    import cache_signatures
-
     assert _trails_needs_refetch(built, CONFIG) == (False, None)
     monkeypatch.setattr(cache_signatures, "TRAILS_BASE_FORMAT",
                         cache_signatures.TRAILS_BASE_FORMAT + 1)
@@ -153,19 +150,25 @@ def test_a_color_mode_edit_is_stale_only_where_a_relation_is_tagged_oneway(built
     difficulty = dict(CONFIG, color_by_difficulty=[1])
     assert _trails_needs_refetch(built, difficulty) == (False, None)
 
-    with open(built, "w", encoding="utf-8") as f:
-        f.write('{"metadata": {"oneway_relation_modes": {"1": "route"}}}')
-    _save_signature(built, trails_sidecar(CONFIG, built))
+    _save_signature(built, trails_sidecar(CONFIG, built, [1], {"9": ["1"]}))
     assert _trails_needs_refetch(built, CONFIG) == (False, None)
     assert _trails_needs_refetch(built, dict(CONFIG, color_by_difficulty=[2])) == (False, None)
     assert _trails_needs_refetch(built, difficulty) == (True, COURSE_MODE_CHANGED)
+    # A super-relation's entry reaches the course as it does at fetch time
+    assert _trails_needs_refetch(
+        built, dict(CONFIG, color_by_difficulty=[9])) == (True, COURSE_MODE_CHANGED)
+
+
+def test_a_map_without_a_tagged_relation_keeps_its_sidecar_text(built):
+    assert trails_sidecar(CONFIG, built, [], {"9": ["1"]}) == (
+        _trails_fetch_fingerprint(CONFIG)
+        + "\ntrails-content=" + _trails_content_hash(built)
+        + f"\ntrails-format={cache_signatures.TRAILS_BASE_FORMAT}")
 
 
 def test_a_format_bump_with_a_config_edit_is_a_real_change(built, monkeypatch):
     # Only an unchanged config at an older format skips the diff report;
     # a relation added in the same build must still be reported.
-    import cache_signatures
-
     monkeypatch.setattr(cache_signatures, "TRAILS_BASE_FORMAT",
                         cache_signatures.TRAILS_BASE_FORMAT + 1)
     needs, reason = _trails_needs_refetch(built, dict(CONFIG, relations=[1, 2, 3, 4]))

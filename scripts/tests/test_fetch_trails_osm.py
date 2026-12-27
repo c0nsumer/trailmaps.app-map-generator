@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+from pathlib import Path
 
 import pytest
 from fetch_trails import fetch_trails
@@ -297,6 +298,8 @@ def test_a_directed_route_gets_ride_and_the_flag(directed):
     stem = next(f for f in course if f["properties"]["trail_name"] == "Stem")
     assert [r[2] for r in stem["properties"]["ride"]] == [1, -1]
     assert directed["metadata"]["routes"]["-101"]["directed"] is True
+    # Build bookkeeping (the color modes) stays out of the shipped file
+    assert set(directed["metadata"]) == {"routes", "super_relation_expansions", "data_timestamp"}
 
 
 def test_an_ordinary_route_gets_neither(directed):
@@ -364,8 +367,9 @@ def test_a_way_missing_from_the_member_list_is_a_failed_walk(tmp_path, monkeypat
             "way -23 is not among its members; drawn without course direction") in log
 
 
-def test_the_children_of_a_super_relation_are_directed_one_by_one(tmp_path):
-    text = open(DIRECTED_OSM, encoding="utf-8").read()
+def _super_osm(tmp_path):
+    """The directed fixture plus super-relation -200 over -101 and -102."""
+    text = Path(DIRECTED_OSM).read_text(encoding="utf-8")
     osm = tmp_path / "super.osm"
     osm.write_text(text.replace("</osm>", """
       <relation id='-200'>
@@ -374,14 +378,29 @@ def test_the_children_of_a_super_relation_are_directed_one_by_one(tmp_path):
         <tag k='name' v='System' />
         <tag k='oneway' v='yes' />
       </relation></osm>"""), encoding="utf-8")
-    geojson, _log = _fetch_directed(tmp_path, relations=[-200], osm_file=str(osm))
+    return str(osm)
+
+
+def test_the_children_of_a_super_relation_are_directed_one_by_one(tmp_path):
+    osm = _super_osm(tmp_path)
+    geojson, _log = _fetch_directed(tmp_path, relations=[-200], osm_file=osm)
     assert geojson["metadata"]["routes"]["-101"]["directed"] is True
     _assert_not_directed(geojson, -102)
 
     # The parent's color mode reaches the child here as it does at injection
-    geojson, _log = _fetch_directed(tmp_path, relations=[-200], osm_file=str(osm),
+    geojson, _log = _fetch_directed(tmp_path, relations=[-200], osm_file=osm,
                                     color_by_difficulty=[-200])
     _assert_not_directed(geojson, -101)
+
+
+def test_a_super_relations_schedule_is_ignored_for_its_directed_child(tmp_path):
+    geojson, log = _fetch_directed(
+        tmp_path, relations=[-200], osm_file=_super_osm(tmp_path),
+        direction_schedule={"per_route": {-200: {"reverse_days": ["tuesday"]}}})
+    assert geojson["metadata"]["routes"]["-101"]["directed"] is True
+    assert ("Course (-101) is tagged oneway=yes, so its direction_schedule entry is ignored"
+            ) in log
+    assert "Plain (-102)" not in log
 
 
 def test_a_map_without_a_tagged_relation_writes_nothing_new(tmp_path):

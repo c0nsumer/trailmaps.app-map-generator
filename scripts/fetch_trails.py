@@ -954,12 +954,17 @@ def _write_clip_endpoints(output_path, clip_endpoints):
         console.detail(f"Removed stale {endpoints_path}")
 
 
-def fetch_trails(config_or_path, output_path, cache_dir="cache", refresh=False):
+def fetch_trails(config_or_path, output_path, cache_dir="cache", refresh=False,
+                 oneway_ids=None):
     """Main entry point: fetch trails and write GeoJSON.
 
     ``refresh=True`` (build.py --refresh / --refresh-trails) bypasses cached Overpass
     responses for this map's queries without touching the shared
     cache directory's other entries.
+
+    ``oneway_ids``, when given, is a list that receives the ids of the
+    relations tagged oneway=yes, directed for the build or not. The build
+    records them in the base's sidecar, not in the file riders download.
     """
     config = (config_or_path if isinstance(config_or_path, dict)
               else load_config_for_fetch(config_or_path))
@@ -1164,8 +1169,8 @@ def fetch_trails(config_or_path, output_path, cache_dir="cache", refresh=False):
     modes = resolve_color_modes(config, relations, expansions_by_str)
     rides = _resolve_rides(relations, clipped_relations, all_ways, member_way_ids, modes,
                            _scheduled_ids(config, super_relation_expansions))
-    oneway_modes = {str(rid): modes[str(rid)]
-                    for rid, info in relations.items() if info["directed"]}
+    if oneway_ids is not None:
+        oneway_ids.extend(rid for rid, info in relations.items() if info["directed"])
 
     # Stage C: Merge ways and build GeoJSON
     console.step("Stage C: Merging ways and building GeoJSON...", detail=True)
@@ -1330,9 +1335,6 @@ def fetch_trails(config_or_path, output_path, cache_dir="cache", refresh=False):
             for rel_id, info in relations.items()
         },
         "super_relation_expansions": expansions_by_str,
-        # The color mode decided whether each tagged relation is directed, so
-        # cache_signatures re-derives the base when one of them changes.
-        **({"oneway_relation_modes": oneway_modes} if oneway_modes else {}),
         # UTC "...Z" record of where the trail data is from in time (see
         # the assignment sites above). build.py derives dataDate from
         # this, NOT from file mtimes, so the About modal's "Trail data"

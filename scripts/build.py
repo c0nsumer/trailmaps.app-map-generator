@@ -1447,9 +1447,13 @@ def _fetch_and_snapshot(config, trails_path, trails_src_path, cache_dir, refresh
     # replace the record of the last real refresh.
     prev_snapshot = stash_previous_snapshot(
         trails_src_path, cache_dir, config["slug"]) if diff else None
-    fetched = fetch_trails(config, trails_path, cache_dir, refresh=refresh_trails)
+    oneway_ids = []
+    fetched = fetch_trails(config, trails_path, cache_dir, refresh=refresh_trails,
+                           oneway_ids=oneway_ids)
     shutil.copyfile(trails_path, trails_src_path)
-    _save_signature(trails_src_path, trails_sidecar(config, trails_src_path))
+    _save_signature(trails_src_path, trails_sidecar(
+        config, trails_src_path, oneway_ids,
+        fetched["metadata"]["super_relation_expansions"]))
     report_refresh_diff(prev_snapshot, fetched, cache_dir, config["slug"])
     return fetched
 

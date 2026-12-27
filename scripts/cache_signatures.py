@@ -182,28 +182,41 @@ COURSE_MODE_CHANGED = (
     "color mode of a oneway=yes relation changed; re-deriving from the cached data")
 
 
-def _course_modes_changed(trails_path, config):
+_COURSE_MODES_LINE = "trails-course-modes="
+
+
+def _course_modes_changed(stored, config):
     """True when a relation tagged oneway=yes is no longer drawn in the color
-    mode the base was derived for. Only a base with such a relation records
-    any modes, so other maps never re-derive on a color edit."""
+    mode the base was derived for. ``stored`` is the sidecar line's value."""
     try:
-        with open(trails_path, encoding="utf-8") as f:
-            metadata = json.load(f).get("metadata") or {}
-    except (OSError, ValueError):
-        return False  # The build reports and refetches an unreadable base
-    stored = metadata.get("oneway_relation_modes")
-    return bool(stored) and stored != resolve_color_modes(
-        config, stored, metadata.get("super_relation_expansions"))
+        record = json.loads(stored)
+        modes, expansions = record["modes"], record["expansions"]
+    except (ValueError, KeyError, TypeError):
+        return True  # A damaged line vouches for nothing
+    return modes != resolve_color_modes(config, modes, expansions)
 
 
-def trails_sidecar(config, trails_path):
-    """The sidecar text vouching for the trails base just written."""
-    return (
+def trails_sidecar(config, trails_path, oneway_ids=(), super_expansions=None):
+    """The sidecar text vouching for the trails base just written.
+
+    ``oneway_ids`` are the relations tagged oneway=yes. Their color modes get
+    a line of their own, with the super-relation expansions needed to resolve
+    them again. Without such a relation there is no line, so other maps never
+    re-derive on a color edit.
+    """
+    text = (
         _trails_fetch_fingerprint(config)
         + "\ntrails-content="
         + (_trails_content_hash(trails_path) or "")
         + f"\ntrails-format={TRAILS_BASE_FORMAT}"
     )
+    if oneway_ids:
+        expansions = super_expansions or {}
+        text += "\n" + _COURSE_MODES_LINE + json.dumps({
+            "modes": resolve_color_modes(config, oneway_ids, expansions),
+            "expansions": expansions,
+        })
+    return text
 
 
 def _trails_needs_refetch(trails_path, config):
@@ -221,7 +234,7 @@ def _trails_needs_refetch(trails_path, config):
       3. A relation tagged oneway=yes changed color mode, which decides
          whether the base holds its course direction.
 
-    A missing sidecar leaves the first two uncheckable, so it refetches;
+    A missing sidecar leaves none of them checkable, so it refetches;
     the refetch rebuilds from the cached Overpass responses, offline. A
     sidecar without the content line is checked on its fingerprint alone.
     """
@@ -235,6 +248,7 @@ def _trails_needs_refetch(trails_path, config):
     #   trails-fp=<config fingerprint>
     #   trails-content=<sha256 of trails.src.geojson as last written>
     #   trails-format=<TRAILS_BASE_FORMAT that wrote it>
+    #   trails-course-modes=<JSON; only with a relation tagged oneway=yes>
     lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
     stored_fp = lines[0] if lines else ""
     stored_format = next(
@@ -270,8 +284,10 @@ def _trails_needs_refetch(trails_path, config):
                 f"(content {stored_content[:12]}... vs {actual_content[:12]}...); "
                 f"refetching so a truncated or reverted file isn't reused"
             )
-    if _course_modes_changed(trails_path, config):
-        return True, COURSE_MODE_CHANGED
+    for ln in lines[1:]:
+        if (ln.startswith(_COURSE_MODES_LINE)
+                and _course_modes_changed(ln[len(_COURSE_MODES_LINE):], config)):
+            return True, COURSE_MODE_CHANGED
     return False, None
 
 
