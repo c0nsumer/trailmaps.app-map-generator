@@ -1,0 +1,489 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- The event relation example for docs/event-mode.md. The venue is
+     invented (a made-up park in a farm field), so nothing here is real
+     trail data. Read it from the bottom up: the type=event relation at
+     the end names everything the event is made of.
+
+     upload='never' on the next line keeps JOSM from uploading this file
+     to OpenStreetMap. An event relation is private and must stay so. -->
+<osm version='0.6' upload='never' generator='hand'>
+  <!-- The vertices of the trails, zones, and lines -->
+  <node id='-1001' lat='43.605000' lon='-83.090000' />
+  <node id='-1002' lat='43.605000' lon='-83.088511' />
+  <node id='-1003' lat='43.605011' lon='-83.088434' />
+  <node id='-1004' lat='43.605034' lon='-83.088279' />
+  <node id='-1005' lat='43.605067' lon='-83.088046' />
+  <node id='-1006' lat='43.605112' lon='-83.087736' />
+  <node id='-1007' lat='43.605185' lon='-83.087441' />
+  <node id='-1008' lat='43.605286' lon='-83.087162' />
+  <node id='-1009' lat='43.605415' lon='-83.086899' />
+  <node id='-1010' lat='43.605573' lon='-83.086650' />
+  <node id='-1011' lat='43.605747' lon='-83.086441' />
+  <node id='-1012' lat='43.605938' lon='-83.086271' />
+  <node id='-1013' lat='43.606145' lon='-83.086139' />
+  <node id='-1014' lat='43.606370' lon='-83.086046' />
+  <node id='-1015' lat='43.606578' lon='-83.085922' />
+  <node id='-1016' lat='43.606769' lon='-83.085767' />
+  <node id='-1017' lat='43.606943' lon='-83.085580' />
+  <node id='-1018' lat='43.607100' lon='-83.085363' />
+  <node id='-1019' lat='43.607218' lon='-83.085201' />
+  <node id='-1020' lat='43.607296' lon='-83.085092' />
+  <node id='-1021' lat='43.607336' lon='-83.085038' />
+  <node id='-1022' lat='43.607358' lon='-83.084960' />
+  <node id='-1023' lat='43.607403' lon='-83.084805' />
+  <node id='-1024' lat='43.607470' lon='-83.084573' />
+  <node id='-1025' lat='43.607560' lon='-83.084262' />
+  <node id='-1026' lat='43.607684' lon='-83.083983' />
+  <node id='-1027' lat='43.607841' lon='-83.083735' />
+  <node id='-1028' lat='43.608032' lon='-83.083518' />
+  <node id='-1029' lat='43.608256' lon='-83.083332' />
+  <node id='-1030' lat='43.608492' lon='-83.083208' />
+  <node id='-1031' lat='43.608739' lon='-83.083146' />
+  <node id='-1032' lat='43.608997' lon='-83.083146' />
+  <node id='-1033' lat='43.609267' lon='-83.083208' />
+  <node id='-1034' lat='43.609514' lon='-83.083332' />
+  <node id='-1035' lat='43.609739' lon='-83.083518' />
+  <node id='-1036' lat='43.609941' lon='-83.083766' />
+  <node id='-1037' lat='43.610120' lon='-83.084076' />
+  <node id='-1038' lat='43.610261' lon='-83.084402' />
+  <node id='-1039' lat='43.610362' lon='-83.084743' />
+  <node id='-1040' lat='43.610424' lon='-83.085100' />
+  <node id='-1041' lat='43.610446' lon='-83.085472' />
+  <node id='-1042' lat='43.610424' lon='-83.085821' />
+  <node id='-1043' lat='43.610356' lon='-83.086146' />
+  <node id='-1044' lat='43.610244' lon='-83.086449' />
+  <node id='-1045' lat='43.610087' lon='-83.086728' />
+  <node id='-1046' lat='43.609924' lon='-83.086976' />
+  <node id='-1047' lat='43.609755' lon='-83.087193' />
+  <node id='-1048' lat='43.609581' lon='-83.087379' />
+  <node id='-1049' lat='43.609402' lon='-83.087534' />
+  <node id='-1050' lat='43.609267' lon='-83.087651' />
+  <node id='-1051' lat='43.609177' lon='-83.087728' />
+  <node id='-1052' lat='43.609132' lon='-83.087767' />
+  <node id='-1053' lat='43.607375' lon='-83.085092' />
+  <node id='-1054' lat='43.607454' lon='-83.085201' />
+  <node id='-1055' lat='43.607571' lon='-83.085363' />
+  <node id='-1056' lat='43.607729' lon='-83.085580' />
+  <node id='-1057' lat='43.607886' lon='-83.085805' />
+  <node id='-1058' lat='43.608043' lon='-83.086038' />
+  <node id='-1059' lat='43.608200' lon='-83.086278' />
+  <node id='-1060' lat='43.608357' lon='-83.086526' />
+  <node id='-1061' lat='43.608509' lon='-83.086767' />
+  <node id='-1062' lat='43.608655' lon='-83.086999' />
+  <node id='-1063' lat='43.608795' lon='-83.087224' />
+  <node id='-1064' lat='43.608930' lon='-83.087441' />
+  <node id='-1065' lat='43.609031' lon='-83.087604' />
+  <node id='-1066' lat='43.609099' lon='-83.087713' />
+  <node id='-1067' lat='43.609110' lon='-83.087829' />
+  <node id='-1068' lat='43.609065' lon='-83.087953' />
+  <node id='-1069' lat='43.608997' lon='-83.088139' />
+  <node id='-1070' lat='43.608908' lon='-83.088387' />
+  <node id='-1071' lat='43.608795' lon='-83.088620' />
+  <node id='-1072' lat='43.608661' lon='-83.088837' />
+  <node id='-1073' lat='43.608503' lon='-83.089039' />
+  <node id='-1074' lat='43.608324' lon='-83.089225' />
+  <node id='-1075' lat='43.608133' lon='-83.089380' />
+  <node id='-1076' lat='43.607931' lon='-83.089504' />
+  <node id='-1077' lat='43.607717' lon='-83.089597' />
+  <node id='-1078' lat='43.607493' lon='-83.089659' />
+  <node id='-1079' lat='43.607324' lon='-83.089705' />
+  <node id='-1080' lat='43.607212' lon='-83.089736' />
+  <node id='-1081' lat='43.607156' lon='-83.089752' />
+  <node id='-1082' lat='43.607105' lon='-83.089791' />
+  <node id='-1083' lat='43.607004' lon='-83.089868' />
+  <node id='-1084' lat='43.606853' lon='-83.089984' />
+  <node id='-1085' lat='43.606651' lon='-83.090140' />
+  <node id='-1086' lat='43.606449' lon='-83.090264' />
+  <node id='-1087' lat='43.606246' lon='-83.090357' />
+  <node id='-1088' lat='43.606044' lon='-83.090419' />
+  <node id='-1089' lat='43.605842' lon='-83.090450' />
+  <node id='-1090' lat='43.605657' lon='-83.090442' />
+  <node id='-1091' lat='43.605488' lon='-83.090395' />
+  <node id='-1092' lat='43.605337' lon='-83.090310' />
+  <node id='-1093' lat='43.605202' lon='-83.090186' />
+  <node id='-1094' lat='43.605101' lon='-83.090093' />
+  <node id='-1095' lat='43.605034' lon='-83.090031' />
+  <node id='-1096' lat='43.607128' lon='-83.089705' />
+  <node id='-1097' lat='43.607072' lon='-83.089612' />
+  <node id='-1098' lat='43.606988' lon='-83.089473' />
+  <node id='-1099' lat='43.606875' lon='-83.089287' />
+  <node id='-1100' lat='43.606746' lon='-83.089135' />
+  <node id='-1101' lat='43.606600' lon='-83.089019' />
+  <node id='-1102' lat='43.606437' lon='-83.088938' />
+  <node id='-1103' lat='43.606258' lon='-83.088891' />
+  <node id='-1104' lat='43.606086' lon='-83.088891' />
+  <node id='-1105' lat='43.605924' lon='-83.088938' />
+  <node id='-1106' lat='43.605769' lon='-83.089031' />
+  <node id='-1107' lat='43.605623' lon='-83.089170' />
+  <node id='-1108' lat='43.605488' lon='-83.089314' />
+  <node id='-1109' lat='43.605365' lon='-83.089461' />
+  <node id='-1110' lat='43.605253' lon='-83.089612' />
+  <node id='-1111' lat='43.605152' lon='-83.089767' />
+  <node id='-1112' lat='43.605076' lon='-83.089884' />
+  <node id='-1113' lat='43.605025' lon='-83.089961' />
+  <node id='-1114' lat='43.607313' lon='-83.084976' />
+  <node id='-1115' lat='43.607268' lon='-83.084852' />
+  <node id='-1116' lat='43.607201' lon='-83.084666' />
+  <node id='-1117' lat='43.607111' lon='-83.084417' />
+  <node id='-1118' lat='43.607010' lon='-83.084169' />
+  <node id='-1119' lat='43.606898' lon='-83.083921' />
+  <node id='-1120' lat='43.606774' lon='-83.083673' />
+  <node id='-1121' lat='43.606639' lon='-83.083425' />
+  <node id='-1122' lat='43.606533' lon='-83.083177' />
+  <node id='-1123' lat='43.606454' lon='-83.082929' />
+  <node id='-1124' lat='43.606404' lon='-83.082681' />
+  <node id='-1125' lat='43.606381' lon='-83.082433' />
+  <node id='-1126' lat='43.606364' lon='-83.082246' />
+  <node id='-1127' lat='43.606353' lon='-83.082122' />
+  <node id='-1128' lat='43.606347' lon='-83.082060' />
+  <node id='-1129' lat='43.604371' lon='-83.089876' />
+  <node id='-1130' lat='43.604371' lon='-83.088635' />
+  <node id='-1131' lat='43.604820' lon='-83.088635' />
+  <node id='-1132' lat='43.604820' lon='-83.089876' />
+  <node id='-1133' lat='43.604012' lon='-83.092109' />
+  <node id='-1134' lat='43.604012' lon='-83.090496' />
+  <node id='-1135' lat='43.604731' lon='-83.090496' />
+  <node id='-1136' lat='43.604731' lon='-83.092109' />
+  <node id='-1137' lat='43.604874' lon='-83.089628' />
+  <node id='-1138' lat='43.605126' lon='-83.089628' />
+
+  <!-- Event points. kind= picks the glyph, group= ties a point to an
+       Options row, and a point with no name goes by its kind's name. -->
+  <node id='-31' lat='43.605000' lon='-83.089628'>
+    <tag k='name' v='Start / Finish' />
+    <tag k='kind' v='start' />
+  </node>
+  <node id='-32' lat='43.609204' lon='-83.087817'>
+    <tag k='name' v='Aid 1' />
+    <tag k='kind' v='aid' />
+    <tag k='description' v='Water, mix, and gels.' />
+  </node>
+  <node id='-33' lat='43.607264' lon='-83.084963'>
+    <tag k='kind' v='water' />
+  </node>
+  <node id='-34' lat='43.604012' lon='-83.091303'>
+    <tag k='kind' v='parking' />
+    <tag k='directions' v='yes' />
+  </node>
+  <node id='-35' lat='43.604731' lon='-83.088387'>
+    <tag k='name' v='Registration' />
+    <tag k='kind' v='info' />
+    <tag k='group' v='Infield' />
+    <tag k='description' v='Opens at 7:00.' />
+  </node>
+  <node id='-36' lat='43.604479' lon='-83.088201'>
+    <tag k='name' v='First Aid' />
+    <tag k='kind' v='first_aid' />
+    <tag k='group' v='Infield' />
+  </node>
+  <node id='-37' lat='43.604596' lon='-83.090186'>
+    <tag k='kind' v='toilet' />
+    <tag k='group' v='Infield' />
+  </node>
+  <node id='-38' lat='43.604236' lon='-83.088139'>
+    <tag k='name' v='Food Trucks' />
+    <tag k='kind' v='food' />
+    <tag k='group' v='Infield' />
+  </node>
+  <node id='-41' lat='43.606671' lon='-83.085832'>
+    <tag k='name' v='M1' />
+    <tag k='kind' v='location' />
+    <tag k='group' v='Marshals' />
+  </node>
+  <node id='-42' lat='43.609689' lon='-83.083226'>
+    <tag k='name' v='M2' />
+    <tag k='kind' v='location' />
+    <tag k='group' v='Marshals' />
+  </node>
+  <node id='-43' lat='43.609905' lon='-83.087196'>
+    <tag k='name' v='M3' />
+    <tag k='kind' v='location' />
+    <tag k='group' v='Marshals' />
+  </node>
+  <node id='-44' lat='43.607192' lon='-83.089826'>
+    <tag k='name' v='M4' />
+    <tag k='kind' v='location' />
+    <tag k='group' v='Marshals' />
+  </node>
+
+  <!-- The park's own trail markers. They are not event members. Marker 1
+       is beside a course, so it shows. Marker 2 is on Old Farm Trail,
+       which no course uses, so it is hidden. -->
+  <node id='-51' lat='43.605853' lon='-83.086216'>
+    <tag k='tourism' v='information' />
+    <tag k='information' v='guidepost' />
+    <tag k='ref' v='1' />
+  </node>
+  <node id='-52' lat='43.606482' lon='-83.083053'>
+    <tag k='tourism' v='information' />
+    <tag k='information' v='guidepost' />
+    <tag k='ref' v='2' />
+  </node>
+
+  <!-- The venue's trails. Old Farm Trail (way -18) is in no course, so
+       it draws as a plain basemap path. -->
+  <way id='-11'>
+    <nd ref='-1001' />
+    <nd ref='-1002' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Start Straight' />
+  </way>
+  <way id='-12'>
+    <nd ref='-1002' />
+    <nd ref='-1003' />
+    <nd ref='-1004' />
+    <nd ref='-1005' />
+    <nd ref='-1006' />
+    <nd ref='-1007' />
+    <nd ref='-1008' />
+    <nd ref='-1009' />
+    <nd ref='-1010' />
+    <nd ref='-1011' />
+    <nd ref='-1012' />
+    <nd ref='-1013' />
+    <nd ref='-1014' />
+    <nd ref='-1015' />
+    <nd ref='-1016' />
+    <nd ref='-1017' />
+    <nd ref='-1018' />
+    <nd ref='-1019' />
+    <nd ref='-1020' />
+    <nd ref='-1021' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Meadow Climb' />
+  </way>
+  <way id='-13'>
+    <nd ref='-1021' />
+    <nd ref='-1022' />
+    <nd ref='-1023' />
+    <nd ref='-1024' />
+    <nd ref='-1025' />
+    <nd ref='-1026' />
+    <nd ref='-1027' />
+    <nd ref='-1028' />
+    <nd ref='-1029' />
+    <nd ref='-1030' />
+    <nd ref='-1031' />
+    <nd ref='-1032' />
+    <nd ref='-1033' />
+    <nd ref='-1034' />
+    <nd ref='-1035' />
+    <nd ref='-1036' />
+    <nd ref='-1037' />
+    <nd ref='-1038' />
+    <nd ref='-1039' />
+    <nd ref='-1040' />
+    <nd ref='-1041' />
+    <nd ref='-1042' />
+    <nd ref='-1043' />
+    <nd ref='-1044' />
+    <nd ref='-1045' />
+    <nd ref='-1046' />
+    <nd ref='-1047' />
+    <nd ref='-1048' />
+    <nd ref='-1049' />
+    <nd ref='-1050' />
+    <nd ref='-1051' />
+    <nd ref='-1052' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Ridge Loop' />
+  </way>
+  <way id='-14'>
+    <nd ref='-1021' />
+    <nd ref='-1053' />
+    <nd ref='-1054' />
+    <nd ref='-1055' />
+    <nd ref='-1056' />
+    <nd ref='-1057' />
+    <nd ref='-1058' />
+    <nd ref='-1059' />
+    <nd ref='-1060' />
+    <nd ref='-1061' />
+    <nd ref='-1062' />
+    <nd ref='-1063' />
+    <nd ref='-1064' />
+    <nd ref='-1065' />
+    <nd ref='-1066' />
+    <nd ref='-1052' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Short Cut' />
+  </way>
+  <way id='-15'>
+    <nd ref='-1052' />
+    <nd ref='-1067' />
+    <nd ref='-1068' />
+    <nd ref='-1069' />
+    <nd ref='-1070' />
+    <nd ref='-1071' />
+    <nd ref='-1072' />
+    <nd ref='-1073' />
+    <nd ref='-1074' />
+    <nd ref='-1075' />
+    <nd ref='-1076' />
+    <nd ref='-1077' />
+    <nd ref='-1078' />
+    <nd ref='-1079' />
+    <nd ref='-1080' />
+    <nd ref='-1081' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Creek Return' />
+  </way>
+  <way id='-16'>
+    <nd ref='-1081' />
+    <nd ref='-1082' />
+    <nd ref='-1083' />
+    <nd ref='-1084' />
+    <nd ref='-1085' />
+    <nd ref='-1086' />
+    <nd ref='-1087' />
+    <nd ref='-1088' />
+    <nd ref='-1089' />
+    <nd ref='-1090' />
+    <nd ref='-1091' />
+    <nd ref='-1092' />
+    <nd ref='-1093' />
+    <nd ref='-1094' />
+    <nd ref='-1095' />
+    <nd ref='-1001' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Creek Return' />
+  </way>
+  <way id='-17'>
+    <nd ref='-1081' />
+    <nd ref='-1096' />
+    <nd ref='-1097' />
+    <nd ref='-1098' />
+    <nd ref='-1099' />
+    <nd ref='-1100' />
+    <nd ref='-1101' />
+    <nd ref='-1102' />
+    <nd ref='-1103' />
+    <nd ref='-1104' />
+    <nd ref='-1105' />
+    <nd ref='-1106' />
+    <nd ref='-1107' />
+    <nd ref='-1108' />
+    <nd ref='-1109' />
+    <nd ref='-1110' />
+    <nd ref='-1111' />
+    <nd ref='-1112' />
+    <nd ref='-1113' />
+    <nd ref='-1001' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Field Crossing' />
+  </way>
+  <way id='-18'>
+    <nd ref='-1021' />
+    <nd ref='-1114' />
+    <nd ref='-1115' />
+    <nd ref='-1116' />
+    <nd ref='-1117' />
+    <nd ref='-1118' />
+    <nd ref='-1119' />
+    <nd ref='-1120' />
+    <nd ref='-1121' />
+    <nd ref='-1122' />
+    <nd ref='-1123' />
+    <nd ref='-1124' />
+    <nd ref='-1125' />
+    <nd ref='-1126' />
+    <nd ref='-1127' />
+    <nd ref='-1128' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Old Farm Trail' />
+  </way>
+
+  <!-- Team Tents: a zone with its own color, in the Infield group -->
+  <way id='-21'>
+    <nd ref='-1129' />
+    <nd ref='-1130' />
+    <nd ref='-1131' />
+    <nd ref='-1132' />
+    <nd ref='-1129' />
+    <tag k='name' v='Team Tents' />
+    <tag k='colour' v='#2E6FD9' />
+    <tag k='group' v='Infield' />
+  </way>
+  <!-- Spectator Parking: a zone with no color (gray) and no group (always shown) -->
+  <way id='-22'>
+    <nd ref='-1133' />
+    <nd ref='-1134' />
+    <nd ref='-1135' />
+    <nd ref='-1136' />
+    <nd ref='-1133' />
+    <tag k='name' v='Spectator Parking' />
+    <tag k='description' v='Enter from the south gate. Closes at dusk.' />
+  </way>
+  <!-- Start / Finish Line: an event line across the trail -->
+  <way id='-23'>
+    <nd ref='-1137' />
+    <nd ref='-1138' />
+    <tag k='name' v='Start / Finish Line' />
+  </way>
+
+  <!-- The courses: ordinary route relations, with their ways listed in
+       riding order. Both use Start Straight, Meadow Climb, and the upper
+       half of Creek Return, so those draw as two lanes.
+
+       The Long Course finishes across a field that is open on race day
+       only. That way (Field Crossing, -17) is left out of the Long Course
+       and put in a relation of its own, which the event relation lists as
+       no_preride. Its black and red dash fills the gap in the course. -->
+  <relation id='-101'>
+    <member type='way' ref='-11' role='' />
+    <member type='way' ref='-12' role='' />
+    <member type='way' ref='-13' role='' />
+    <member type='way' ref='-15' role='' />
+    <tag k='type' v='route' />
+    <tag k='route' v='mtb' />
+    <tag k='name' v='Long Course' />
+    <tag k='colour' v='#7A1F5C' />
+  </relation>
+  <relation id='-102'>
+    <member type='way' ref='-11' role='' />
+    <member type='way' ref='-12' role='' />
+    <member type='way' ref='-14' role='' />
+    <member type='way' ref='-15' role='' />
+    <member type='way' ref='-16' role='' />
+    <tag k='type' v='route' />
+    <tag k='route' v='mtb' />
+    <tag k='name' v='Short Course' />
+    <tag k='colour' v='#F08A1C' />
+  </relation>
+  <relation id='-103'>
+    <member type='way' ref='-17' role='' />
+    <tag k='type' v='route' />
+    <tag k='route' v='mtb' />
+    <tag k='name' v='Race Day Only' />
+  </relation>
+
+  <!-- The event relation. Each member's role says what it is:
+       course      a route relation, featured in its own colour=
+       no_preride  a route relation ridden on race day only
+       line        a way, drawn as a plain line
+       zone        a closed way, drawn as a filled area
+       point       a node, drawn by its kind= -->
+  <relation id='-200'>
+    <member type='relation' ref='-101' role='course' />
+    <member type='relation' ref='-102' role='course' />
+    <member type='relation' ref='-103' role='no_preride' />
+    <member type='way' ref='-23' role='line' />
+    <member type='way' ref='-21' role='zone' />
+    <member type='way' ref='-22' role='zone' />
+    <member type='node' ref='-31' role='point' />
+    <member type='node' ref='-32' role='point' />
+    <member type='node' ref='-33' role='point' />
+    <member type='node' ref='-34' role='point' />
+    <member type='node' ref='-35' role='point' />
+    <member type='node' ref='-36' role='point' />
+    <member type='node' ref='-37' role='point' />
+    <member type='node' ref='-38' role='point' />
+    <member type='node' ref='-41' role='point' />
+    <member type='node' ref='-42' role='point' />
+    <member type='node' ref='-43' role='point' />
+    <member type='node' ref='-44' role='point' />
+    <tag k='type' v='event' />
+    <tag k='ref' v='example-race' />
+    <tag k='name' v='Example Race' />
+  </relation>
+</osm>

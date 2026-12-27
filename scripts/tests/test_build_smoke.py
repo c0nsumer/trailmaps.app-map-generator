@@ -30,6 +30,13 @@ def test_example_config_dry_run():
     assert rc in (None, 0), f"dry-run returned {rc!r}"
 
 
+def test_event_example_config_dry_run():
+    import build
+
+    example = os.path.join(REPO_ROOT, "configs", "example", "example-event.yaml")
+    assert build.main([example, "--dry-run", "--quiet"]) in (None, 0)
+
+
 def test_apply_default_brand_when_no_logo_or_icon():
     import build
 

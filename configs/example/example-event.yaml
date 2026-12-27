@@ -1,0 +1,18 @@
+# An event map built from an event relation. Every course, point, zone,
+# line, and group is in example-event.osm; this file only points at it.
+# See docs/event-mode.md.
+
+# --- Identity ---
+name: "Example: Event Relation"
+slug: example-event
+title: "Example Event Map"
+
+# --- Data sources ---
+# No `relations`: the event relation's courses are the map's routes.
+osm_file: example-event.osm
+event_mode:
+  relation: auto                   # the file's one type=event relation
+  default_groups: [Infield]        # on at a first visit; Marshals starts off
+  # forced_groups: []              # always on, with no row in Options
+  # no_preride_style:              # restyle the race-day-only dash
+  #   colors: [black, yellow]

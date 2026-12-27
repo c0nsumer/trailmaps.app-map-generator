@@ -539,3 +539,20 @@ def test_runtime_kinds_match_the_schema():
     src = (REPO_ROOT / "templates" / "app.js").read_text(encoding="utf-8")
     block = re.search(r"const EVENT_KINDS = \{(.*?)\n\};", src, re.S).group(1)
     assert tuple(re.findall(r"^\s{4}(\w+):", block, re.M)) == EVENT_KINDS
+
+
+EXAMPLE = Path(__file__).parents[2] / "configs" / "example" / "example-event.osm"
+
+
+def test_the_shipped_example_is_a_clean_event():
+    # The docs point readers at this file to copy, so it must show no
+    # mistakes: every member used, nothing warned about.
+    assert upload_policy(str(EXAMPLE)) == "never"
+    parsed = parse_osm_file(str(EXAMPLE))
+    event = event_relation.parse_event(parsed, "auto")
+    assert event["warnings"] == [] and not event_relation.stray_event_objects(parsed)
+    assert event["ref"] == "example-race"
+    assert (len(event["courses"]), len(event["no_preride"])) == (2, 1)
+    assert (len(event["points"]), len(event["zones"]), len(event["lines"])) == (12, 2, 1)
+    assert {p["kind"] for p in event["points"]} <= set(EVENT_KINDS)
+    assert event["groups"] == ["Infield", "Marshals"]
