@@ -1937,11 +1937,25 @@ function laneArrowOptions() {
 // whichever of its routes are drawn. The graph may hold an edge against
 // the way as drawn in OSM, and `drawn` says so. It is absent where the
 // ways on the edge disagree; no arrow is better there than a wrong one.
+//
+// Two cases leave the direction to the routes. A reversible way with no
+// schedule, which builds when only directed routes ride it, has no
+// direction of its own on any day. And an inline event route's `oneway`
+// is about the route (stampWayFacts).
 function trailDirectionToday(edge) {
-    const { oneway, sched_routes: scheduled } = edge.properties;
-    if ((oneway !== "yes" && oneway !== "reversible") || !edge.drawn) return 0;
+    const { oneway, sched_routes: scheduled, oneway_is_routes: routesOwn } = edge.properties;
+    if (routesOwn || !edge.drawn) return 0;
+    if (oneway !== "yes" && !(oneway === "reversible" && scheduled)) return 0;
     const reversed = (scheduled || "").split(",").some((id) => reverseRoutesToday.has(id));
     return reversed ? -edge.drawn : edge.drawn;
+}
+
+// Whether a route is an inline event route with a direction. It has no
+// `ride` in the data, as a directed relation does: its geometry is drawn
+// in riding order.
+function isInlineDirected(id) {
+    const info = CONFIG.routes[id];
+    return !!info && !!info.isCustom && !!info.directed;
 }
 
 // The lanes plugin's question about one graph edge: does it show arrows,
@@ -1950,12 +1964,14 @@ function trailDirectionToday(edge) {
 //
 // A lane's key is a route id or, for a rating lane, the rating. Only a
 // directed route has a ride; the edge's own direction for any other lane
-// is how its line happens to be drawn. An event map exists to show its
-// courses, so a route that is not featured does not silence their arrows.
+// is how its line happens to be drawn. An inline event route's line is
+// its ride, so there the edge's direction is one, 0 where the line runs
+// both ways. An event map exists to show its courses, so a route that is
+// not featured does not silence their arrows.
 function stretchArrowsFor(edge) {
     const routes = edge.routes.map((id) => ({
         id,
-        ride: laneGraph.rides?.has(id) ? edge.direction.get(id) : null,
+        ride: laneGraph.rides?.has(id) || isInlineDirected(id) ? edge.direction.get(id) : null,
         counts: !CONFIG.eventModeActive || !!CONFIG.routes[id]?.featured,
     }));
     // Compared with null: the unrated lanes' key is the empty string.
@@ -8249,11 +8265,18 @@ function startPoisLoad() {
 // are drawn, and a graph edge knows only the visible ones, or a rating
 // in place of them. Fixed for the page's life, as the schedules are, so
 // it is stamped once and not per visibility pass.
-function stampScheduledRoutes() {
+//
+// Also marks the `oneway` an inline event route puts on its own line. It
+// says how the route is ridden, not that the trail is one-way. An edge
+// takes its facts from the first feature on it, and custom routes come
+// last in the file, so where one runs along a mapped way the way's own
+// `oneway` stands.
+function stampWayFacts() {
     const scheduled = new Set(Object.keys(CONFIG.directionSchedules || {}));
     for (const { properties: p } of routesData.features) {
         const parents = new Set([p.route_id, ...wayParents(p)].map(String));
         p.sched_routes = [...parents].filter((id) => scheduled.has(id)).sort().join(",");
+        if (isInlineDirected(p.route_id)) p.oneway_is_routes = true;
     }
 }
 
@@ -8287,7 +8310,7 @@ async function loadTrails() {
         if (window.__hideMapLoading) window.__hideMapLoading();
         throw e;  // halt init, there's nothing useful to render
     }
-    stampScheduledRoutes();
+    stampWayFacts();
 
     // Optional sibling file: continuation arrowhead points at bbox-edge
     // endpoints of clipped relations. Build-time flag tells us whether
@@ -9137,7 +9160,8 @@ function initLaneRenderer() {
         routes: laneRouteMeta(),
         // Way facts. An edge ends where one of these changes, and every
         // lane feature carries them by name.
-        uniformProperties: ["oneway", "trail_name", "sched_routes", ...SCHEME_WAY_PROPS],
+        uniformProperties: ["oneway", "oneway_is_routes", "trail_name", "sched_routes",
+            ...SCHEME_WAY_PROPS],
         // A one-way leg's flow picks which legs a route joins at a
         // junction: a loose end joins a leg riders can reach it from,
         // not the straightest one. Without it an event route that

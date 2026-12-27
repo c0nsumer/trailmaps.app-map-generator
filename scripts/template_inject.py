@@ -586,6 +586,13 @@ def inject_config_into_template(template_content, config, trails_geojson):
     relation_colors = config.get("relation_colors") or {}
     dashed_relations = config.get("dashed_relations") or {}
 
+    # An inline event route's `oneway` says how the route is ridden, as
+    # oneway=yes does on a relation, and nothing about the trail under it.
+    inline_directed = {
+        entry["id"] for entry in (config.get("event_mode") or {}).get("routes") or []
+        if entry.get("oneway")
+    }
+
     for route_id_str, route_info in routes.items():
         # Custom routes carry their own style + flags (set at enrichment
         # time) and don't participate in the int-keyed OSM overrides.
@@ -594,6 +601,8 @@ def inject_config_into_template(template_content, config, trails_geojson):
             # can assume the field is present.
             if "dashed" not in route_info:
                 route_info["dashed"] = False
+            if route_id_str in inline_directed:
+                route_info["directed"] = True
             continue
 
         route_id = int(route_id_str)

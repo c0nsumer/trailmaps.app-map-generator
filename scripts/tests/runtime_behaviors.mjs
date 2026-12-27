@@ -661,6 +661,7 @@ group("arrowState", async () => {
     const all = () => ({
       yes: ask("yes"), reversible: ask("reversible"), none: ask(""), no: ask("no"),
       second: ask("yes", "5,7"), other: ask("reversible", "77"), unscheduled: ask("yes", ""),
+      reversibleUnscheduled: ask("reversible", ""),
       against: ask("yes", "7", -1), disagreeing: ask("yes", "7", null),
     });
     const saved = reverseRoutesToday;

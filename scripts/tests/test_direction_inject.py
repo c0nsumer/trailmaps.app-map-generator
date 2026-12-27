@@ -161,3 +161,18 @@ def test_an_undirected_map_injects_the_same_config(capsys):
     assert obj["directionSchedules"] == {"101": TUESDAY, "102": TUESDAY}
     assert obj["hasOnewayTrails"] is True
     assert capsys.readouterr().out == ""
+
+
+def test_an_inline_event_route_with_a_oneway_is_directed():
+    trails = _without_directed(TRAILS)
+    for cid in ("tagged", "reversed", "plain", "outside"):
+        trails["metadata"]["routes"][cid] = {"name": cid, "isCustom": True}
+    config = {
+        **MINIMAL_CONFIG,
+        "event_mode": {"routes": [
+            {"id": "tagged", "oneway": "yes"}, {"id": "reversed", "oneway": "-1"},
+            {"id": "plain"}]},
+        "custom_routes": [{"id": "outside", "oneway": "yes"}],
+    }
+    routes = inject_config(config, trails)["routes"]
+    assert {rid for rid, info in routes.items() if "directed" in info} == {"tagged", "reversed"}

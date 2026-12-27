@@ -12,6 +12,7 @@ import json
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 import pytest
@@ -55,6 +56,58 @@ trailheads:  # the driver waits for a point
 - {{name: Start, coordinates: [-87.6, 46.5]}}
 """
 
+# Inline event routes on the example's ways, so that they share coordinates
+# with each other and with the Long Course. By route: its ways, and whether
+# each is ridden along its drawing order. All but "plain" are one-way.
+INLINE_ROUTES = {
+    "against": [("-12", False)],             # the Long Course rides it along
+    "with": [("-13", True)],                 # as the Long Course does
+    "loop": [("-17", True)],
+    "counter": [("-17", False)],
+    "climb": [("-18", True), ("-18", False)],  # out and back
+    "lone": [("-16", True)],
+    "directed": [("-23", True)],
+    "plain": [("-23", True)],
+}
+INLINE_YAML = f"""\
+name: Inline Routes
+slug: inline-routes
+osm_file: {EXAMPLE_YAML.with_suffix(".osm")}
+relations: [-101]
+event_mode:
+  featured: [-101]
+  routes:
+{{routes}}
+trailheads:  # the driver waits for a point
+- {{{{name: Start, coordinates: [-83.0875, 43.6075]}}}}
+"""
+
+
+def _example_way(way_id):
+    """The [lng, lat] points of one way of the example event."""
+    root = ElementTree.parse(EXAMPLE_YAML.with_suffix(".osm")).getroot()
+    nodes = {n.get("id"): [float(n.get("lon")), float(n.get("lat"))] for n in root.iter("node")}
+    return [nodes[nd.get("ref")] for nd in root.find(f"way[@id='{way_id}']").iter("nd")]
+
+
+def _write_inline_config(folder):
+    entries = []
+    for cid, legs in INLINE_ROUTES.items():
+        line = []
+        for way_id, along in legs:
+            points = _example_way(way_id)
+            line += points if along else points[::-1]
+        (folder / f"{cid}.geojson").write_text(json.dumps({
+            "type": "Feature", "properties": {},
+            "geometry": {"type": "LineString", "coordinates": line}}), encoding="utf-8")
+        oneway = "" if cid == "plain" else "yes"
+        entries.append(f"  - {{id: {cid}, name: {cid}, color: '#b3261e', "
+                       f"geometry: {cid}.geojson, oneway: '{oneway}'}}")
+    path = folder / "inline.yaml"
+    path.write_text(INLINE_YAML.format(routes="\n".join(entries)), encoding="utf-8")
+    return path
+
+
 FLAG = "M14.4,6L14,4H5V21H7V14H12.6L13,16H20V6H14.4Z"
 
 
@@ -91,7 +144,8 @@ def seen(tmp_path_factory):
     reversible.write_text(REVERSIBLE_YAML, encoding="utf-8")
     with contextlib.ExitStack() as servers:
         urls = [servers.enter_context(_served(_build_map(config, tmp_path_factory.mktemp("map"))))
-                for config in (FIXTURE_YAML, EXAMPLE_YAML, mixed, reversible)]
+                for config in (FIXTURE_YAML, EXAMPLE_YAML, mixed, reversible,
+                               _write_inline_config(configs))]
         proc = subprocess.run(
             [node, str(DRIVER), urls[0], chromium, *urls[1:]],
             cwd=REPO_ROOT, capture_output=True, text=True, timeout=420)
@@ -562,6 +616,59 @@ def test_only_featured_routes_have_a_say_at_rest(seen):
     stretch = ("Meadow Climb", "-101", "-102")
     assert _by_lanes(g["ordinaryCompany"])[stretch] is None
     assert _by_lanes(g["contextCompany"])[stretch] == _by_lanes(g["rest"])[stretch] is not None
+
+
+def test_an_unscheduled_reversible_way_follows_its_courses(seen):
+    # Such a way builds when only directed routes ride it. No schedule says
+    # which way it runs, and how it happens to be drawn says nothing.
+    for a in seen["courseAnswers"]["unscheduledReversible"]:
+        quiet = a["trail"] in ("Short Cut", "Field Crossing")
+        assert a["answer"] == (None if quiet else {"direction": a["rode"]}), a
+
+
+def _runs(seen, highlighted, on):
+    """The answer, on the map, for the one edge that route `on` rides."""
+    edges = [e for e in seen["inlineRoutes"][highlighted] if on in e["lanes"]]
+    assert len(edges) == 1, edges
+    return edges[0]["route"], edges[0]["runs"]
+
+
+def _ends(way_id):
+    points = _example_way(way_id)
+    return [[round(v, 5) for v in p] for p in (points[0], points[-1])]
+
+
+def test_opposing_inline_routes_show_only_when_one_is_highlighted(seen):
+    assert seen["inlineRoutes"]["console"] == []
+    assert _runs(seen, "rest", "loop") == (None, None)
+    assert _runs(seen, "loop", "loop") == ("loop", _ends("-17"))
+    assert _runs(seen, "counter", "loop") == ("counter", _ends("-17")[::-1])
+
+
+def test_an_inline_out_and_back_shows_both_ways_when_highlighted(seen):
+    assert _runs(seen, "rest", "climb") == (None, None)
+    assert _runs(seen, "climb", "climb") == ("climb", "both")
+
+
+def test_an_inline_route_does_not_speak_for_a_course_it_opposes(seen):
+    assert _runs(seen, "rest", "against") == (None, None)
+    assert _runs(seen, "against", "against") == ("against", _ends("-12")[::-1])
+
+
+def test_an_inline_route_that_agrees_with_a_course_keeps_the_arrows(seen):
+    assert _runs(seen, "rest", "with") == (None, _ends("-13"))
+
+
+def test_an_inline_routes_oneway_is_not_the_trails(seen):
+    # Company with no direction goes both ways there, at rest and highlighted.
+    assert _runs(seen, "rest", "plain") == (None, None)
+    assert _runs(seen, "plain", "plain") == (None, None)
+    assert _runs(seen, "directed", "plain") == ("directed", _ends("-23"))
+
+
+def test_an_inline_route_alone_shows_its_direction(seen):
+    assert _runs(seen, "rest", "lone") == (None, _ends("-16"))
+    assert _runs(seen, "lone", "lone") == ("lone", _ends("-16"))
 
 
 def test_arrows_narrow_to_a_highlighted_rating(seen):

@@ -1,11 +1,11 @@
 // Headless driver for test_event_runtime.py.
 //
 // Usage: node event_runtime.mjs <url> <chromium-executable> <example-url>
-//          <mixed-url> <reversible-url>
+//          <mixed-url> <reversible-url> <inline-url>
 //
 // Drives the built event fixture (and, for the riding order and the
-// arrows, the example event, a map of its trails in mixed color modes,
-// and a map of two reversible ways) and prints one JSON object of named
+// arrows, the example event, a map of its trails in mixed color modes, a
+// map of two reversible ways, and an event of inline routes) and prints one JSON object of named
 // observations; the pass/fail judgment lives in the Python test. Each
 // scenario returns an object whose keys are merged into that output, so
 // a new one adds its keys without touching the others. Exit 2 means the
@@ -17,7 +17,7 @@ import {
   arrowsAt, arrowsRow, chevronLayers, drawnArrows, flipArrowsRow, unforceArrows,
 } from "./lane_arrows.mjs";
 
-const [url, executablePath, exampleUrl, mixedUrl, reversibleUrl] = process.argv.slice(2);
+const [url, executablePath, exampleUrl, mixedUrl, reversibleUrl, inlineUrl] = process.argv.slice(2);
 
 let browser;
 try {
@@ -827,6 +827,8 @@ const makeReversible = (page, trail) => page.evaluate((name) => {
   for (const e of laneGraph.edges) {
     if (e.properties.trail_name !== name) continue;
     e.properties.oneway = "reversible";
+    // A schedule that never turns it, whatever day the tests run on.
+    e.properties.sched_routes = "0";
     e.drawn = 1;  // which the plugin sets on such an edge as it builds
   }
   refreshLaneArrows();
@@ -874,6 +876,13 @@ scenario("course arrow answers", async () => {
     seen.contextCompany = answers();
     CONFIG.routes["-101"].featured = true;
     laneGraph.rides.set("-101", ride);
+    // Every trail reversible, on no schedule, and drawn against the ride.
+    for (const e of laneGraph.edges) {
+      const step = laneGraph.rides.get(e.routes[0])?.find((s) => s.edge === e.id);
+      e.properties.oneway = "reversible";
+      e.drawn = step?.forward ? -1 : 1;
+    }
+    seen.unscheduledReversible = answers();
     return seen;
   });
   // The arrows themselves around the Short Cut, with the Long Course lifted.
@@ -885,6 +894,35 @@ scenario("course arrow answers", async () => {
   r.console = logged;
   await context.close();
   return { courseAnswers: r };
+});
+
+// How the answer for each edge runs on the map, as the points it runs from
+// and to: the bare answer is in the edge's own frame, which the graph may
+// hold either way round. An edge with arrows both ways reads "both".
+const answersOnTheMap = (page, route = null) => page.evaluate((id) => {
+  if (id !== null) highlightRoute(id); else clearHighlight();
+  return laneGraph.edges.map((e) => {
+    const c = e.coords;
+    const ends = [0, c.length - 2].map((i) => window.maplibreLanes
+      .mercatorToLngLat(c[i], c[i + 1]).map((v) => Number(v.toFixed(5))));
+    const answer = stretchArrowsFor(e);
+    return {
+      lanes: e.routes, route: answer?.route ?? null,
+      runs: !answer ? null : answer.direction === 0 ? "both"
+        : answer.direction === 1 ? ends : ends.reverse(),
+    };
+  });
+}, route);
+
+scenario("inline event routes", async () => {
+  const { context, page, logged } = await openRide(inlineUrl);
+  const r = { rest: await answersOnTheMap(page) };
+  for (const id of ["against", "loop", "counter", "climb", "lone", "directed", "plain"]) {
+    r[id] = await answersOnTheMap(page, id);
+  }
+  r.console = logged;
+  await context.close();
+  return { inlineRoutes: r };
 });
 
 scenario("reversible ways head to head", async () => {

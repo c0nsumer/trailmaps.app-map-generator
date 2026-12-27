@@ -389,10 +389,12 @@ def test_a_reversed_day_turns_the_arrows(seen):
     assert g["ordinary"] == {
         "yes": along, "reversible": along, "none": None, "no": None,
         "second": along, "other": along, "unscheduled": along,
+        "reversibleUnscheduled": None,
         "against": back, "disagreeing": None}, shown
     assert g["reversed"] == {
         "yes": back, "reversible": back, "none": None, "no": None,
         "second": back, "other": along, "unscheduled": along,
+        "reversibleUnscheduled": None,
         "against": along, "disagreeing": None}, shown
     # The plugin asks again when the day changes, and only then.
     assert g["tick"] == {"handed": [True], "today": ["7"], "withoutLanes": []}, shown
