@@ -294,3 +294,24 @@ def test_the_label_blocker_sits_over_the_road_names_and_follows_the_drawn_routes
         assert b["counts"][2] == 2, shown
     if both_rating:
         assert b["counts"][2] == 1, shown
+
+
+def test_the_lanes_stay_under_the_labels_without_the_chevron_layers(seen):
+    g, shown = _group(seen, "laneStack")
+    assert g["errors"] == [], shown
+    chevrons = {"decor-chevron-fwd", "decor-chevron-rev"}
+    for step in ("boot", "schemeSwitch", "withoutChevrons", "withoutChevronsSchemeSwitch"):
+        order = g[step]
+        # The last two steps prove nothing if the chevrons were still there.
+        assert chevrons.isdisjoint(order) == step.startswith("without"), f"{step}\n{shown}"
+        assert order.count("lane-stack-top") == 1, f"{step}\n{shown}"
+        top = order.index("lane-stack-top")
+        lanes = order.index("trail-lanes")
+        assert lanes < top, f"{step}\n{shown}"
+        clip_arrows = [i for i, id_ in enumerate(order) if id_.startswith("clip-arrow")]
+        assert clip_arrows and all(lanes < i < top for i in clip_arrows), f"{step}\n{shown}"
+        for prefix in ("trail-label-", "decor-"):
+            above = [i for i, id_ in enumerate(order) if id_.startswith(prefix)]
+            assert above and min(above) > top, f"{step} {prefix}\n{shown}"
+        # The basemap's names stay under the lanes.
+        assert order.index("roads_labels_major") < lanes, f"{step}\n{shown}"

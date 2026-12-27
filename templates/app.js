@@ -3519,6 +3519,21 @@ function buildChevronFilter(rev) {
     return f;
 }
 
+// Marks the top of the lanes' part of the stack: the event shapes, the
+// lanes and the continuation arrows insert under it, and the one-way
+// chevrons and every label sit over it. It draws nothing. It is a
+// layer of its own because which arrow and label layers exist differs
+// from map to map, and an anchor that is missing puts the lanes on top
+// of every name without an error.
+function addLaneStackTop() {
+    if (map.getLayer(LANE_STACK_TOP_ID)) return;
+    map.addLayer({
+        id: LANE_STACK_TOP_ID,
+        type: "background",
+        layout: { "visibility": "none" },
+    });
+}
+
 // One-way chevron layers. Two
 // symbol layers, forward and reverse-today (mirror-image glyphs);
 // day-tick and highlight changes rebuild the filters via
@@ -8646,6 +8661,7 @@ async function loadTrails() {
     // ignore-placement so MapLibre will happily draw text and glyph
     // in the same spot; drawing text on top keeps names readable and
     // the halo makes the underlying chevron read as background.
+    addLaneStackTop();
     addChevronLayers();
     addLabelBlockLayer();
 
@@ -8953,6 +8969,7 @@ let laneGraphKey = null;
 // difficulty-mode relation, and until the lane renderer has started.
 let difficultyVisibleFeatures = null;
 const LANE_LAYER_ID = "trail-lanes";
+const LANE_STACK_TOP_ID = "lane-stack-top";
 const LANE_FEATURES_SOURCE = "trail-lanes-features";
 // Source and layer of the popup's tap lift (showTapLift). The glow is
 // the lift halo's yellow, one value for both schemes.
@@ -9281,7 +9298,7 @@ function laneInputsKey() {
 // ordering runs in the plugin's worker (RAMBA takes ~1.4 s on desktop
 // Safari) with the map interactive meanwhile; results are token-
 // checked so a toggle that lands mid-ordering wins. The layer is
-// added the first time through, under the chevrons; addLaneLayer then
+// added the first time through, under lane-stack-top; addLaneLayer then
 // restacks the lifts and the wash beneath it.
 function refreshLaneGraph() {
     if (!laneGraphFull && !difficultyVisibleFeatures) return;
@@ -15780,26 +15797,26 @@ function placeContourLabels(basemapSymbolIds) {
     if (first) map.moveLayer("contour-labels", first);
 }
 
-// The continuation arrows sit above the lanes and the wash, under the
-// chevrons, the anchor the lanes insert at. Moving the wash under the
+// The continuation arrows sit above the lanes and the wash, under
+// lane-stack-top, the anchor the lanes insert at. Moving the wash under the
 // labels left them below it, so they are re-placed with the rest of
 // the stack, and again once the lanes exist, since the lanes insert at
 // the same anchor and would otherwise land above them.
 function placeClipArrowsAboveLanes() {
-    if (!map.getLayer("decor-chevron-fwd")) return;
+    if (!map.getLayer(LANE_STACK_TOP_ID)) return;
     for (const routeId of Object.keys(CONFIG.routes)) {
         for (const id of [`clip-arrow-glow-${routeId}`, `clip-arrow-${routeId}`]) {
-            if (map.getLayer(id)) map.moveLayer(id, "decor-chevron-fwd");
+            if (map.getLayer(id)) map.moveLayer(id, LANE_STACK_TOP_ID);
         }
     }
-    if (map.getLayer("clip-arrow-shared")) map.moveLayer("clip-arrow-shared", "decor-chevron-fwd");
+    if (map.getLayer("clip-arrow-shared")) map.moveLayer("clip-arrow-shared", LANE_STACK_TOP_ID);
 }
 
-// Where the lane layer inserts: under the one-way chevrons, the first
-// overlay above the lanes, since the wash sits below the lanes (see
-// promoteBasemapLabels).
+// Where the lane layer inserts: under the marker addLaneStackTop puts
+// below the one-way chevrons and the labels. The wash is no anchor, since
+// it sits below the lanes (see promoteBasemapLabels).
 function laneLayerAnchor() {
-    return map.getLayer("decor-chevron-fwd") ? "decor-chevron-fwd" : undefined;
+    return map.getLayer(LANE_STACK_TOP_ID) ? LANE_STACK_TOP_ID : undefined;
 }
 
 // The wash directly under the tap glow, or under the lanes before the
@@ -15955,10 +15972,11 @@ function rebuildBasemapLayers() {
     // catch it, but OUR dim-tint spotlight wash (added by loadTrails)
     // is also a background layer and must survive the rebuild: it is
     // never re-added afterwards, and refreshSpotlightDim() needs it.
+    // The same goes for lane-stack-top, which the lanes are placed by.
     const overlayLayers = currentStyle.layers.filter(
         (l) =>
             l.source !== "basemap" &&
-            (l.type !== "background" || l.id === "dim-tint")
+            (l.type !== "background" || l.id === "dim-tint" || l.id === LANE_STACK_TOP_ID)
     );
 
     // Same flavor logic as buildStyle, picks dark/light

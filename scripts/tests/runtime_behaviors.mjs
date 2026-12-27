@@ -27,14 +27,16 @@ const PHONE = { width: 412, height: 915 };
 const out = {};
 
 // Opens the map and waits for the trail layer. `welcomed: false` leaves
-// the first-visit Welcome modal up.
+// the first-visit Welcome modal up. `prepare(page)` runs before the
+// first request, for a group that stands in for one of the map's files.
 async function open(opts = {}) {
-  const { welcomed = true, init, ...contextOpts } = opts;
+  const { welcomed = true, init, prepare, ...contextOpts } = opts;
   const context = await browser.newContext({
     serviceWorkers: "block", viewport: PHONE, ...contextOpts,
   });
   if (init) await context.addInitScript(init);
   const page = await context.newPage();
+  if (prepare) await prepare(page);
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e && e.message ? e.message : e)));
   await page.goto(url, { waitUntil: "load" });
@@ -471,6 +473,62 @@ group("ground", async () => {
         .map((id) => order.indexOf(id)),
     };
   });
+  r.errors = errors;
+  await context.close();
+  return r;
+});
+
+// ---- The stack around the lanes, with and without the one-way arrows --
+// The example map clips no relation, so it has no continuation arrows.
+// They are part of the stack, so this group gives the map one clipped
+// end, at a vertex of one of its own trails.
+async function withClipEndpoint(page) {
+  await page.route("**/app.js*", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace(/("hasClipEndpoints":\s*)false/, "$1true");
+    await route.fulfill({ response, body });
+  });
+  await page.route("**/clip_endpoints.geojson*", async (route) => {
+    const trails = await (await route.fetch({ url: new URL("trails.geojson", url).href })).json();
+    const trail = trails.features.find((f) => f.geometry.type === "LineString");
+    const id = trail.properties.route_id;
+    await route.fulfill({ json: {
+      type: "FeatureCollection",
+      features: [{
+        type: "Feature",
+        properties: { route_ids: [id], route_ids_str: `|${id}|`, bearing: 0 },
+        geometry: { type: "Point", coordinates: trail.geometry.coordinates[0] },
+      }],
+    } });
+  });
+}
+
+group("laneStack", async () => {
+  const { context, page, errors } = await open({
+    prepare: withClipEndpoint, colorScheme: "light",
+  });
+  // getLayersOrder, not getStyle: the lanes are a custom layer, which
+  // the serialized style leaves out.
+  const order = () => page.evaluate(() => map.getLayersOrder());
+  const scheme = async (name) => {
+    await page.evaluate((s) => applyColorScheme(s), name);
+    await settle(page);
+    return order();
+  };
+  const r = { boot: await order(), schemeSwitch: await scheme("dark") };
+  // The lanes go back in the way a WebGL context restore puts them.
+  await page.evaluate(() => {
+    for (const id of ["decor-chevron-fwd", "decor-chevron-rev"]) {
+      if (map.getLayer(id)) map.removeLayer(id);
+    }
+    map.removeLayer(LANE_LAYER_ID);
+    laneLayer = null;
+    laneSwapPending = true;
+    addLaneLayer();
+  });
+  r.withoutChevrons = await order();
+  r.withoutChevronsSchemeSwitch = await scheme("light");
   r.errors = errors;
   await context.close();
   return r;
