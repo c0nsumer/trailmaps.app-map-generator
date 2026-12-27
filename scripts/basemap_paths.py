@@ -760,18 +760,27 @@ def trails_digest(trails_geojson):
     return h.hexdigest()[:16]
 
 
-def input_signature(bbox_signature, trails_geojson, ways_cache_path, osm_file_path=None):
+def input_signature(bbox_signature, trails_geojson, ways_cache_path, osm_file_path=None,
+                    exclude_way_ids=frozenset()):
     """What the generated basemap depends on, as one string.
 
     The Overpass snapshot and the local file are identified by size and
     mtime rather than content: they are large, and both only change
     when something rewrites them.
+
+    ``exclude_way_ids`` is named only when there are any, so a map with
+    no event relation keeps the signature it has. With it, adding or
+    dropping ``event_mode.relation`` over an untouched .osm file
+    regenerates the paths.
     """
     parts = [f"paths-v{SCHEMA_VERSION}", str(bbox_signature), trails_digest(trails_geojson)]
     for path in (ways_cache_path, osm_file_path):
         if path and os.path.exists(path):
             st = os.stat(path)
             parts.append(f"{os.path.basename(path)}:{st.st_size}:{int(st.st_mtime)}")
+    if exclude_way_ids:
+        digest = hashlib.sha256(json.dumps(sorted(exclude_way_ids)).encode()).hexdigest()[:16]
+        parts.append(f"without:{digest}")
     return "|".join(parts)
 
 
@@ -798,6 +807,10 @@ def generate(
         from_file = local_file_ways(nodes, file_ways, exclude_ids=exclude_way_ids)
         local = len(from_file)
         ways = merge_sources(ways, from_file)
+        # An event member that is also a way in OSM comes back from the
+        # fetch under the same id, and the merge would keep that copy.
+        for way_id in exclude_way_ids:
+            ways.pop(way_id, None)
     features, stats = build_features(ways, trails_geojson, bounds, minzoom, maxzoom)
     funnels = 0
 

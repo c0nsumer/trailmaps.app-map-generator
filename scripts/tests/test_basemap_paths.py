@@ -644,9 +644,22 @@ def test_generate_keeps_excluded_ways_out(monkeypatch, tmp_path):
         return [], {"lines": 0, "pieces": 0, "drawn_m": 0}
 
     monkeypatch.setattr(bp, "require_tools", lambda: None)
-    monkeypatch.setattr(bp, "fetch_ways", lambda *a, **k: {})
+    # 777 stands for an event member that is also a way in OSM: the
+    # fetch returns it, whatever the file says.
+    road = ({"highway": "service"}, [(-83.18, 42.8), (-83.181, 42.8)])
+    monkeypatch.setattr(bp, "fetch_ways", lambda *a, **k: {777: road, 778: road})
     monkeypatch.setattr(bp, "build_features", build_features)
     monkeypatch.setattr(bp, "tile_and_join", lambda *a, **k: None)
     bp.generate(_trails([], {}), "in", "out", str(tmp_path), BOUNDS, 10, 15,
-                osm_file_path=EVENT_FIXTURE, exclude_way_ids={-21})
-    assert -21 not in seen and -16 in seen
+                osm_file_path=EVENT_FIXTURE, exclude_way_ids={-21, 777})
+    assert -21 not in seen and 777 not in seen
+    assert -16 in seen and 778 in seen
+
+
+def test_signature_names_excluded_ways_only_when_there_are_any():
+    plain = bp.input_signature("bbox", _trails([], {}), "/nonexistent")
+    assert bp.input_signature("bbox", _trails([], {}), "/nonexistent", None, frozenset()) == plain
+    with_event = bp.input_signature("bbox", _trails([], {}), "/nonexistent", None, {-21, -22})
+    assert with_event != plain
+    assert with_event == bp.input_signature("bbox", _trails([], {}), "/nonexistent", None, {-22, -21})
+    assert with_event != bp.input_signature("bbox", _trails([], {}), "/nonexistent", None, {-21})

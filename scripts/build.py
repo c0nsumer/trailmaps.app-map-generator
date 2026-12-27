@@ -1839,7 +1839,8 @@ def _do_basemap(config, refresh, extract_stale, refresh_paths, trails_geojson,
     # After generating: a refresh rewrites the path data,
     # and the signature must name what was actually used.
     _save_signature(basemap_path, basemap_paths.input_signature(
-        basemap_sig, trails_geojson, ways_cache, config.get("osm_file")))
+        basemap_sig, trails_geojson, ways_cache, config.get("osm_file"),
+        event["all_member_ids"]["way"] if event else frozenset()))
 
 
 def _do_terrain(config, terrain_path, terrain_sig):
@@ -1929,8 +1930,10 @@ def _plan_basemap(config, args, output_dir, cache_dir, trails_geojson, tiles_min
     extract_stale, extract_reason = _pmtiles_needs_regen(
         extract_path, basemap_bbox, basemap_maxzoom, tiles_minzoom)
     refresh_paths = args.refresh or args.refresh_trails
+    event = config.get("_event")
     expected_sig = basemap_paths.input_signature(
-        basemap_sig, trails_geojson, ways_cache, config.get("osm_file"))
+        basemap_sig, trails_geojson, ways_cache, config.get("osm_file"),
+        event["all_member_ids"]["way"] if event else frozenset())
     paths_stale = (not os.path.exists(basemap_path) or existing_sig != expected_sig
                    or not os.path.exists(ways_cache)
                    # a signature vouches for the inputs, not for the
