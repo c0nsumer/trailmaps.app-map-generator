@@ -427,7 +427,7 @@ def test_poi_kind_and_group():
         return validate_config(_event_config(pois=[entry]))
 
     assert check(kind="aid", group="Infield") == ([], [])
-    for kind in ("medical", "lap", "neutral_support"):
+    for kind in ("medical", "lap", "neutral_support", "split", "merge"):
         assert check(kind=kind) == ([], []), kind
     errors, warnings = check(kind="banana")
     assert errors == [], errors

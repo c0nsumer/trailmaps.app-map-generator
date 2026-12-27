@@ -133,7 +133,7 @@ into the same folder, and reference them by bare filename in the config.
 | `event_mode.no_preride_style` | No | `{pattern: [2, 1], cap: butt, colors: [black, red]}` | Dash for the event relation's `no_preride` routes. Takes `pattern`, `cap`, and `colors`. A part you leave out keeps its default. |
 | `event_mode.default_groups` | No | `[]` | Event group names that are on at a rider's first visit. Every other group starts off, except those in `forced_groups`. A name the map doesn't have stops the build. It is a separate list from `default_visible`, which would replace the built-in layer set. See [Groups](event-mode.md#groups). |
 | `event_mode.forced_groups` | No | `[]` | Event group names that are always on and have no Options row. A name the map doesn't have stops the build. A group can't be in both this list and `default_groups`. |
-| `event_mode.pois[].kind` | No | : | One of `start`, `finish`, `aid`, `water`, `toilet`, `medical`, `parking`, `location`, `token`, `food`, `info`, `lap`, or `neutral_support`. Picks how the POI draws. An unknown kind draws with the flag glyph. See [Points and kinds](event-mode.md#points-and-kinds). |
+| `event_mode.pois[].kind` | No | : | One of `start`, `finish`, `aid`, `water`, `toilet`, `medical`, `parking`, `location`, `token`, `food`, `info`, `lap`, `neutral_support`, `split`, or `merge`. Picks how the POI draws. An unknown kind draws with the flag glyph. See [Points and kinds](event-mode.md#points-and-kinds). |
 | `event_mode.pois[].group` | No | : | Name of the event group the POI belongs to. A grouped POI shows and hides with its group. |
 
 ### Route buckets

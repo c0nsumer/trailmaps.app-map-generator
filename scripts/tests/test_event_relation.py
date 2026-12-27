@@ -600,6 +600,8 @@ def test_runtime_kinds_match_the_schema():
     ("token", "Token", "ticket"),
     ("lap", "Lap", "repeat-variant"),
     ("neutral_support", "Neutral Support", "tools"),
+    ("split", "Course Split", "call-split"),
+    ("merge", "Course Merge", "call-merge"),
 ])
 def test_runtime_kind_has_its_name_and_glyph(kind, label, icon):
     src = (REPO_ROOT / "templates" / "app.js").read_text(encoding="utf-8")
@@ -619,10 +621,10 @@ def test_the_shipped_example_is_a_clean_event():
     assert event["warnings"] == [] and not event_relation.stray_event_objects(parsed)
     assert event["ref"] == "example-race"
     assert (len(event["courses"]), len(event["no_preride"])) == (2, 1)
-    assert (len(event["points"]), len(event["zones"]), len(event["lines"])) == (14, 2, 1)
+    assert (len(event["points"]), len(event["zones"]), len(event["lines"])) == (16, 2, 1)
     kinds = {p["kind"] for p in event["points"]}
     assert kinds <= set(EVENT_KINDS)
-    assert {"medical", "lap", "neutral_support"} <= kinds
+    assert {"medical", "lap", "neutral_support", "split", "merge"} <= kinds
     assert {p["kind"]: p["color"] for p in event["points"] if p["color"]} == {
         "neutral_support": "#2E6FD9"}
     assert event["groups"] == ["Infield", "Marshals"]

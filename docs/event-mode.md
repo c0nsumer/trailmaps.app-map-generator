@@ -221,7 +221,7 @@ point's `colour=` follows the same rule as a zone's or line's
 [`colour=`](#zones-and-lines). Points listed in `event_mode.pois` have no color
 of their own.
 
-The thirteen kinds. The name is what Search knows the kind by. The icon is the
+The fifteen kinds. The name is what Search knows the kind by. The icon is the
 kind's glyph, from [Material Design Icons](https://pictogrammers.com/library/mdi/):
 
 | Kind | Draws as | Name | Icon |
@@ -239,6 +239,8 @@ kind's glyph, from [Material Design Icons](https://pictogrammers.com/library/mdi
 | `info` | icon chip | "Info" | `information` |
 | `lap` | icon chip | "Lap" | `repeat-variant` |
 | `neutral_support` | icon chip | "Neutral Support" | `tools` |
+| `split` | icon chip | "Course Split" | `call-split` |
+| `merge` | icon chip | "Course Merge" | `call-merge` |
 
 A point with an unknown kind, or no kind, gets `flag`. `water` and `toilet` share
 their glyphs with the map's drinking water and toilet markers. A `location` has
@@ -1042,7 +1044,7 @@ The YAML checks report these against the key they name:
   (a warning, on `event_mode.pois`)
 
 A successful build logs one line about the event, eg:
-`Event "example-race": 2 courses, 14 points (11 kinds), 2 zones, 1 line, 2 groups`.
+`Event "example-race": 2 courses, 16 points (13 kinds), 2 zones, 1 line, 2 groups`.
 The course count covers `course` members only. The line count appears only if
 the event has lines.
 

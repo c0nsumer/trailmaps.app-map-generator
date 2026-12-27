@@ -276,6 +276,7 @@ VALID_LINE_CAPS = {"butt", "round", "square"}
 EVENT_KINDS = (
     "start", "finish", "aid", "water", "toilet", "medical", "parking", "location",
     "token", "food", "info", "lap", "neutral_support",
+    "split", "merge",
 )
 
 # Matched with fullmatch, never `^...$` with match: `$` also accepts a
