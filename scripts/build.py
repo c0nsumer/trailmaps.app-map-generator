@@ -1603,8 +1603,10 @@ def _warn_arrows_hidden(config, trails_geojson):
     if explicit_dv_omits_arrows and not arrows_forced_on and not arrows_suppressed:
         oneway_count = 0
         for f in trails_geojson.get("features") or []:
-            ow = (f.get("properties") or {}).get("oneway")
-            if ow in ("yes", True, "-1", "reversible"):
+            props = f.get("properties") or {}
+            # A directed route's features carry `ride`, and draw arrows
+            # whether or not their ways are tagged.
+            if props.get("oneway") in ("yes", True, "-1", "reversible") or props.get("ride"):
                 oneway_count += 1
         if oneway_count > 0:
             console.warn(
@@ -1629,7 +1631,8 @@ def _stage_enrich(config, trails_geojson, trails_path, cache_dir):
     # true, the runtime would render arrows on every OSM-tagged oneway
     # way (clutter on an event map). Strip the `oneway` property from
     # any feature whose routes are all non-featured so the existing
-    # arrow emitter naturally only renders on the event route(s).
+    # arrow emitter naturally only renders on the event route(s), and
+    # make a directed route that is not featured an ordinary one.
     # Runs AFTER enrichment so featured custom routes' features (which
     # carry the curator's intended `oneway: "yes"`) are present.
     arrows_restricted = _apply_event_mode_to_feature_oneway(config, trails_geojson)

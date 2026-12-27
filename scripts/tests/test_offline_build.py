@@ -3,7 +3,8 @@
 Each test runs build.main end to end with no network: the trails and
 POIs come from a local .osm file, the basemap and terrain are skipped,
 and the vendor download is stubbed. The assertions are on what the
-build produces and reuses, never on its console output.
+build produces and reuses. The one line of console output checked here is
+a warning that has to survive a reuse.
 """
 
 import contextlib
@@ -11,6 +12,7 @@ import io
 import json
 import os
 import re
+import shutil
 
 import console
 import pytest
@@ -48,9 +50,9 @@ def _map_dir(tmp_path, extra_yaml=""):
     return root
 
 
-def _build(root):
+def _build(root, log=None):
     try:
-        with contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(log or io.StringIO()):
             build.main([
                 str(root / "tiny.yaml"), "--output-dir", str(root / "out"),
                 "--cache-dir", str(root / "cache"), "--no-basemap", "--no-terrain",
@@ -146,3 +148,53 @@ def test_a_courses_color_mode_edit_re_derives_its_ride(tmp_path):
     assert directed() is True
     # Same data, so no record of a refresh
     assert not list((root / "cache").rglob("last-refresh.md"))
+
+
+def _directed_map_dir(tmp_path, extra_yaml):
+    """The directed fixture as a map: course -101 shares ways with -102."""
+    root = _map_dir(tmp_path, extra_yaml)
+    fixture = os.path.join(os.path.dirname(__file__), "directed_fixture.osm")
+    shutil.copyfile(fixture, root / "tiny.osm")
+    config = (root / "tiny.yaml").read_text()
+    (root / "tiny.yaml").write_text(config.replace("  - -190\n", "  - -101\n  - -102\n"))
+    return root
+
+
+def _base_state(root):
+    base = [root / "out" / name for name in ("trails.src.geojson", "trails.src.geojson.sig")]
+    return [(p.read_bytes(), os.stat(p).st_mtime_ns) for p in base]
+
+
+def test_the_ignored_schedule_warning_prints_on_a_reuse_build(tmp_path):
+    root = _directed_map_dir(
+        tmp_path, "direction_schedule:\n  per_route:\n    -101:\n      reverse_days: [tuesday]\n")
+    warning = "Course (-101) is tagged oneway=yes, so its direction_schedule entry is ignored"
+    logs = [io.StringIO(), io.StringIO()]
+    _build(root, logs[0])
+    fetched = _base_state(root)
+    _build(root, logs[1])
+    assert _base_state(root) == fetched  # reused, not fetched again
+    assert [log.getvalue().count(warning) for log in logs] == [1, 1]
+
+
+def test_an_event_map_undirects_an_unfeatured_course_on_a_reuse_build_too(tmp_path):
+    event = "event_mode:\n  featured: [{}]\n  direction_arrows: true\n"
+    root = _directed_map_dir(tmp_path, event.format(-102))
+
+    def directed():
+        trails = _build(root)
+        course = [f for f in trails["features"] if f["properties"]["route_id"] == "-101"]
+        rides = {"ride" in f["properties"] for f in course}
+        flag = trails["metadata"]["routes"]["-101"].get("directed", False)
+        assert rides == {flag}
+        return flag
+
+    assert directed() is False
+    fetched = _base_state(root)
+    assert directed() is False
+    # The base keeps what the fetch wrote, so featuring the course is enough
+    # to bring its direction back.
+    config = (root / "tiny.yaml").read_text()
+    (root / "tiny.yaml").write_text(config.replace("featured: [-102]", "featured: [-101]"))
+    assert directed() is True
+    assert _base_state(root) == fetched

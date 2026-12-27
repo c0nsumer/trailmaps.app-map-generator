@@ -1,6 +1,8 @@
 """Event-mode fan-out: which routes are featured and how every other
 route is muted, from the config's point of view."""
 
+import copy
+
 from event_mode import (
     _apply_event_mode_to_custom_routes,
     _apply_event_mode_to_feature_oneway,
@@ -59,3 +61,27 @@ def test_direction_arrows_stay_only_on_featured_ways():
     ]
     assert _apply_event_mode_to_feature_oneway(config, trails) is True
     assert [f["properties"]["oneway"] for f in trails["features"]] == ["yes", "", "yes"]
+
+
+def test_a_directed_route_that_is_not_featured_is_not_directed_on_an_event_map():
+    trails = _trails()
+    routes = trails["metadata"]["routes"]
+    routes["201"]["directed"] = routes["300"]["directed"] = True
+    trails["features"] = [
+        {"properties": {"route_id": "201", "shared_routes": ["201", "300"], "ride": [[0, 1, 1]]}},
+        # Sharing a featured way does not save it: a route is directed on
+        # all of its features or on none.
+        {"properties": {"route_id": "300", "shared_routes": ["201", "300"], "ride": [[1, 2, -1]]}},
+        {"properties": {"route_id": "300", "shared_routes": ["300"], "ride": [[0, 1, 1]]}},
+    ]
+    untouched = copy.deepcopy(trails)
+    event_mode = {"featured": [200], "direction_arrows": False}
+    assert _apply_event_mode_to_feature_oneway({"event_mode": event_mode}, trails) is False
+    assert trails == untouched
+
+    event_mode["direction_arrows"] = True
+    assert _apply_event_mode_to_feature_oneway({"event_mode": event_mode}, trails) is True
+    assert [f["properties"].get("ride") for f in trails["features"]] == [[[0, 1, 1]], None, None]
+    assert all("ride" not in f["properties"] for f in trails["features"][1:])
+    assert routes["201"]["directed"] is True
+    assert "directed" not in routes["300"]

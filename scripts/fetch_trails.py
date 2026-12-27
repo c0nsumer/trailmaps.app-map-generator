@@ -851,14 +851,7 @@ def gather_relation_ids(config):
     return relation_ids, clipped_ids
 
 
-def _scheduled_ids(config, super_expansions):
-    """The relation ids that direction_schedule.per_route names, with a
-    super-relation's entry reaching its children as it does at injection."""
-    per_route = (config.get("direction_schedule") or {}).get("per_route") or {}
-    return _expand_through_supers(per_route, super_expansions)
-
-
-def _resolve_rides(relations, clipped_relations, all_ways, member_way_ids, modes, scheduled_ids):
+def _resolve_rides(relations, clipped_relations, all_ways, member_way_ids, modes):
     """Return ``{relation_id: {way_id: [(position, direction), ...]}}`` for
     the relations that can be drawn with a course direction.
 
@@ -888,9 +881,14 @@ def _resolve_rides(relations, clipped_relations, all_ways, member_way_ids, modes
             # Members and ways come from two Overpass responses, whose
             # snapshots can differ. The walk sees a member without a way;
             # only this sees a way without a member.
-            for way_id in ways:
+            for way_id, way in ways.items():
                 if way_id not in members:
                     raise WalkError(f"way {way_id} is not among its members")
+                # The walk passes through a way whose nodes share one place,
+                # but no direction can be drawn along it, which would leave
+                # the route directed only in part.
+                if len({tuple(c) for c in way["coords"]}) < 2:
+                    raise WalkError(f"way {way_id} has no length")
             rides[rel_id] = rides_by_way(walk_members(members, ways))
         except WalkError as error:
             console.warn(f"{label} but its ways do not connect in order: {error}; "
@@ -900,8 +898,6 @@ def _resolve_rides(relations, clipped_relations, all_ways, member_way_ids, modes
             console.warn(f"{label} but its members fit both directions; "
                          f"it is drawn in the direction of way {members[0]}. "
                          "Reverse that way, or split it, to turn the course around.")
-        if rel_id in scheduled_ids:
-            console.warn(f"{label}, so its direction_schedule entry is ignored")
     return rides
 
 
@@ -1173,8 +1169,7 @@ def fetch_trails(config_or_path, output_path, cache_dir="cache", refresh=False,
         for parent_id, child_ids in super_relation_expansions.items()
     }
     modes = resolve_color_modes(config, relations, expansions_by_str)
-    rides = _resolve_rides(relations, clipped_relations, all_ways, member_way_ids, modes,
-                           _scheduled_ids(config, super_relation_expansions))
+    rides = _resolve_rides(relations, clipped_relations, all_ways, member_way_ids, modes)
     if oneway_ids is not None:
         oneway_ids.extend(rid for rid, info in relations.items() if info["directed"])
 

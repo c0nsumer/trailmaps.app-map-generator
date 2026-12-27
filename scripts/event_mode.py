@@ -155,8 +155,12 @@ def _apply_event_mode_to_feature_oneway(config, trails_geojson):
     route and a non-featured route keeps its `oneway` (the featured
     route still wants the arrows on its shared geometry).
 
-    Mutates trails_geojson features in place. Returns True if any
-    feature was changed (caller writes back to disk). No-op (returns
+    A directed route that is not featured stops being directed. That is
+    decided by route, not by feature: the lanes plugin treats a route
+    with `ride` on only some of its features as not directed, and warns.
+
+    Mutates trails_geojson in place. Returns True if anything
+    was changed (caller writes back to disk). No-op (returns
     False) when event_mode is absent or `direction_arrows: false`.
     """
     em = config.get("event_mode") or {}
@@ -187,12 +191,27 @@ def _apply_event_mode_to_feature_oneway(config, trails_geojson):
         props["oneway"] = ""
         stripped += 1
 
+    undirected = set()
+    for rid, info in (trails_geojson.get("metadata", {}).get("routes") or {}).items():
+        if info.get("directed") and str(rid) not in featured:
+            del info["directed"]
+            undirected.add(str(rid))
+    if undirected:
+        for feat in trails_geojson.get("features") or []:
+            props = feat.get("properties") or {}
+            if str(props.get("route_id")) in undirected:
+                props.pop("ride", None)
+        console.info(
+            f"Event mode: {len(undirected)} non-featured route(s) drawn "
+            f"without course direction."
+        )
+
     if stripped:
         console.info(
             f"Event mode: stripped `oneway` from {stripped} non-featured "
             f"feature(s) so arrows render on the featured route(s) only."
         )
-    return stripped > 0
+    return stripped > 0 or bool(undirected)
 
 
 def _apply_event_mode_to_relations(config, trails_geojson):

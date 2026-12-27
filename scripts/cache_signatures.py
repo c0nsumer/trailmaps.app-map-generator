@@ -96,10 +96,9 @@ def _trails_fetch_fingerprint(config):
     each directly, whatever inputs a format bump adds or removes.
 
     direction_schedule is NOT in the fingerprint: nothing the fetch
-    writes depends on it (template_inject and enrichment resolve it on
-    every build; the fetch only warns about an ignored entry), so a
-    scheduling edit must not re-derive the base or write an OSM diff
-    record over the last real refresh.
+    writes depends on it (template_inject and enrichment read it on every
+    build), so a scheduling edit must not re-derive the base or write an
+    OSM diff record over the last real refresh.
 
     The color modes are NOT in it either, so a styling edit reuses the
     base. They matter only to a relation tagged oneway=yes, which

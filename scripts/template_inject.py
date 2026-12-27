@@ -318,8 +318,14 @@ def _normalize_days(days_in, error_label):
 
 
 def _resolve_direction_schedules(config, routes, trails_geojson):
-    """Return {route_id: {"reverse_days": [...]}} for every OSM route with
-    a non-empty effective direction schedule."""
+    """Return ``(schedules, ignored)``, both {route_id: {"reverse_days": [...]}}.
+
+    ``schedules`` holds every OSM route with a non-empty effective direction
+    schedule. ``ignored`` holds the ones a schedule would have reached if
+    they were not directed: a course is ridden one way on every day. Warns
+    about each of those that per_route names, itself or through a
+    super-relation; a system-wide rule names no route.
+    """
     # Direction schedule controls when ways tagged oneway=yes/-1/reversible
     # have their arrows rotated 180° (day-of-week alternation). Single
     # hierarchical key with two parts:
@@ -407,6 +413,7 @@ def _resolve_direction_schedules(config, routes, trails_geojson):
         return def_sched_norm  # None if no default set
 
     effective_schedules = {}
+    ignored = {}
     for route_id_str, route_info in routes.items():
         # Custom routes have non-numeric string ids and no direction
         # schedules. Skip them so int() doesn't blow up.
@@ -414,9 +421,18 @@ def _resolve_direction_schedules(config, routes, trails_geojson):
             continue
         rid = int(route_id_str)
         eff = effective_schedule(rid)
-        if eff and eff.get("reverse_days"):
-            effective_schedules[rid] = eff
-    return effective_schedules
+        if not (eff and eff.get("reverse_days")):
+            continue
+        if route_info.get("directed"):
+            ignored[rid] = eff
+            # Here and not in the fetch, so that a build that reuses the
+            # trails base says it too.
+            if rid in sched_processed:
+                console.warn(f"{route_info['name']} ({rid}) is tagged oneway=yes, "
+                             "so its direction_schedule entry is ignored")
+            continue
+        effective_schedules[rid] = eff
+    return effective_schedules, ignored
 
 
 def _check_reversible_ways_scheduled(trails_geojson, effective_schedules):
@@ -536,8 +552,11 @@ def inject_config_into_template(template_content, config, trails_geojson):
     # explicit per-relation entries WIN.
     _apply_event_mode_to_relations(config, trails_geojson)
 
-    effective_schedules = _resolve_direction_schedules(config, routes, trails_geojson)
-    _check_reversible_ways_scheduled(trails_geojson, effective_schedules)
+    effective_schedules, ignored_schedules = _resolve_direction_schedules(
+        config, routes, trails_geojson)
+    # An ignored schedule still counts here: tagging a relation oneway=yes
+    # must not fail a build that its schedule let through.
+    _check_reversible_ways_scheduled(trails_geojson, {**effective_schedules, **ignored_schedules})
 
     # Apply route overrides (color, dash) in a single pass. YAML keys
     # keep their original "relation" names since they take OSM
@@ -737,7 +756,8 @@ def inject_config_into_template(template_content, config, trails_geojson):
     # pass is deferred to map.once('idle', …) for first-paint perf,
     # so a runtime count would race the deferral and read 0 at gate
     # time. Currently scans for:
-    #   - any oneway-tagged feature → CONFIG.hasOnewayTrails →
+    #   - any oneway-tagged feature, or any directed route (its arrows
+    #     need no tag on the ways) → CONFIG.hasOnewayTrails →
     #     direction-arrow toggle
     #   - any mtb:scale:imba-tagged feature → CONFIG.hasDifficultyTrails
     #     → difficulty toggle
@@ -766,7 +786,7 @@ def inject_config_into_template(template_content, config, trails_geojson):
     # mtb:scale:imba=7 keeps its working toggle; only the key strip goes
     # away, because there's no glyph to show for a rating that isn't one.
     scale = config.get("difficulty_scale", "imba")
-    has_oneway = False
+    has_oneway = any(info.get("directed") for info in routes.values())
     has_difficulty = False
     ratings = set()
     freeride_ratings = set()
