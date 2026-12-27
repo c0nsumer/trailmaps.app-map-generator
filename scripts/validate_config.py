@@ -274,8 +274,8 @@ VALID_LINE_CAPS = {"butt", "round", "square"}
 # The built-in kinds of an event point. A kind picks the glyph, so the list
 # is closed: there is no config key for adding one.
 EVENT_KINDS = (
-    "start", "finish", "aid", "water", "toilet", "first_aid", "parking", "location",
-    "token", "food", "info",
+    "start", "finish", "aid", "water", "toilet", "medical", "parking", "location",
+    "token", "food", "info", "lap", "neutral_support",
 )
 
 # Matched with fullmatch, never `^...$` with match: `$` also accepts a

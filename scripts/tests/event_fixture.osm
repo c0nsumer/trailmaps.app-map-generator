@@ -39,7 +39,7 @@
   </node>
   <node id='-33' lat='42.8006' lon='-83.1820'>
     <tag k='name' v='First Aid' />
-    <tag k='kind' v='first_aid' />
+    <tag k='kind' v='medical' />
     <tag k='group' v='Infield' />
   </node>
   <node id='-34' lat='42.8010' lon='-83.1820'>

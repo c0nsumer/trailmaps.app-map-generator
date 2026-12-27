@@ -85,7 +85,7 @@ relation  type=event  name=Example Race  ref=example-race
   role=zone        closed way  name=Team Tents           colour=#2E6FD9  group=Infield
   role=zone        closed way  name=Spectator Parking
   role=point       node        name=M1                   kind=location   group=Marshals
-  role=point       node        name=First Aid            kind=first_aid  group=Infield
+  role=point       node        name=First Aid            kind=medical    group=Infield
   role=point       node        name=Start / Finish       kind=start
 ```
 
@@ -208,7 +208,7 @@ A point's `kind` picks how it draws. Every kind uses the event color
 the point's name, with its left edge on the point. Every other kind draws as an
 icon chip with the name under it, and each kind has its own glyph.
 
-The eleven kinds. The name is what Search knows the kind by. The icon is the
+The thirteen kinds. The name is what Search knows the kind by. The icon is the
 kind's glyph, from [Material Design Icons](https://pictogrammers.com/library/mdi/):
 
 | Kind | Draws as | Name | Icon |
@@ -218,16 +218,20 @@ kind's glyph, from [Material Design Icons](https://pictogrammers.com/library/mdi
 | `aid` | icon chip | "Aid Station" | `food-apple` |
 | `water` | icon chip | "Water" | `water` |
 | `toilet` | icon chip | "Toilets" | `human-male-female` |
-| `first_aid` | icon chip | "First Aid" | `medical-bag` |
+| `medical` | icon chip | "Medical" | `hospital` |
 | `parking` | icon chip | "Parking" | `parking` |
 | `location` | name label | "Location" | `map-marker` |
-| `token` | icon chip | "Token" | `ticket-confirmation` |
+| `token` | icon chip | "Token" | `ticket` |
 | `food` | icon chip | "Food" | `food` |
 | `info` | icon chip | "Info" | `information` |
+| `lap` | icon chip | "Lap" | `repeat-variant` |
+| `neutral_support` | icon chip | "Neutral Support" | `tools` |
 
 A point with an unknown kind, or no kind, gets `flag`. `water` and `toilet` share
 their glyphs with the map's drinking water and toilet markers. A `location` has
 no chip on the map, so its glyph shows only in Search.
+
+`lap` marks where a course splits between another lap and the finish.
 
 `location` is a named spot and nothing more. The group's name says what it is for
 (eg: `kind=location` with `group=Marshals`). There is no config key for adding or

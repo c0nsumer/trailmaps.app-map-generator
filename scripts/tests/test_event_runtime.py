@@ -223,8 +223,8 @@ def test_callout_sits_beside_its_point(seen):
     alpha = _marker(seen, "ALPHA")
     # MapLibre rounds a marker to whole pixels.
     assert abs(alpha["leftFromPoint"]) <= 1 and abs(alpha["centerFromPoint"]) <= 1
-    first_aid = _marker(seen, "First Aid")
-    assert abs(first_aid["leftFromPoint"] + first_aid["width"] / 2) <= 1
+    medical = _marker(seen, "First Aid")
+    assert abs(medical["leftFromPoint"] + medical["width"] / 2) <= 1
 
 
 def test_callout_wears_the_event_color_in_both_schemes(seen):
@@ -238,7 +238,7 @@ def test_other_kinds_draw_a_glyph_chip_with_the_name_under(seen):
     aid = _marker(seen, "First Aid")
     assert "event-poi-marker" in aid["className"] and aid["hasSvg"]
     assert aid["label"] == "First Aid"
-    assert aid["glyphPath"] == seen["kinds"]["first_aid"] != FLAG
+    assert aid["glyphPath"] == seen["kinds"]["medical"] != FLAG
 
 
 def test_unknown_kind_keeps_the_flag(seen):
@@ -267,7 +267,7 @@ def test_search_rows_and_the_chip_show_the_kind(seen):
     assert glyphs["Mystery"] == FLAG
     # The row for every event point at once stands for no one kind.
     assert glyphs["Event Markers"] == FLAG
-    assert seen["chipGlyph"] == kinds["first_aid"]
+    assert seen["chipGlyph"] == kinds["medical"]
 
 
 def test_same_named_points_are_both_findable(seen):

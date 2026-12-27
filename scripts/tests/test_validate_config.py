@@ -427,6 +427,13 @@ def test_poi_kind_and_group():
         return validate_config(_event_config(pois=[entry]))
 
     assert check(kind="aid", group="Infield") == ([], [])
+    for kind in ("medical", "lap", "neutral_support"):
+        assert check(kind=kind) == ([], []), kind
+    # The name `medical` replaced, with no alias. Joined so that a search
+    # of the tree for the retired kind stays empty.
+    errors, warnings = check(kind="_".join(("first", "aid")))
+    assert errors == [] and len(warnings) == 1, (errors, warnings)
+    assert all(kind in warnings[0] for kind in EVENT_KINDS), warnings
     errors, warnings = check(kind="banana")
     assert errors == [], errors
     assert len(warnings) == 1 and "pois[0].kind" in warnings[0], warnings

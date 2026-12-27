@@ -541,6 +541,18 @@ def test_runtime_kinds_match_the_schema():
     assert tuple(re.findall(r"^\s{4}(\w+):", block, re.M)) == EVENT_KINDS
 
 
+@pytest.mark.parametrize(("kind", "label", "icon"), [
+    ("medical", "Medical", "hospital"),
+    ("token", "Token", "ticket"),
+    ("lap", "Lap", "repeat-variant"),
+    ("neutral_support", "Neutral Support", "tools"),
+])
+def test_runtime_kind_has_its_name_and_glyph(kind, label, icon):
+    src = (REPO_ROOT / "templates" / "app.js").read_text(encoding="utf-8")
+    assert re.search(
+        rf'// mdi:{icon}\n {{4}}{kind}: {{ label: "{label}", path: "M[^"]+" }},', src)
+
+
 EXAMPLE = Path(__file__).parents[2] / "configs" / "example" / "example-event.osm"
 
 
@@ -553,8 +565,10 @@ def test_the_shipped_example_is_a_clean_event():
     assert event["warnings"] == [] and not event_relation.stray_event_objects(parsed)
     assert event["ref"] == "example-race"
     assert (len(event["courses"]), len(event["no_preride"])) == (2, 1)
-    assert (len(event["points"]), len(event["zones"]), len(event["lines"])) == (12, 2, 1)
-    assert {p["kind"] for p in event["points"]} <= set(EVENT_KINDS)
+    assert (len(event["points"]), len(event["zones"]), len(event["lines"])) == (14, 2, 1)
+    kinds = {p["kind"] for p in event["points"]}
+    assert kinds <= set(EVENT_KINDS)
+    assert {"medical", "lap", "neutral_support"} <= kinds
     assert event["groups"] == ["Infield", "Marshals"]
 
 

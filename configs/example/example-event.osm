@@ -173,7 +173,7 @@
   </node>
   <node id='-36' lat='43.604479' lon='-83.088201'>
     <tag k='name' v='First Aid' />
-    <tag k='kind' v='first_aid' />
+    <tag k='kind' v='medical' />
     <tag k='group' v='Infield' />
   </node>
   <node id='-37' lat='43.604596' lon='-83.090186'>
@@ -184,6 +184,13 @@
     <tag k='name' v='Food Trucks' />
     <tag k='kind' v='food' />
     <tag k='group' v='Infield' />
+  </node>
+  <!-- Where the course splits between another lap and the finish -->
+  <node id='-39' lat='43.605110' lon='-83.090100'>
+    <tag k='kind' v='lap' />
+  </node>
+  <node id='-40' lat='43.610500' lon='-83.085100'>
+    <tag k='kind' v='neutral_support' />
   </node>
   <node id='-41' lat='43.606671' lon='-83.085832'>
     <tag k='name' v='M1' />
@@ -488,6 +495,8 @@
     <member type='node' ref='-36' role='point' />
     <member type='node' ref='-37' role='point' />
     <member type='node' ref='-38' role='point' />
+    <member type='node' ref='-39' role='point' />
+    <member type='node' ref='-40' role='point' />
     <member type='node' ref='-41' role='point' />
     <member type='node' ref='-42' role='point' />
     <member type='node' ref='-43' role='point' />
