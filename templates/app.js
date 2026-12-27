@@ -14064,8 +14064,8 @@ function setupFloatingChrome() {
     // applyColorScheme() which: persists the *intent* (light/dark/auto)
     // to LS, resolves to a concrete scheme (auto → matchMedia), sets
     // <html data-color-scheme>, rebuilds the basemap with the matching
-    // Protomaps flavor, and re-applies map paint tokens (label colors,
-    // arrow icon variant). The OS prefers-color-scheme listener
+    // Protomaps flavor, and re-applies map paint tokens (label and
+    // arrow colors). The OS prefers-color-scheme listener
     // re-fires showColorScheme("auto") when the intent (the rider's,
     // else the map's default) is "auto", handles e.g. iOS sunset shift
     // mid-session.

@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- Hand-made. Two oneway=reversible ways of one trail, drawn head to
+     head: both end at node -2, so on any day the arrows of one point
+     toward the other's. -->
+<osm version='0.6' generator='JOSM' upload='never'>
+  <node id='-1' lat='46.500' lon='-87.600' />
+  <node id='-2' lat='46.502' lon='-87.600' />
+  <node id='-3' lat='46.504' lon='-87.600' />
+  <way id='-21'>
+    <nd ref='-1' />
+    <nd ref='-2' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Alternator' />
+    <tag k='oneway' v='reversible' />
+  </way>
+  <way id='-22'>
+    <nd ref='-3' />
+    <nd ref='-2' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Alternator' />
+    <tag k='oneway' v='reversible' />
+  </way>
+  <relation id='-101'>
+    <member type='way' ref='-21' role='' />
+    <member type='way' ref='-22' role='' />
+    <tag k='type' v='route' />
+    <tag k='route' v='mtb' />
+    <tag k='name' v='Alternating Route' />
+  </relation>
+</osm>

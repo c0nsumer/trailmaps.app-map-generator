@@ -341,6 +341,17 @@ def test_arrows_narrow_to_a_highlighted_route(seen):
     assert g["cleared"] == g["on"], shown
 
 
+def test_a_tapped_trail_keeps_its_arrows_under_a_highlight(seen):
+    g, shown = _group(seen, "tappedArrows")
+    assert g["errors"] == [], shown
+    for step in ("open", "closed"):
+        assert g[step]["highlighted"] == "2363204", shown
+        assert g[step]["arrows"] == g["before"] > 0, shown
+    # The tap opened a one-way trail's popup and lifted that trail.
+    assert g["open"]["oneWay"] and g["open"]["lifted"] > 0, shown
+    assert not g["closed"]["oneWay"] and g["closed"]["lifted"] == 0, shown
+
+
 def test_arrows_come_back_after_the_lane_layer_is_rebuilt(seen):
     g, shown = _group(seen, "laneArrows")
     assert g["rebuilt"] == g["on"] > 0, shown
@@ -373,3 +384,7 @@ def test_a_reversed_day_turns_the_arrows(seen):
         "second": -1, "other": 1, "unscheduled": None}, shown
     # The plugin asks again when the day changes, and only then.
     assert g["tick"] == {"handed": [True], "today": ["7"], "withoutLanes": []}, shown
+    # On a real one-way trail the arrows turn; none is lost or added.
+    real = g["realDay"]
+    assert real["ordinary"] is None and real["reversed"] == -1, shown
+    assert real["after"] == real["before"] > 0, shown

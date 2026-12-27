@@ -43,6 +43,18 @@ direction_schedule:
     -102: {{reverse_days: [tuesday]}}
 """
 
+# Two reversible ways drawn head to head. The driver sets the day itself.
+REVERSIBLE_YAML = f"""\
+name: Reversible Ways
+slug: reversible-ways
+osm_file: {Path(__file__).with_name("reversible_fixture.osm")}
+relations: [-101]
+direction_schedule:
+  reverse_days: [tuesday]
+trailheads:  # the driver waits for a point
+- {{name: Start, coordinates: [-87.6, 46.5]}}
+"""
+
 FLAG = "M14.4,6L14,4H5V21H7V14H12.6L13,16H20V6H14.4Z"
 
 
@@ -73,11 +85,13 @@ def seen(tmp_path_factory):
         pytest.skip("no cached Chromium under ~/.cache/ms-playwright "
                     "(set TRAILMAPS_CHROMIUM to an executable)")
 
-    mixed = tmp_path_factory.mktemp("mixed") / "mixed.yaml"
+    configs = tmp_path_factory.mktemp("configs")
+    mixed, reversible = configs / "mixed.yaml", configs / "reversible.yaml"
     mixed.write_text(MIXED_YAML, encoding="utf-8")
+    reversible.write_text(REVERSIBLE_YAML, encoding="utf-8")
     with contextlib.ExitStack() as servers:
         urls = [servers.enter_context(_served(_build_map(config, tmp_path_factory.mktemp("map"))))
-                for config in (FIXTURE_YAML, EXAMPLE_YAML, mixed)]
+                for config in (FIXTURE_YAML, EXAMPLE_YAML, mixed, reversible)]
         proc = subprocess.run(
             [node, str(DRIVER), urls[0], chromium, *urls[1:]],
             cwd=REPO_ROOT, capture_output=True, text=True, timeout=420)
@@ -497,7 +511,7 @@ def test_way_facts_name_a_hidden_scheduled_parent(seen):
     assert g["scheduledCourseOnly"] == expected
 
 
-def test_the_example_course_has_arrows_both_ways(seen):
+def test_the_example_courses_have_arrows_and_a_lane_ridden_both_ways(seen):
     g = seen["courseArrows"]
     # The plugin warns when it turns a ride down, and would then draw none.
     assert g["console"] == [] and g["chevrons"] == []
@@ -507,6 +521,13 @@ def test_the_example_course_has_arrows_both_ways(seen):
     assert g["on"] > 0 and g["off"] == 0 and g["onAgain"] == g["on"]
     # The plugin gives a reversible trail no direction; the app does.
     assert g["withReversible"] > g["on"]
+    # The Long Course rides the Short Cut out and back, and only that. The
+    # count is of the view, which the Ridge Loop shares, and the plugin
+    # does not say which way an arrow points, so neither the lane's own
+    # arrows nor their two directions are proven here.
+    climb = g["climb"]
+    assert {m["trail"] for m in climb["lanes"] if m["pass"] == 0} == {"Short Cut"}
+    assert climb["arrows"] > 0
 
 
 def test_arrows_narrow_to_a_highlighted_rating(seen):
@@ -518,3 +539,12 @@ def test_arrows_narrow_to_a_highlighted_rating(seen):
     # A route with no direction has nothing to show.
     assert g["undirected"] == 0
     assert g["cleared"] == g["all"]
+
+
+def test_reversible_ways_drawn_head_to_head_each_have_their_own_direction(seen):
+    g = seen["headToHead"]
+    assert g["console"] == []
+    # Two edges, each asked about in the order its own way is drawn.
+    assert g["tags"] == ["reversible", "reversible"]
+    assert g["ordinary"] == [1, 1] and g["reversed"] == [-1, -1]
+    assert len(g["arrows"]) == 2 and all(n > 0 for n in g["arrows"])

@@ -1,9 +1,11 @@
 // Headless driver for test_event_runtime.py.
 //
-// Usage: node event_runtime.mjs <url> <chromium-executable> <example-url> <mixed-url>
+// Usage: node event_runtime.mjs <url> <chromium-executable> <example-url>
+//          <mixed-url> <reversible-url>
 //
-// Drives the built event fixture (and, for the riding order, the example
-// event and a map of its trails in mixed color modes) and prints one JSON object of named
+// Drives the built event fixture (and, for the riding order and the
+// arrows, the example event, a map of its trails in mixed color modes,
+// and a map of two reversible ways) and prints one JSON object of named
 // observations; the pass/fail judgment lives in the Python test. Each
 // scenario returns an object whose keys are merged into that output, so
 // a new one adds its keys without touching the others. Exit 2 means the
@@ -15,7 +17,7 @@ import {
   arrowsAt, arrowsRow, chevronLayers, drawnArrows, flipArrowsRow, unforceArrows,
 } from "./lane_arrows.mjs";
 
-const [url, executablePath, exampleUrl, mixedUrl] = process.argv.slice(2);
+const [url, executablePath, exampleUrl, mixedUrl, reversibleUrl] = process.argv.slice(2);
 
 let browser;
 try {
@@ -781,10 +783,14 @@ scenario("mixed color modes", async () => {
       .filter((f) => f.properties.color_key === "-101").every((f) => !!f.properties.ride)),
     borrowed: await page.evaluate(() => {
       const all = routesData.features;
+      // The Short Course is drawn by rating here and so has no ride to
+      // lend. It gets one, or its copies could not show a borrowed ride.
+      const lenders = all.map((f) => (f.properties.route_id !== "-102" ? f
+        : { ...f, properties: { ...f.properties, ride: [[0, 0, 1]] } }));
       // Whether a shared way's feature under `key` has a ride once
       // `without` has no copies of its own.
       const rides = (without, key) => {
-        routesData.features = all.filter((f) => f.properties.route_id !== without);
+        routesData.features = lenders.filter((f) => f.properties.route_id !== without);
         return laneFeaturesByMode()
           .filter((f) => f.properties.color_key === key && f.properties.route_id === without)
           .map((f) => "ride" in f.properties);
@@ -828,9 +834,39 @@ scenario("course arrows", async () => {
   r.onAgain = await drawnArrows(page);
   await makeReversible(page, "Field Crossing");
   r.withReversible = await drawnArrows(page);
+  // Close in on the Short Cut, with only the Long Course's arrows drawn.
+  await page.evaluate(() => highlightRoute("-101"));
+  r.climb = { arrows: await arrowsAt(page, [-83.086526, 43.608357], 18) };
+  r.climb.lanes = await page.evaluate(() => laneLayer.laneFeatures().features
+    .filter((f) => f.properties.route === "-101")
+    .map((f) => ({ trail: f.properties.trail_name, pass: f.properties.pass ?? null })));
   r.console = logged;
   await context.close();
   return { courseArrows: r };
+});
+
+scenario("reversible ways head to head", async () => {
+  const { context, page, logged } = await openRide(reversibleUrl);
+  await arrowsAt(page, [-87.6, 46.502], 16);
+  const answers = (reversed) => page.evaluate((ids) => {
+    reverseRoutesToday = new Set(ids);
+    return laneGraph.edges.map((e) => laneDirectionFor(e, "-101", 0));
+  }, reversed);
+  const r = {
+    tags: await page.evaluate(() => laneGraph.edges.map((e) => e.properties.oneway)),
+    reversed: await answers(["-101"]),
+    ordinary: await answers([]),
+    arrows: [],
+  };
+  // Each edge's own arrows, with the other's answer withheld.
+  for (let i = 0; i < r.tags.length; i++) {
+    await page.evaluate((only) => laneLayer.setLaneDirection((edge, route, direction) =>
+      (edge === laneGraph.edges[only] ? laneDirectionFor(edge, route, direction) : 0)), i);
+    r.arrows.push(await drawnArrows(page));
+  }
+  r.console = logged;
+  await context.close();
+  return { headToHead: r };
 });
 
 scenario("arrows on rating lanes", async () => {

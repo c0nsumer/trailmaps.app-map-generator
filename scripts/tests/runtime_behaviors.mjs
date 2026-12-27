@@ -586,6 +586,41 @@ group("laneArrows", async () => {
   return r;
 });
 
+// A tapped trail stays bright under a highlight, and keeps its arrows.
+const ONE_WAY_ROUTE = "2363204";
+
+group("tappedArrows", async () => {
+  const { context, page, errors } = await open();
+  await page.evaluate((id) => highlightRoute(id), ONE_WAY_ROUTE);
+  const r = { before: await arrowsAt(page, ...ONE_WAY_VIEW) };
+  // The middle of a one-way lane, where no marker or button covers it.
+  const at = await page.evaluate((id) => {
+    const canvas = map.getCanvas();
+    const box = canvas.getBoundingClientRect();
+    for (const f of laneLayer.laneFeatures().features) {
+      if (f.properties.route !== id || f.properties.oneway !== "yes" || !f.properties.trail_name) continue;
+      const c = f.geometry.coordinates;
+      const p = map.project(c[Math.floor(c.length / 2)]);
+      const x = box.left + p.x, y = box.top + p.y;
+      if (document.elementFromPoint(x, y) === canvas) return [x, y];
+    }
+    return null;
+  }, ONE_WAY_ROUTE);
+  await page.mouse.click(...at);
+  await page.waitForFunction(() => !!_trailPopup, null, { timeout: 5000 });
+  const state = () => page.evaluate(() => ({
+    oneWay: !!document.querySelector(".popup-oneway"),
+    lifted: tapLiftEdgeIds().length,
+    highlighted: highlight && highlight.key,
+  }));
+  r.open = { ...await state(), arrows: await drawnArrows(page) };
+  await page.evaluate(() => closeTrailPopup());
+  r.closed = { ...await state(), arrows: await drawnArrows(page) };
+  r.errors = errors;
+  await context.close();
+  return r;
+});
+
 group("arrowState", async () => {
   const { context, page, errors } = await open({ colorScheme: "light" });
   const r = { row: await arrowsRow(page) };
@@ -629,6 +664,20 @@ group("arrowState", async () => {
     laneLayer = layer;
     return { ordinary, reversed, tick };
   }));
+  // The same tick over a real one-way trail, with the lanes drawing.
+  r.realDay = { before: await arrowsAt(page, ...ONE_WAY_VIEW) };
+  Object.assign(r.realDay, await page.evaluate(() => {
+    // Every one-way trail turns: a lone one would cut its route's row of
+    // arrows in three and change their number.
+    const oneWay = laneGraph.edges.filter((e) => e.properties.oneway === "yes");
+    for (const e of oneWay) e.properties.sched_routes = "9";
+    const ask = () => laneDirectionFor(oneWay[0], oneWay[0].routes[0], 1) ?? null;
+    const ordinary = ask();
+    CONFIG.directionSchedules = { 9: { reverse_days: ["even_days", "odd_days"] } };
+    recheckReverseRoutes();
+    return { ordinary, reversed: ask() };
+  }));
+  r.realDay.after = await drawnArrows(page);
   r.errors = errors;
   await context.close();
   return r;
