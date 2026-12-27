@@ -215,8 +215,9 @@ A point's color comes from the first of these that is set:
 
 The color fills the chip, or borders a `location` label. The label's text and
 background don't change. If a point's `colour=` is pale, its glyph is dark
-instead of white. A point's `colour=` also shows in its Search result and on an
-edge of its popup. It follows the same rule as a zone's or line's
+instead of white. A point's `colour=` also shows in its Search result. A Search
+row that groups same-named points with different colors shows the event color. A
+point's `colour=` follows the same rule as a zone's or line's
 [`colour=`](#zones-and-lines). Points listed in `event_mode.pois` have no color
 of their own.
 
@@ -438,6 +439,7 @@ event_mode:
 
   poi_color: <css color>           # optional; color of event POIs and
                                    # points (default: deep red #D32F2F).
+                                   # A point's own colour= wins.
 
   gpx:                             # optional; downloadable GPX files
     routes:                        # required, non-empty list

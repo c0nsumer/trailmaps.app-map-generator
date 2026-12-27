@@ -3745,7 +3745,7 @@ let highlight = null; // { kind: "route"|"rating", key: string } | null
 // Indexes derived once at startup
 let routeIndex = []; // [{ id, name, color, summer, winter, emergency, isCustom, distanceM }]
 let trailIndex = []; // [{ name, routeIds: [string] }]
-let poiIndex = [];   // [{ uid, type, name, lng, lat, ref }], plus kind and group on event points
+let poiIndex = [];   // [{ uid, type, name, lng, lat, ref }]; event points add kind, group, color, text_color
 // Active filter for the search overlay: "all" | "route" | "trail" | "poi".
 // Defaults to "all". Updated by chip clicks; consumed by rebuildFinderList.
 let currentSearchFilter = "all";
@@ -12419,7 +12419,7 @@ function poiMarkerAriaLabel(poiType, props) {
 }
 
 function createPoiMarkers({ poiType, className, labelFn, contentFn,
-                            popupHtmlFn, popupMaxWidth, popupClass, popupOpenFn,
+                            popupHtmlFn, popupMaxWidth, popupClass,
                             anchor = "center", anchorFn, offset = [0, 0],
                             addToMap, targetArray }) {
     const features = poisData.features.filter((f) => f.properties.poi_type === poiType);
@@ -12486,9 +12486,6 @@ function createPoiMarkers({ poiType, className, labelFn, contentFn,
                 if (!e.repeat) marker.togglePopup();
             });
             popup.on("open", () => { _openPoiCardMarker = marker; });
-            // For what one point's card needs beyond its type's class. On
-            // open, because the card's element does not exist before it.
-            if (popupOpenFn) popup.on("open", () => popupOpenFn(popup, props));
             popup.on("close", () => {
                 if (_openPoiCardMarker === marker) _openPoiCardMarker = null;
             });
@@ -12948,12 +12945,6 @@ function addEventPoiMarkers(addToMap) {
         },
         popupMaxWidth: "240px",
         popupClass: "popup-event-poi",
-        // Only a point with its own color marks its card with it.
-        popupOpenFn: (popup, p) => {
-            if (!p.color) return;
-            popup.addClassName("popup-event-colored");
-            applyEventPointColor(popup.getElement(), p);
-        },
         addToMap,
         targetArray: eventPoiMarkers,
     });

@@ -178,7 +178,7 @@ scenario("fixture as built", async () => {
 });
 
 // Picks the Search row for `text` and reads what the pick shows of the
-// point's color: the row, the card with its edge strip, and the chip.
+// point's color: the row and the chip.
 async function pick(page, text) {
   const [row] = await search(page, text);
   await page.locator(".finder-row-poi").first().click();
@@ -188,13 +188,9 @@ async function pick(page, text) {
     return titles.length === 1 && titles[0].textContent === name;
   }, row.name);
   return { row, ...await page.evaluate(() => {
-    const content = document.querySelector(".popup-event-poi .maplibregl-popup-content");
-    const strip = getComputedStyle(content, "::before");
     const chip = getComputedStyle(
       document.querySelector("#highlight-chip .highlight-chip-swatch"));
     return {
-      strip: strip.content === "none" ? null : strip.backgroundColor,
-      paddingLeft: getComputedStyle(content).paddingLeft,
       chipFill: chip.backgroundColor,
       chipInk: chip.color,
     };

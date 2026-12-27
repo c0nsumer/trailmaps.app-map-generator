@@ -256,17 +256,15 @@ def test_an_off_groups_colored_point_keeps_its_color_through_search(seen):
     pale = seen["ownColor"]["pale"]
     assert (pale["row"]["fill"], pale["row"]["ink"]) == (YELLOW, NEAR_BLACK)
     assert (pale["chipFill"], pale["chipInk"]) == (YELLOW, NEAR_BLACK)
-    assert pale["strip"] == YELLOW
     blue = seen["ownColor"]["location"]
     assert (blue["row"]["fill"], blue["row"]["ink"]) == (BLUE, WHITE)
-    assert (blue["chipFill"], blue["strip"]) == (BLUE, BLUE)
+    assert blue["chipFill"] == BLUE
 
 
 def test_a_point_without_a_colour_searches_as_before(seen):
     plain = seen["ownColor"]["plain"]
     assert (plain["row"]["fill"], plain["row"]["ink"]) == (EVENT_RED, WHITE)
     assert (plain["chipFill"], plain["chipInk"]) == (EVENT_RED, WHITE)
-    assert (plain["strip"], plain["paddingLeft"]) == (None, "14px")
 
 
 def test_a_row_for_differently_colored_points_takes_the_event_color(seen):
