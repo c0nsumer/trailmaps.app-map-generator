@@ -143,6 +143,15 @@ def test_invalid_rating_reported_even_when_difficulty_hidden():
     assert "valid values are 0-5" in format_report(f, "t")
 
 
+def test_a_dash_with_its_own_colors_needs_no_colour():
+    snap = _snap([_feature([10], [[-87.60, 46.50], [-87.59, 46.50]], route_id="9")],
+                 routes={"9": {"name": "Race Day Only", "colour": ""}})
+    dashed = {**_CFG, "dashed_relations": {9: {"pattern": [2, 1], "colors": ["black", "red"]}}}
+    assert audit(snap, None, dashed)["routes_missing_colour"] == []
+    plain = {**_CFG, "dashed_relations": {9: {"pattern": [2, 1]}}}
+    assert audit(snap, None, plain)["routes_missing_colour"] == [("9", "Race Day Only")]
+
+
 def test_relation_missing_name_and_colour():
     snap = _snap([_feature([10], [[-87.60, 46.50], [-87.59, 46.50]],
                            route_id="9")],

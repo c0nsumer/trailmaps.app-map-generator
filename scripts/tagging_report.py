@@ -367,6 +367,11 @@ def audit(trails_geojson, pois_geojson, config):
     features = trails_geojson.get("features") or []
     routes = _route_names(trails_geojson)
     missing_name, missing_colour = _check_routes(routes)
+    # A dash that brings its own colors draws in those, so the relation's
+    # colour= is never read (eg: an event's no_preride route).
+    own_colors = {str(rid) for rid, dash in (config.get("dashed_relations") or {}).items()
+                  if isinstance(dash, dict) and dash.get("colors")}
+    missing_colour = [(rid, name) for rid, name in missing_colour if str(rid) not in own_colors]
     show_difficulty = config.get("show_difficulty", True)
     unrated, invalid = _check_ratings(
         features, show_difficulty, config.get("difficulty_scale", "imba"))
