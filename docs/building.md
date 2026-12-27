@@ -602,7 +602,7 @@ file sitting next to the YAML:
 ```yaml
 # configs/mytrails/mytrails.yaml
 osm_file: osm.osm              # resolves to configs/mytrails/osm.osm
-relations: [12345678]          # still required
+relations: [12345678]          # omit if event_mode.relation supplies the routes
 ```
 
 The `.osm` file must contain every entry in `relations`, all of their

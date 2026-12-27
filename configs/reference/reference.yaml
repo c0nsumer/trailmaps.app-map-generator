@@ -36,20 +36,20 @@ relations:
 # Distances for a clipped relation, or a trail cut at the map edge, read "7.5 mi shown".
 # clipped_relations: []
 
-# Feature one or more routes prominently; every other trail renders muted.
+# Feature one or more routes prominently; every other route renders muted.
 # Full schema and examples in docs/event-mode.md.
 # event_mode:
 #   routes: []                       # inline featured routes (custom_routes entry shape)
 #   featured: []                     # feature existing custom_routes ids / OSM relation ids
 #   background_style: {}             # how non-featured routes render (see docs/event-mode.md)
 #   direction_arrows: false          # always-on arrows along inline routes
-#   pois: []                         # always-on event POIs ({name, coordinates, description, directions, kind, group})
-#   poi_color: "#D32F2F"             # event POI chip color
-#   relation: auto                   # build from a type=event relation in osm_file: auto, or its ref= (quoted)
+#   pois: []                         # event POIs, always on unless in a group ({name, coordinates, description, directions, kind, group})
+#   poi_color: "#D32F2F"             # color of event POIs and points
+#   relation: auto                   # build from a type=event relation in osm_file: auto, or its ref= (quote one that is all digits)
 #                                    # the relation is private: never upload it to OpenStreetMap
-#   no_preride_style: {}             # dash for no_preride courses ({pattern, cap, colors})
+#   no_preride_style: {}             # dash for no_preride routes ({pattern, cap, colors})
 #   default_groups: []               # event groups (group= in the file, or on pois) on at first visit
-#   forced_groups: []                # event groups always on, with no toggle
+#   forced_groups: []                # event groups always on, with no Options row
 #   gpx:                             # downloadable GPX files (FAB + download sheet)
 #     routes:
 #     - name: Long Course            # display label in the download sheet

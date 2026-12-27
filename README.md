@@ -135,7 +135,9 @@ tracked in this repo are:
 
 - [`configs/example/`](configs/example/) : a worked example with a small
   config, an icon, and a logo. Build it as a smoke test, or copy it to
-  start a new map.
+  start a new map. The same folder holds `example-event.yaml` and
+  `example-event.osm`, an event map built from an event relation at an
+  invented venue.
 - [`configs/reference/`](configs/reference/) : the canonical schema
   references. `reference-minimal.yaml` is a terse skeleton for new maps;
   `reference.yaml` is annotated with every supported key.
@@ -166,8 +168,8 @@ separate private orchestrator that drives this engine as a CLI tool.
    into it as `configs/<slug>/<slug>.yaml`. Set `name`, `slug`, and a
    geometry source. Set `title` only if the derived "{name} Map" is wrong. The geometry source is usually `relations:`, a non-empty
    list of OSM relation IDs. Each entry may be a leaf route relation or a
-   super-relation. A route-only or event map can use `custom_routes` /
-   `event_mode.routes` instead. Uncomment and adjust any other keys you want
+   super-relation. A route-only or event map can use `custom_routes`,
+   `event_mode.routes`, or `event_mode.relation` instead. Uncomment and adjust any other keys you want
    to customize.
 3. Drop your `logo.<ext>` and `icon.<ext>` source files into the same
    `configs/<slug>/` folder and reference them by bare filename (eg:
@@ -193,7 +195,7 @@ is useful to copy to start a new map.
 | [`docs/configuration.md`](docs/configuration.md) | Full YAML config reference. Every key, every accepted value, and deep dives on route buckets, custom routes, direction schedules, dash patterns, the About / Welcome modals, logo / icon assets, and privacy posture. |
 | [`docs/building.md`](docs/building.md) | Build pipeline: prerequisites, CLI flags, the `build_and_deploy.sh` and `clean_config.py` helpers, the data cache, local `.osm` file support, vendor bundling, font trimming, and the project layout. |
 | [`docs/deployment.md`](docs/deployment.md) | Hosting the output: Caddy config, service worker update cadence, PWA install behavior by platform, PMTiles Range requests, Open Graph share previews. |
-| [`docs/event-mode.md`](docs/event-mode.md) | Event-specific maps (races, group rides). Feature one or more routes prominently while every other trail renders as muted context. POIs unchanged. |
+| [`docs/event-mode.md`](docs/event-mode.md) | Event-specific maps (races, group rides). Feature one or more routes prominently while every other route renders as muted context. An event relation in a local `.osm` file can supply the courses, the event's points, zones, and lines, and groups the rider turns on and off. |
 | [`docs/osm-mapping.md`](docs/osm-mapping.md) | Mapping and tagging trail systems in OpenStreetMap: the standard tags this renderer reads (route relation `name` / `colour` / `ref`, way-level `mtb:scale:imba` / `mtb:scale:itrs:*` / `oneway`, POI categories), why "tagging for the renderer" is the wrong frame, and practical advice for trail-system mappers. |
 | [`docs/troubleshooting.md`](docs/troubleshooting.md) | Common build and runtime issues, and known cosmetic upstream warnings. |
 
@@ -211,6 +213,7 @@ example, `<slug>.mtb.colorScheme`):
 - `mtb.emergencyOn`: boolean (Emergency overlay)
 - `mtb.poi.<kind>`: one boolean per POI category (parking, trailheads, hubs,
   features, markers, toilets, drinking_water, bicycle_repair_stations, exposure)
+- `mtb.event.group.<name>`: one boolean per event group
 - `mtb.labels`: "routes", "trails", or "none"
 - `mtb.difficulty`: boolean (difficulty symbols, IMBA or ITRS)
 - `mtb.directionArrows`: boolean (direction arrows)
