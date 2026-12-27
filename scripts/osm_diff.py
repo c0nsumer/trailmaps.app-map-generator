@@ -22,6 +22,8 @@ Three deliberate choices about WHAT gets compared:
   one-way: the fetch stores ``oneway=-1`` as ``yes`` with the line
   reversed, so a flipped flow trail changes no tag and no length, and only
   its start and end trading places shows it (:func:`_direction_reversed`).
+  A directed route turned around by its member order changes nothing else
+  either, so its riding order is compared too (:func:`_course_change`).
 
 * **Relation membership is compared at two levels, both churn-suppressed.**
   Which relations carry a way, and which super-relation a route hangs off,
@@ -137,6 +139,38 @@ def _direction_reversed(old, new):
     return (d(s0, e1) + d(e0, s1)) * 2 < d(s0, s1) + d(e0, e1)
 
 
+def _ridden_steps(passes):
+    """A directed route as the ``(from, to)`` vertex pairs a rider covers, in
+    order. ``passes`` is ``[(first, direction, coords), ...]``.
+
+    This reads the ground, not way ids: a fused feature does not say which
+    way was glued on reversed, and one stored from ``oneway=-1`` has its
+    coordinates turned but not its ``way_ids``. The line ridden is the same
+    however the fetch cut or turned the features.
+    """
+    steps = []
+    for _first, direction, coords in sorted(passes, key=lambda p: p[0]):
+        line = [tuple(c[:2]) for c in coords[::direction]]
+        steps.extend((p, q) for p, q in zip(line, line[1:], strict=False) if p != q)
+    return steps
+
+
+def _course_change(old, new):
+    """``"reversed"``, ``"changed"`` or None for a directed route's riding.
+
+    Each side is a :func:`_ridden_steps` list. Only the steps whose two
+    vertices are in both are compared, so a nudged vertex or a way that
+    joins or leaves the route does not read as a new riding order. A course
+    redrawn without one step in common reports nothing.
+    """
+    shared = {frozenset(s) for s in old} & {frozenset(s) for s in new}
+    old = [s for s in old if frozenset(s) in shared]
+    new = [s for s in new if frozenset(s) in shared]
+    if old == new:
+        return None
+    return "reversed" if new == [(q, p) for p, q in reversed(old)] else "changed"
+
+
 def _ends_key(feature):
     """A feature's two end points, rounded and in either order, so the
     same run emitted once per route keys the same however it was drawn."""
@@ -166,11 +200,12 @@ def _parents_by_child(supers):
 def _index_snapshot(snap):
     """Reduce a snapshot to the comparable facts.
 
-    Returns ``{routes, supers, ways, trails, total_length_m,
+    Returns ``{routes, supers, ways, trails, passes, total_length_m,
     data_timestamp}`` where ``ways`` maps way id to its way-level tags, the
     routes carrying it and, for a one-way, its feature's direction, ``trails`` maps trail name to its way set and
-    total length, and ``supers`` maps super-relation id to its child route
-    ids.
+    total length, ``supers`` maps super-relation id to its child route
+    ids, and ``passes`` maps a directed route's id to its passes as
+    :func:`_ridden_steps` takes them.
     """
     meta = snap.get("metadata") or {}
     routes = {str(k): (v or {}) for k, v in (meta.get("routes") or {}).items()}
@@ -182,6 +217,7 @@ def _index_snapshot(snap):
 
     ways = {}
     trails = {}
+    passes = {}
     # A run shared by N routes is emitted once per route (that's how the
     # runtime draws parallel lanes), so length must be counted against the
     # way set, not per feature, or shared trails inflate the total. The
@@ -222,6 +258,10 @@ def _index_snapshot(snap):
             if route_id:
                 entry["routes"].add(route_id)
 
+        for first, _last, turn in props.get("ride") or []:
+            passes.setdefault(route_id, []).append(
+                (first, turn, f["geometry"]["coordinates"]))
+
         if trail:
             trails.setdefault(trail, {"ways": set(), "length_m": 0.0})
             trails[trail]["ways"].update(way_ids)
@@ -241,6 +281,7 @@ def _index_snapshot(snap):
         "supers": supers,
         "ways": ways,
         "trails": trails,
+        "passes": passes,
         "total_length_m": total_length,
         "data_timestamp": meta.get("data_timestamp") or "",
     }
@@ -282,6 +323,17 @@ def diff_snapshots(prev, cur):
                 "old": "yes" if was else "no",
                 "new": "yes" if now else "no",
             })
+        elif now:
+            change = _course_change(_ridden_steps(a["passes"].get(rid, [])),
+                                    _ridden_steps(b["passes"].get(rid, [])))
+            if change:
+                route_changes.append({
+                    "id": rid,
+                    "name": rb[rid].get("name") or "",
+                    "field": "direction",
+                    "old": "previous",
+                    "new": change,
+                })
 
     # A relation that appears or vanishes moves every way it carries, which
     # would swamp the handful of ways that genuinely changed relation. Those

@@ -14,7 +14,10 @@ Run from repo root:
 
 
 
+import pytest
+from fetch_trails import build_geojson
 from osm_diff import diff_snapshots, format_report, summarize
+from route_walk import rides, walk
 
 
 def _feature(way_ids, coords, *, route_id="1", trail="", imba="", oneway="",
@@ -216,6 +219,112 @@ def test_routes_that_were_never_directed_report_no_change():
     plain = {"1": {"name": "Course", "colour": "orange", "ref": "", "seasonal": ""}}
     snap = _snap([_feature([10], _LEG_A)], routes=plain)
     assert not diff_snapshots(snap, snap)["route_changes"]
+
+
+# A stem (1) with a loop of two ways (2, 3) at its far end.
+_COURSE_WAYS = {
+    1: [[-87.60, 46.50], [-87.595, 46.501], [-87.59, 46.50]],
+    2: [[-87.59, 46.50], [-87.585, 46.505], [-87.58, 46.50]],
+    3: [[-87.58, 46.50], [-87.585, 46.495], [-87.59, 46.50]],
+}
+
+
+def _course(members, coords=None, tags=None):
+    """The snapshot of one directed route, cut and ridden by the fetch code."""
+    ways = {w: {"coords": (coords or _COURSE_WAYS)[w], "tags": (tags or {}).get(w, {})}
+            for w in sorted(set(members))}
+    built = build_geojson({1: {"name": "Course", "colour": "orange"}}, {1: ways},
+                          {w: {1} for w in ways}, rides={1: rides(walk(members, ways))})
+    return _snap(built["features"], routes={"1": {**_route("Course"), "directed": True}})
+
+
+def _ride_shape(snap):
+    return [(f["properties"]["way_ids"], f["properties"]["ride"]) for f in snap["features"]]
+
+
+def _direction_changes(before, after):
+    return [(c["id"], c["field"], c["old"], c["new"])
+            for c in diff_snapshots(before, after)["route_changes"]]
+
+
+_REVERSED = [("1", "direction", "previous", "reversed")]
+_CHANGED = [("1", "direction", "previous", "changed")]
+
+
+def test_a_directed_route_ridden_the_other_way_is_a_route_change():
+    before, after = _course([1, 2]), _course([2, 1])
+    assert _ride_shape(before) == [([1, 2], [[0, 1, 1]])]
+    assert _ride_shape(after) == [([1, 2], [[0, 1, -1]])]
+    diff = diff_snapshots(before, after)
+    assert diff["changed"]
+    assert _direction_changes(before, after) == _REVERSED
+    # The riding direction is all that changed
+    assert diff["tag_changes"] == diff["membership_changes"] == diff["length_changes"] == []
+    assert "Course - direction: `previous` → `reversed`" in format_report(diff, "course")
+
+
+def test_a_lollipop_ridden_the_other_way_is_reversed():
+    # The stem is ridden out and back either way; only the loop turns round.
+    assert _direction_changes(_course([1, 2, 3, 1]), _course([1, 3, 2, 1])) == _REVERSED
+
+
+def test_a_closed_way_drawn_the_other_way_round_reverses_the_course():
+    ring = [[-87.60, 46.50], [-87.59, 46.51], [-87.58, 46.50], [-87.60, 46.50]]
+    before, after = _course([1], {1: ring}), _course([1], {1: ring[::-1]})
+    assert _ride_shape(before) == _ride_shape(after)
+    assert _direction_changes(before, after) == _REVERSED
+
+
+@pytest.mark.parametrize("members", [
+    [2, 3, 1],  # starts at the loop
+    [1, 2, 3],  # no longer rides the stem back
+])
+def test_a_directed_route_ridden_in_another_order_is_changed(members):
+    assert _direction_changes(_course([1, 2, 3, 1]), _course(members)) == _CHANGED
+
+
+def test_an_unchanged_directed_route_reports_nothing():
+    snap = _course([1, 2, 3, 1])
+    assert not diff_snapshots(snap, _course([1, 2, 3, 1]))["changed"]
+
+
+def test_the_same_riding_cut_into_other_features_is_not_a_route_change():
+    before, after = _course([1, 2]), _course([1, 2], tags={2: {"name": "Loop"}})
+    assert len(before["features"]) == 1 and len(after["features"]) == 2
+    assert _direction_changes(before, after) == []
+
+
+@pytest.mark.parametrize("turned", [
+    # The lowest way redrawn end to end turns the whole fused feature
+    {"coords": {**_COURSE_WAYS, 1: _COURSE_WAYS[1][::-1]}},
+    # oneway=-1 turns the coordinates but not the order of way_ids
+    {"tags": {1: {"oneway": "-1"}, 2: {"oneway": "-1"}}},
+])
+def test_the_same_riding_over_turned_coordinates_is_not_a_route_change(turned):
+    before, after = _course([1, 2]), _course([1, 2], **turned)
+    assert _ride_shape(before) != _ride_shape(after)
+    assert _direction_changes(before, after) == []
+
+
+def test_a_reversal_is_seen_through_a_nudged_vertex():
+    nudged = {**_COURSE_WAYS, 2: [[-87.59, 46.50], [-87.585, 46.5051], [-87.58, 46.50]]}
+    assert _direction_changes(_course([1, 2]), _course([1, 2], nudged)) == []
+    assert _direction_changes(_course([1, 2]), _course([2, 1], nudged)) == _REVERSED
+
+
+def test_a_way_added_to_a_course_is_not_a_direction_change():
+    diff = diff_snapshots(_course([1, 2]), _course([1, 2, 3]))
+    assert diff["ways_added"] == ["3"] and diff["route_changes"] == []
+
+
+def test_a_route_that_becomes_directed_reports_only_that():
+    after = _course([2, 1])
+    before = _course([1, 2])
+    del before["metadata"]["routes"]["1"]["directed"]
+    for f in before["features"]:
+        del f["properties"]["ride"]
+    assert _direction_changes(before, after) == [("1", "directed", "no", "yes")]
+    assert _direction_changes(after, before) == [("1", "directed", "yes", "no")]
 
 
 def test_shared_geometry_counted_once_in_total_length():

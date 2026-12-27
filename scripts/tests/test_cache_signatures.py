@@ -159,6 +159,23 @@ def test_a_color_mode_edit_is_stale_only_where_a_relation_is_tagged_oneway(built
         built, dict(CONFIG, color_by_difficulty=[9])) == (True, COURSE_MODE_CHANGED)
 
 
+@pytest.mark.parametrize("record", [
+    '{"modes": null, "expansions": {}}',
+    '{"modes": {"1": "route"}, "expansions": 1}',
+    '{"modes": {"1": "route"}, "expansions": null}',
+    '{"modes": {"1": "route"}, "expansions": {"9": 1}}',
+    '[]',
+    '{"modes": {"1": "rou',
+])
+@pytest.mark.parametrize("edit", [{}, {"color_by_difficulty": [9]}])
+def test_a_damaged_course_modes_line_is_stale(built, record, edit):
+    # Every shape is stale whatever the config lists: some shapes only fail
+    # once a color list is looked up in them.
+    config = dict(CONFIG, **edit)
+    _save_signature(built, trails_sidecar(config, built) + "\ntrails-course-modes=" + record)
+    assert _trails_needs_refetch(built, config) == (True, COURSE_MODE_CHANGED)
+
+
 def test_a_map_without_a_tagged_relation_keeps_its_sidecar_text(built):
     assert trails_sidecar(CONFIG, built, [], {"9": ["1"]}) == (
         _trails_fetch_fingerprint(CONFIG)

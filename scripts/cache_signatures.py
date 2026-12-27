@@ -192,6 +192,10 @@ def _course_modes_changed(stored, config):
         modes, expansions = record["modes"], record["expansions"]
     except (ValueError, KeyError, TypeError):
         return True  # A damaged line vouches for nothing
+    # Nor does one that parses into something else
+    if not (isinstance(modes, dict) and isinstance(expansions, dict)
+            and all(isinstance(children, list) for children in expansions.values())):
+        return True
     return modes != resolve_color_modes(config, modes, expansions)
 
 
