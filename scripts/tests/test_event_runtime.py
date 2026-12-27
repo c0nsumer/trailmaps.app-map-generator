@@ -209,6 +209,14 @@ def test_tapping_a_line_shows_its_name(seen):
     assert "popup-event-poi" in seen["linePopups"][0]["className"]
 
 
+def test_the_cursor_is_a_pointer_only_where_a_click_opens_a_card(seen):
+    assert seen["cursorOverLine"] == "pointer"
+    # Cleared, MapLibre's grab hand shows; held, its grabbing hand.
+    assert seen["cursorOverGround"] == ""
+    assert seen["cursorWhileHeld"] == ""
+    assert seen["cursorAfterRelease"] == "pointer"
+
+
 def test_a_shape_popup_closes_like_a_trail_popup(seen):
     assert seen["popupsAfterEscape"] == 0
     assert seen["popupsAfterGroundTap"] == 0

@@ -292,6 +292,28 @@ scenario("zones and lines", async () => {
   // Empty ground closes the card, as it does a trail's.
   r.popupsAfterGroundTap = (await tap(page, [LANE[0], 42.80005])).length;
 
+  // The mouse cursor over a line, over empty ground, and with the
+  // button held over the line (the start of a drag).
+  const hover = async (lngLat) => {
+    const at = await page.evaluate((c) => {
+      const box = map.getCanvas().getBoundingClientRect();
+      const p = map.project(c);
+      return [box.left + p.x, box.top + p.y];
+    }, lngLat);
+    await page.mouse.move(at[0] + 1, at[1] + 1);
+    await page.mouse.move(...at);
+    return page.evaluate(() => map.getCanvas().style.cursor);
+  };
+  r.cursorOverLine = await hover(LANE);
+  r.cursorOverGround = await hover([LANE[0], 42.80005]);
+  await hover(LANE);
+  await page.mouse.down();
+  r.cursorWhileHeld = await hover(LANE);
+  await page.mouse.up();
+  r.cursorAfterRelease = await hover(LANE);
+  await page.keyboard.press("Escape");
+  await settled(page);
+
   const paint = () => page.evaluate((ids) => ({
     ids: ids.filter((id) => map.getLayer(id)),
     line: JSON.stringify(map.getPaintProperty("event-line", "line-color")),

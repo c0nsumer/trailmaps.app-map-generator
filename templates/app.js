@@ -15342,10 +15342,25 @@ function setupInteractions() {
     // Desktop cursor: there are no line layers to hover, so the cursor
     // asks the layer where the lanes are. queryLane walks the built
     // layout (the culled area), cheap enough per mousemove.
+    // The same question the click handler asks, so the pointer shows
+    // exactly where a click opens a card: a lane, or an event zone or
+    // line with something to say. Everywhere else, and while a button
+    // is held (a press may become a drag), the inline cursor is cleared
+    // so MapLibre's own grab and grabbing hands show through. The
+    // release is heard on the window because a drag can end off the map.
+    const clickableAt = (point) => {
+        if (!laneLayer) return false;
+        if (laneLayer.queryLane(point, 4)) return true;
+        return !!(CONFIG.hasEventShapes && eventShapeAt(point, 4));
+    };
+    let mouseHeld = false;
+    map.on("mousedown", () => {
+        mouseHeld = true;
+        map.getCanvas().style.cursor = "";
+    });
+    window.addEventListener("mouseup", () => { mouseHeld = false; });
     map.on("mousemove", (e) => {
-        if (!laneLayer) return;
-        map.getCanvas().style.cursor =
-            laneLayer.queryLane(e.point, 4) ? "pointer" : "";
+        map.getCanvas().style.cursor = !mouseHeld && clickableAt(e.point) ? "pointer" : "";
     });
 
     // A press that lands while the rider's own gesture still moves the
