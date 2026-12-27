@@ -495,3 +495,26 @@ def test_way_facts_name_a_hidden_scheduled_parent(seen):
     assert g["scheduled"] == expected
     del expected["Field Crossing"]  # hidden along with the Short Course
     assert g["scheduledCourseOnly"] == expected
+
+
+def test_the_example_course_has_arrows_both_ways(seen):
+    g = seen["courseArrows"]
+    # The plugin warns when it turns a ride down, and would then draw none.
+    assert g["console"] == [] and g["chevrons"] == []
+    assert g["row"] == {
+        "shown": True, "on": True,
+        "help": "Shown on one-way trails and along routes with a set direction."}
+    assert g["on"] > 0 and g["off"] == 0 and g["onAgain"] == g["on"]
+    # The plugin gives a reversible trail no direction; the app does.
+    assert g["withReversible"] > g["on"]
+
+
+def test_arrows_narrow_to_a_highlighted_rating(seen):
+    g = seen["ratingArrows"]
+    assert g["console"] == []
+    assert g["row"]["help"] == (
+        "Shown on one-way trails and along routes with a set direction. Some reverse by day.")
+    assert 0 < g["rating"] < g["all"] and 0 < g["course"] < g["all"]
+    # A route with no direction has nothing to show.
+    assert g["undirected"] == 0
+    assert g["cleared"] == g["all"]

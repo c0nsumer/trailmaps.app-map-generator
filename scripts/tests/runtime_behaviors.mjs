@@ -10,6 +10,10 @@
 
 import { chromium } from "playwright-core";
 
+import {
+  arrowsAt, arrowsRow, chevronLayers, drawnArrows, flipArrowsRow, lanesBuilt, unforceArrows,
+} from "./lane_arrows.mjs";
+
 const [url, executablePath] = process.argv.slice(2);
 
 let browser;
@@ -478,7 +482,7 @@ group("ground", async () => {
   return r;
 });
 
-// ---- The stack around the lanes, with and without the one-way arrows --
+// ---- The stack around the lanes ---------------------------------------
 // The example map clips no relation, so it has no continuation arrows.
 // They are part of the stack, so this group gives the map one clipped
 // end, at a vertex of one of its own trails.
@@ -504,6 +508,14 @@ async function withClipEndpoint(page) {
   });
 }
 
+// Puts the lanes back in the way a WebGL context restore does.
+const rebuildLanes = () => {
+  map.removeLayer(LANE_LAYER_ID);
+  laneLayer = null;
+  laneSwapPending = true;
+  addLaneLayer();
+};
+
 group("laneStack", async () => {
   const { context, page, errors } = await open({
     prepare: withClipEndpoint, colorScheme: "light",
@@ -517,18 +529,9 @@ group("laneStack", async () => {
     return order();
   };
   const r = { boot: await order(), schemeSwitch: await scheme("dark") };
-  // The lanes go back in the way a WebGL context restore puts them.
-  await page.evaluate(() => {
-    for (const id of ["decor-chevron-fwd", "decor-chevron-rev"]) {
-      if (map.getLayer(id)) map.removeLayer(id);
-    }
-    map.removeLayer(LANE_LAYER_ID);
-    laneLayer = null;
-    laneSwapPending = true;
-    addLaneLayer();
-  });
-  r.withoutChevrons = await order();
-  r.withoutChevronsSchemeSwitch = await scheme("light");
+  await page.evaluate(rebuildLanes);
+  r.rebuilt = await order();
+  r.rebuiltSchemeSwitch = await scheme("light");
   r.errors = errors;
   await context.close();
   return r;
@@ -539,6 +542,92 @@ group("wayFacts", async () => {
   const r = await page.evaluate(() => ({
     schedules: Object.keys(CONFIG.directionSchedules),
     scheduled: laneGraph.edges.map((e) => e.properties.sched_routes ?? null),
+  }));
+  r.errors = errors;
+  await context.close();
+  return r;
+});
+
+// ---- The direction arrows on the lanes -------------------------------
+// One-way trails, some of them shared, around the south trailhead.
+const ONE_WAY_VIEW = [[-83.1705, 42.8015], 16];
+const SHARING_ROUTE = "2363202";
+
+group("laneArrows", async () => {
+  const { context, page, errors } = await open({ prepare: unforceArrows, colorScheme: "light" });
+  const r = { chevrons: await chevronLayers(page), row: await arrowsRow(page) };
+  r.on = await arrowsAt(page, ...ONE_WAY_VIEW);
+  await flipArrowsRow(page);
+  r.off = await drawnArrows(page);
+  await page.evaluate(rebuildLanes);
+  await lanesBuilt(page);
+  r.rebuiltOff = await drawnArrows(page);
+  await flipArrowsRow(page);
+  r.onAgain = await drawnArrows(page);
+  // The jump, in the same task, ends the camera's flight to the route
+  // before it starts, so both counts are of one view.
+  await page.evaluate(([id, [center, zoom]]) => {
+    highlightRoute(id);
+    map.jumpTo({ center, zoom });
+  }, [SHARING_ROUTE, ONE_WAY_VIEW]);
+  r.highlighted = await drawnArrows(page);
+  await page.evaluate(() => clearHighlight());
+  r.cleared = await drawnArrows(page);
+  await page.evaluate(rebuildLanes);
+  await lanesBuilt(page);
+  r.rebuilt = await drawnArrows(page);
+  // A write that storage refuses (private browsing, a full quota) must
+  // not leave the row saying one thing and the map another.
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("full"); }; });
+  await flipArrowsRow(page);
+  r.offUnsaved = await drawnArrows(page);
+  r.errors = errors;
+  await context.close();
+  return r;
+});
+
+group("arrowState", async () => {
+  const { context, page, errors } = await open({ colorScheme: "light" });
+  const r = { row: await arrowsRow(page) };
+  // What reaches the plugin, beside what the app would hand it.
+  await page.evaluate(() => {
+    window.__set = [];
+    const setArrows = laneLayer.setArrows.bind(laneLayer);
+    laneLayer.setArrows = (options) => { window.__set.push(options); setArrows(options); };
+  });
+  const options = () => page.evaluate(() => laneArrowOptions());
+  r.light = await options();
+  await page.evaluate(() => showColorScheme("dark"));
+  r.dark = await options();
+  r.handedOver = await page.evaluate(() => window.__set.at(-1) ?? null);
+  Object.assign(r, await page.evaluate(() => {
+    const ask = (oneway, scheduled = "7") => laneDirectionFor(
+      { properties: { oneway, sched_routes: scheduled } }, "1", 0) ?? null;
+    const all = () => ({
+      yes: ask("yes"), reversible: ask("reversible"), none: ask(""), no: ask("no"),
+      second: ask("yes", "5,7"), other: ask("reversible", "77"), unscheduled: ask("yes", ""),
+    });
+    const saved = reverseRoutesToday;
+    reverseRoutesToday = new Set();
+    const ordinary = all();
+    reverseRoutesToday = new Set(["7"]);
+    const reversed = all();
+    reverseRoutesToday = saved;
+    // The day tick, over a schedule that reverses every day.
+    let handed = [];
+    const setLaneDirection = laneLayer.setLaneDirection.bind(laneLayer);
+    laneLayer.setLaneDirection = (fn) => { handed.push(fn === laneDirectionFor); setLaneDirection(fn); };
+    CONFIG.directionSchedules = { 7: { reverse_days: ["even_days", "odd_days"] } };
+    recheckReverseRoutes();
+    recheckReverseRoutes();
+    const tick = { handed, today: [...reverseRoutesToday] };
+    const layer = laneLayer;
+    laneLayer = null;
+    CONFIG.directionSchedules = {};
+    recheckReverseRoutes();
+    tick.withoutLanes = [...reverseRoutesToday];
+    laneLayer = layer;
+    return { ordinary, reversed, tick };
   }));
   r.errors = errors;
   await context.close();

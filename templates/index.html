@@ -647,16 +647,16 @@
                         </div>
                     </div>
 
-                    <!-- Direction arrows - controls visibility of the
-                         decor-chevron-fwd / decor-chevron-rev MapLibre
-                         layers (chevrons placed along one-way /
-                         reversible trails). Hidden
-                         entirely when the build emitted no arrows
-                         (set by app.js after the layer renders). -->
+                    <!-- Direction arrows - turns the arrows the lane
+                         layer draws on and off (one-way and reversible
+                         trails, and routes with a set direction). Hidden
+                         entirely when the map has no arrows (set by
+                         app.js at boot). -->
                     <div class="opt-row opt-toggle-row hidden" id="toggle-direction-arrows" data-poi="direction_arrows" data-on="true">
                         <span class="layer-swatch direction-arrows-swatch" aria-hidden="true">
-                            <!-- Arrow path pixel-matched to the on-map
-                                 drawArrow() canvas shape (see app.js).
+                            <!-- Arrow path pixel-matched to the
+                                 drawArrow() canvas shape (see app.js),
+                                 the shape of the on-map arrows.
                                  Coordinates are drawArrow's tip=0.94,
                                  back=0.14, notch=0.32, half=0.42
                                  multipliers applied at size=22, then
@@ -672,9 +672,10 @@
                             </svg>
                         </span>
                         <!-- Two-line text cell: the row name plus what the
-                             chevrons actually mean. "Direction Arrows"
+                             arrows actually mean. "Direction Arrows"
                              names the control but never says "one-way",
                              which is the thing a rider needs to know. app.js
+                             rewords it for a map with a directed route, and
                              appends the day-alternation clause when this map
                              has a direction_schedule. -->
                         <span class="opt-toggle-row-text">

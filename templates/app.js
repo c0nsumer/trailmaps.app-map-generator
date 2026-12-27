@@ -110,21 +110,20 @@ const MAP_PAINT_TOKENS = {
     light: {
         labelText:  "#1a1a1a",
         // Halo doubles as a knockout mask where a name crosses a
-        // one-way chevron glyph (chevrons are ignore-placement, so
-        // overlap is expected): opaque + 3 px wide (see the
-        // text-halo-width on every trail/route label layer) makes
-        // the text read in a clean pocket with the glyph passing
+        // direction arrow (the lanes plugin draws those with no
+        // collision box, so overlap is expected): opaque + 3 px wide
+        // (see the text-halo-width on every trail/route label layer)
+        // makes the text read in a clean pocket with the arrow passing
         // behind, no collision management involved.
         //
         // Fully opaque: any residual bleed is invisible indoors but is
         // exactly what fails in bright sun, and opaque keeps the
         // knockout pocket clean.
         labelHalo:  "#ffffff",
-        // One-way chevron glyph image IDs (forward / reverse, per
-        // scheme); registered by registerChevronPatterns, swapped via
-        // setLayoutProperty icon-image on the decor-chevron-* layers.
-        chevronFwd: "chevron-fwd-light-bg",
-        chevronRev: "chevron-rev-light-bg",
+        // Direction arrows on the lanes (laneArrowOptions), and the
+        // popup's one-way icon.
+        laneArrow:     "#000000",
+        laneArrowHalo: "rgba(255,255,255,0.9)",
         // Hillshade, bright highlight + dark shadow give classic
         // "lit-from-NW" 3D shading on a light basemap. The dark
         // scheme below uses a much subtler highlight; a bright one
@@ -175,8 +174,8 @@ const MAP_PAINT_TOKENS = {
         labelText:  "#f0f0f0",
         // Opaque for the same reasons as light.
         labelHalo:  "#000000",
-        chevronFwd: "chevron-fwd-dark-bg",
-        chevronRev: "chevron-rev-dark-bg",
+        laneArrow:     "#ffffff",
+        laneArrowHalo: "rgba(0,0,0,0.7)",
         // A near-black shadow deepens valleys BELOW the dark basemap
         // so topography reads. The highlight is kept at low alpha
         // (~18%): a subtle lift on the lit slopes without the bright
@@ -1085,17 +1084,14 @@ function applyMapPaintForScheme(scheme) {
     // updateClipArrowsDim; without it the arrow edges would freeze at
     // the build-time scheme.
     updateClipArrowsDim();
-    // The lane casing is one color on the lane layer, not a layer per
-    // route, so it is swapped through the layer's setter.
-    if (laneLayer) laneLayer.setCasingColor(laneCasingColor());
+    // The lane casing and the direction arrows belong to the lane layer,
+    // so their colors are swapped through its setters.
+    if (laneLayer) {
+        laneLayer.setCasingColor(laneCasingColor());
+        laneLayer.setArrows(laneArrowOptions());
+    }
     // A highlight lives inside the lane layer (syncLaneHighlight) and
     // has no scheme-dependent color.
-    if (map.getLayer("decor-chevron-fwd")) {
-        map.setLayoutProperty("decor-chevron-fwd", "icon-image", t.chevronFwd);
-    }
-    if (map.getLayer("decor-chevron-rev")) {
-        map.setLayoutProperty("decor-chevron-rev", "icon-image", t.chevronRev);
-    }
     if (map.getLayer("hillshade")) {
         map.setPaintProperty("hillshade", "hillshade-shadow-color", t.hillshadeShadow);
         map.setPaintProperty("hillshade", "hillshade-highlight-color", t.hillshadeHighlight);
@@ -1576,7 +1572,7 @@ function drawDifficultyShape(ctx, size, rating) {
     }
 }
 
-// Canvas glyphs (difficulty icons, chevrons) draw at 4x for crisp
+// Canvas glyphs (difficulty icons, the one-way icon) draw at 4x for crisp
 // rendering at all zoom levels; the map images and the popup data URLs
 // share one render each, so the two cannot drift apart.
 const GLYPH_PIXEL_RATIO = 4;
@@ -1873,12 +1869,10 @@ function difficultyToggleOn() {
 const WEEKDAY_NAMES = ["sunday", "monday", "tuesday", "wednesday",
                       "thursday", "friday", "saturday"];
 
-// Solid notched arrowhead, drawn in canvas like the difficulty
-// icons so we control color, weight, and halo. This is the one-way
-// chevron glyph (see registerChevronPatterns below); it points RIGHT
-// (positive-X), which `symbol-placement: line` +
-// `icon-rotation-alignment: map` aligns with the line's digitization
-// direction. Reversed-today ways use the mirrored variant.
+// Solid notched arrowhead pointing right, drawn in canvas like the
+// difficulty icons so we control color, weight, and halo. The popup's
+// one-way icon; the lanes plugin draws the same shape on the map (its
+// default arrow, see laneArrowOptions).
 function drawArrow(ctx, size, fillColor, haloColor) {
     const cy    = size / 2;
     const tip   = size * 0.94;   // tip x
@@ -1908,85 +1902,59 @@ function drawArrow(ctx, size, fillColor, haloColor) {
     ctx.fill();
 }
 
-// ---- One-way chevron line decoration ----
-// One-way travel direction rendered as repeating glyphs along the
-// corridor centerline, not as JS-placed points: compute-once point placement fights
-// screen-space reality as the zoom changes.
-//
-// Rendered as line-placed SYMBOLS, not line-pattern: the pattern
-// shader pins tile height to screen-space line width but
-// parameterizes the along-line axis in tile units (pattern_size.x
-// is divided by tileZoomRatio), so a rigid glyph stretches up to 2×
-// with fractional zoom between tile cuts - fine for dashes,
-// shape-destroying for arrowheads. Symbols render pixel-rigid at
-// every zoom and rotate to the local line direction. With
-// icon-allow-overlap + icon-ignore-placement they are collision-
-// inert (never shed, never shift others): pure paint.
-//
-// Appearance knobs:
-// Spacing: eye-tuned on the dev builds; 60 read as slightly too
-// frequent. Constant at every zoom (symbol-spacing is screen px);
-// a zoom ramp is possible here if close-in ever wants sparser.
-const CHEVRON_SPACING_PX = 80;   // symbol-spacing between glyphs
-const CHEVRON_ICON_W = 20;       // icon canvas; small margin keeps
-const CHEVRON_ICON_H = 16;       // the halo unclipped at the tip
+// The icon canvas; the small margin keeps the halo unclipped at the tip.
+const CHEVRON_ICON_W = 20;
+const CHEVRON_ICON_H = 16;
 
-// The glyph: drawArrow's solid notched arrowhead, centered in the
-// icon canvas (surplus width is transparent margin; on-screen spacing
-// is symbol-spacing on the layers, not the canvas). A FILLED shape
-// reads solidly at 8-14 drawn px where thin strokes go noisy.
-function drawChevronTile(ctx, w, h, fill, halo, reverse) {
-    ctx.save();
-    if (reverse) {
-        ctx.translate(w, 0);
-        ctx.scale(-1, 1);
-    }
-    // drawArrow renders into an h×h box pointing +x; center it.
-    ctx.translate((w - h) / 2, 0);
-    drawArrow(ctx, h, fill, halo);
-    ctx.restore();
+// drawArrow renders into a square box; this centers it in the canvas.
+function chevronCanvas(fill, halo) {
+    return glyphCanvas(CHEVRON_ICON_W, CHEVRON_ICON_H, (ctx) => {
+        ctx.translate((CHEVRON_ICON_W - CHEVRON_ICON_H) / 2, 0);
+        drawArrow(ctx, CHEVRON_ICON_H, fill, halo);
+    });
 }
 
-// Four glyph variants: {light,dark} basemap × {forward,reverse}.
-// Forward points +x; symbol-placement:line with
-// icon-rotation-alignment:map lays the icon's +x axis along the
-// line's digitization direction, so +x = OSM travel direction.
-// Reverse is the mirror image, selected per feature by the rev
-// layer's filter (routes reversed today); a mirror (not a 180°
-// rotate) keeps an asymmetric glyph on a consistent side of the line.
-const CHEVRON_VARIANTS = [
-    { id: "chevron-fwd-light-bg", fill: "#000000",
-      halo: "rgba(255,255,255,0.9)", reverse: false },
-    { id: "chevron-rev-light-bg", fill: "#000000",
-      halo: "rgba(255,255,255,0.9)", reverse: true },
-    { id: "chevron-fwd-dark-bg",  fill: "#ffffff",
-      halo: "rgba(0,0,0,0.7)",  reverse: false },
-    { id: "chevron-rev-dark-bg",  fill: "#ffffff",
-      halo: "rgba(0,0,0,0.7)",  reverse: true },
-];
+// ---- Direction arrows on the lanes ----
+// The lanes plugin draws the arrows, on the lanes as they are laid out.
+// A trail tagged one-way gets one neutral row for its bundle, since
+// one-way is a fact about the trail and not about a route. A directed
+// route (its relation is tagged oneway=yes) gets arrows in the color of
+// its own lane, for the order it is ridden in.
+//
+// 60 px between arrows read as slightly too frequent on the dev builds.
+const LANE_ARROW_SPACING_PX = 80;
 
-function chevronCanvas(fill, halo, reverse) {
-    return glyphCanvas(CHEVRON_ICON_W, CHEVRON_ICON_H,
-        (ctx) => drawChevronTile(ctx, CHEVRON_ICON_W, CHEVRON_ICON_H, fill, halo, reverse));
+// The plugin's arrow options for the scheme and the Direction Arrows
+// choice in force; null draws none.
+function laneArrowOptions() {
+    if (!directionArrowsToggleOn()) return null;
+    const { laneArrow: color, laneArrowHalo: haloColor } = mapPaintTokens();
+    return {
+        path: { color, haloColor },
+        route: { color: "lane", haloColor },
+        spacing: LANE_ARROW_SPACING_PX,
+    };
 }
 
-function registerChevronPatterns() {
-    for (const v of CHEVRON_VARIANTS) {
-        if (map.hasImage(v.id)) continue;
-        const canvas = chevronCanvas(v.fill, v.halo, v.reverse);
-        map.addImage(v.id, {
-            width: canvas.width,
-            height: canvas.height,
-            data: canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data,
-        }, { pixelRatio: GLYPH_PIXEL_RATIO });
-    }
+// Which way a lane's arrows point, along (1) or against (-1) its way's
+// coordinates; undefined leaves it to the way's one-way tag. The plugin
+// gives a reversible way no direction, so it gets one every day. Any
+// scheduled parent turns the way, also a hidden one: the trail runs the
+// other way today whichever of its routes are drawn. The plugin never
+// asks about a directed route's lane, which keeps its riding order.
+// The parameters are the plugin's (LaneDirection).
+function laneDirectionFor(edge, _route, _direction) {
+    const { oneway, sched_routes: scheduled } = edge.properties;
+    if (oneway !== "yes" && oneway !== "reversible") return undefined;
+    if ((scheduled || "").split(",").some((id) => reverseRoutesToday.has(id))) return -1;
+    return oneway === "reversible" ? 1 : undefined;
 }
 
 // ---- Glyph data-URLs ----
 // The trail popup, the key strips, the lists, and the exposure markers
 // embed the same canvas-drawn glyphs the map uses (difficulty symbol,
-// one-way chevron, exposure callout), rendered to data-URL <img>
-// sources so they are pixel-identical to the on-map decorations.
+// one-way arrow, exposure callout), rendered to data-URL <img>
+// sources so they match the on-map decorations.
 // Cached per symbol / color scheme so repeated renders don't
 // re-rasterize.
 const _iconUrlCache = {};
@@ -2316,15 +2284,14 @@ function buildExposureKey() {
 }
 
 function chevronIconDataUrl() {
-    // Forward-pointing only: a popup has no line direction to align
-    // with, the chevron just brands the row as "direction arrow".
-    // Fill/halo are the on-map forward chevron's for this scheme.
+    // A popup has no line direction to align with; the arrow just
+    // brands the row as "direction arrow". Fill/halo are the on-map
+    // one-way arrow's for this scheme.
     const scheme = currentColorScheme();
     const key = `chevron-${scheme}`;
     if (!_iconUrlCache[key]) {
-        const id = mapPaintTokens(scheme).chevronFwd;
-        const v = CHEVRON_VARIANTS.find((c) => c.id === id);
-        _iconUrlCache[key] = chevronCanvas(v.fill, v.halo, false).toDataURL();
+        const t = mapPaintTokens(scheme);
+        _iconUrlCache[key] = chevronCanvas(t.laneArrow, t.laneArrowHalo).toDataURL();
     }
     return _iconUrlCache[key];
 }
@@ -2348,10 +2315,18 @@ function todaysReverseRoutes() {
     return out;
 }
 
-// Recomputed on day-tick (see setInterval in setupFloatingChrome); a
-// change swaps ways between the fwd/rev chevron layers via
-// updateChevronFilters().
 let reverseRoutesToday = todaysReverseRoutes();
+
+// Run on a timer (setupFloatingChrome), for a map left open past
+// midnight. Handing the plugin the same function makes it ask again for
+// every lane.
+function recheckReverseRoutes() {
+    const next = todaysReverseRoutes();
+    if (next.size === reverseRoutesToday.size
+        && [...next].every((id) => reverseRoutesToday.has(id))) return;
+    reverseRoutesToday = next;
+    if (laneLayer) laneLayer.setLaneDirection(laneDirectionFor);
+}
 
 // ============================================================
 // Decoration system, placed in JS. MapLibre places line symbols PER
@@ -2363,10 +2338,8 @@ let reverseRoutesToday = todaysReverseRoutes();
 // sidesteps the entire collision pipeline, the layout we compute is
 // exactly what the user sees. Trail and route names are pre-clipped
 // line features instead, so the text follows the trail curve, with
-// per-tile label-vs-label collision. (One-way direction is the
-// exception: the decor-chevron-* layers render it as line-placed,
-// collision-inert symbols where per-tile anchoring is fine, a lone
-// glyph row has nothing to align WITH.)
+// per-tile label-vs-label collision. (Direction arrows are not part of
+// this system: the lanes plugin draws them, see laneArrowOptions.)
 //
 // One source (`trail-decorations`), kinds trail_name / route_name /
 // diamond (+ the *_label_pt point labels), each with `min_zoom` for
@@ -2841,7 +2814,7 @@ const DECOR_OVERVIEW_SPACING_M =
     DECOR_TARGET_SPACING_PX * decorMetersPerPixel(MIN_ZOOM);
 
 // Zoom at which the curve-following on-path labels become ELIGIBLE
-// (their minzoom). The one-way chevrons are collision-inert, so the
+// (their minzoom). The direction arrows are collision-inert, so the
 // only contention at 14 is the sparse diamond field. Starting there
 // leaves no z13-15 band with trails on screen and no name anywhere:
 // on-path names cover it, and the overview point label hands off at
@@ -2997,7 +2970,7 @@ function chooseOnPathLabelPoint(way, placed, radiusM) {
 }
 
 // The color_key a decoration carries on a map with rating lanes, for
-// the labels, diamonds and chevrons a rating highlight keeps bright
+// the labels and diamonds a rating highlight keeps bright
 // (ratingIdentityMatch); nothing on a map without them.
 function colorKeyProp(way) {
     return way.colorKey != null ? { color_key: way.colorKey } : {};
@@ -3039,9 +3012,8 @@ function diamondRadius(way) {
 //   Pass 3: density ladder: one diamond sweep per zoom rung (see
 //              DECOR_LADDER), coarse to fine
 // Each rung's candidates are deconflicted against everything already
-// placed, including obstacle markers gathered up front. (One-way
-// direction is NOT placed here anymore; the decor-chevron-* line
-// symbol layers own it.)
+// placed, including obstacle markers gathered up front. (Direction
+// arrows are not placed here; the lanes plugin draws them.)
 // Event mode restricts route-name labels to the featured route(s) so
 // the muted background network never labels itself. Other routes maps
 // label every route, so this gate is a no-op there. Mirrors the
@@ -3301,8 +3273,7 @@ function updateDecorationsSource() {
 // Add the decor layers (trail-name, route-name, diamond, plus the
 // -pt point variants), kind-filtered with a tier gate
 // (`min_zoom <= zoom`) so density grows with zoom. Direction arrows
-// are NOT decoration points - they live on the separate
-// decor-chevron-* line-symbol layers.
+// are NOT decoration points - the lanes plugin draws them.
 //
 // Icons (diamond) use `icon-allow-overlap: true` because their
 // positions were already deconflicted in computeDecorations and we
@@ -3448,22 +3419,28 @@ function addDecorationLayers() {
     map.addLayer(decorPointLabelLayer("decor-trail-name-pt", KIND.TRAIL_LABEL_PT, "trails"));
 }
 
+// The Direction Arrows choice made on this page, null until one is. Read
+// before the stored one, since storage can refuse the write (private
+// browsing, a full quota) and the row must still work.
+let directionArrowsChoice = null;
+
 function directionArrowsToggleOn() {
     // Curator-suppressed: when CONFIG.showDirectionArrows is false,
-    // the chevron layers are force-hidden and the toggle row is
-    // hidden in setupFloatingChrome. Wins over forced_visible (the
+    // no arrows are drawn and the toggle row is hidden in
+    // setupFloatingChrome. Wins over forced_visible (the
     // "show" gate is the outer envelope; force-on only applies when
     // arrows are shown at
     // all). Use for aesthetic maps that should never display
     // directional indicators regardless of OSM tagging.
     if (CONFIG.showDirectionArrows === false) return false;
     // Curator-forced visibility: when "direction_arrows" is in
-    // CONFIG.forcedVisible, the layer is always visible regardless
+    // CONFIG.forcedVisible, the arrows are always drawn regardless
     // of LS / default. The toggle row is hidden in
     // setupFloatingChrome so the rider never sees an off control.
     // Use for safety-critical maps where wrong-way travel on
     // directional flow trails would be dangerous.
     if (isForcedVisible("direction_arrows")) return true;
+    if (directionArrowsChoice !== null) return directionArrowsChoice;
     return LS.get("mtb.directionArrows", isDefaultVisible("direction_arrows")) === true;
 }
 
@@ -3484,47 +3461,14 @@ function buildDecorFilter(kind) {
         ["in", highlight.key, ["get", "shared_routes"]]];
 }
 
-// Build the filter for one chevron layer. `rev` selects ways whose
-// travel direction is flipped today: any sharing route present in
-// reverseRoutesToday. ANDed on
-// top: canonical ownership (exactly one chevron row per physical
-// way, stamped by computeTrailsSourceData so it tracks visibility
-// changes), oneway membership, and the same highlight narrowing
-// buildDecorFilter applies to icons.
-function buildChevronFilter(rev) {
-    const sharedOf = ["coalesce", ["get", "shared_routes"], ["literal", []]];
-    const f = ["all",
-        ["==", ["get", "chevron_owner"], true],
-        ["match", ["get", "oneway"], ["yes", "reversible"], true, false],
-    ];
-    const ids = [...reverseRoutesToday];
-    // A feature is reversed-today when its own route or any sharing
-    // route is in today's reverse set (shared_routes may be absent on
-    // solo ways, hence the coalesce + explicit route_id check).
-    const revExpr = ids.length
-        ? ["any", ...ids.map((id) => ["any",
-            ["==", ["get", "route_id"], id],
-            ["in", id, sharedOf]])]
-        : false;
-    f.push(rev ? revExpr : ["!", revExpr]);
-    if (highlight != null) {
-        if (highlight.kind === "rating") {
-            f.push(ratingIdentityMatch());
-        } else {
-            f.push(["any",
-                ["==", ["get", "route_id"], highlight.key],
-                ["in", highlight.key, sharedOf]]);
-        }
-    }
-    return f;
-}
-
 // Marks the top of the lanes' part of the stack: the event shapes, the
-// lanes and the continuation arrows insert under it, and the one-way
-// chevrons and every label sit over it. It draws nothing. It is a
-// layer of its own because which arrow and label layers exist differs
-// from map to map, and an anchor that is missing puts the lanes on top
-// of every name without an error.
+// lanes (the direction arrows are drawn in them) and the continuation
+// arrows insert under it, and the trail, route and POI labels sit over
+// it. The basemap's own labels stay below the lanes
+// (promoteBasemapLabels). It draws nothing. It is a layer of its own
+// because which label layers exist differs from map to map, and an
+// anchor that is missing puts the lanes on top of every name without an
+// error.
 function addLaneStackTop() {
     if (map.getLayer(LANE_STACK_TOP_ID)) return;
     map.addLayer({
@@ -3532,52 +3476,6 @@ function addLaneStackTop() {
         type: "background",
         layout: { "visibility": "none" },
     });
-}
-
-// One-way chevron layers. Two
-// symbol layers, forward and reverse-today (mirror-image glyphs);
-// day-tick and highlight changes rebuild the filters via
-// updateChevronFilters. Called from loadTrails after the
-// casings/fills and BEFORE the per-route trail-label-<id> loop, so
-// chevrons sit above every line but under every text layer (the
-// decor label/diamond layers are added later still). allow-overlap
-// + ignore-placement make them collision-inert: every glyph draws,
-// none registers, so labels/diamonds are unaffected.
-function addChevronLayers() {
-    if (map.getLayer("decor-chevron-fwd")) return;
-    const t = mapPaintTokens();
-    for (const [id, rev] of [["decor-chevron-fwd", false],
-                             ["decor-chevron-rev", true]]) {
-        map.addLayer({
-            id,
-            type: "symbol",
-            // Always the trail's own line, which on a shared corridor
-            // is the center of the bundle. One-way is
-            // a fact about the trail, not about a route, so one row of
-            // glyphs down the middle says what is true, and a
-            // centerline is the same at every zoom. Riding one lane
-            // instead (tried first) put the glyphs on
-            // geometry laid out in pixels for one zoom: through a wheel
-            // zoom they slid a lane or two off the bundle on every
-            // shared corridor and jumped back once JS re-tiled them.
-            source: "trails",
-            filter: buildChevronFilter(rev),
-            layout: {
-                "symbol-placement": "line",
-                "symbol-spacing": CHEVRON_SPACING_PX,
-                "icon-image": rev ? t.chevronRev : t.chevronFwd,
-                // Glyph drawn height = CHEVRON_ICON_H × this ramp
-                // (16 px canvas → ~8 px at z12, ~14 px at z18).
-                "icon-size": ["interpolate", ["linear"], ["zoom"],
-                    12, 0.5, 14, 0.65, 18, 0.9],
-                "icon-rotation-alignment": "map",
-                "icon-allow-overlap": true,
-                "icon-ignore-placement": true,
-                "visibility": directionArrowsToggleOn()
-                    ? "visible" : "none",
-            },
-        });
-    }
 }
 
 // ---- Basemap labels under the routes ----
@@ -3629,7 +3527,7 @@ function addLabelBlockLayer() {
         id: LABEL_BLOCK_LAYER,
         type: "symbol",
         source: "trails",
-        // One row per drawn way: the chevron owner is the one copy of
+        // One row per drawn way: its chevron_owner is the one copy of
         // a shared way among the visible routes, and a way no visible
         // route draws has none, so a hidden or off-season route blocks
         // nothing.
@@ -3667,22 +3565,17 @@ function placeLabelBlock(basemapSymbolIds) {
     map.moveLayer(LABEL_BLOCK_LAYER, order[at + 1]);
 }
 
-function updateChevronFilters() {
-    if (!map.getLayer("decor-chevron-fwd")) return;
-    map.setFilter("decor-chevron-fwd", buildChevronFilter(false));
-    map.setFilter("decor-chevron-rev", buildChevronFilter(true));
-}
-
-// Refresh the diamond + arrow filters in response to highlight state
-// changes. Diamonds/arrows narrow hard (filtered out entirely outside
-// the highlight) since they'd otherwise punch through the tint on
-// other lines; name labels take the softer dim/bright treatment in
-// updateLabels() instead, they stay legible for wayfinding either way.
+// Refresh the diamond filter in response to highlight state changes.
+// Diamonds narrow hard (filtered out entirely outside the highlight)
+// since they'd otherwise punch through the tint on other lines. The
+// direction arrows narrow the same way, in the lanes plugin, through the
+// highlight syncLaneHighlight gives it. Name labels take the softer
+// dim/bright treatment in updateLabels() instead, they stay legible for
+// wayfinding either way.
 function updateDecorationsHighlight() {
     if (map.getLayer("decor-diamond")) {
         map.setFilter("decor-diamond", buildDecorFilter(KIND.DIAMOND));
     }
-    updateChevronFilters();
 }
 
 // ============================================================
@@ -7433,8 +7326,8 @@ function unratedSwatchModel() {
 // current visibility: its rating ("" when unrated) while any visible
 // parent is difficulty mode, else null (the way has no rating lane,
 // whatever route lanes it draws). Every difficulty parent agrees on
-// the key, since the rating is a way tag. For the layers built from
-// routesData (labels, chevrons), which must bucket a way exactly as
+// the key, since the rating is a way tag. For what is built from
+// routesData (the labels), which must bucket a way exactly as
 // laneFeaturesByMode does.
 function featureColorKey(props) {
     if (!wayParents(props).some((id) => visibleRoutes.has(id) && !isRouteMode(id))) return null;
@@ -8369,7 +8262,7 @@ async function loadTrails() {
 
     // The ways themselves, one feature per route per way. The lanes are
     // not drawn from this source (the lane layer has its own graph); the
-    // one-way chevrons are, down the center of the bundle.
+    // label blocker is (addLabelBlockLayer).
     map.addSource("trails", {
         type: "geojson",
         data: computeTrailsSourceData(),
@@ -8393,8 +8286,7 @@ async function loadTrails() {
     map.on("zoomend", refreshHereGlow);
 
     // Decoration source: difficulty symbols as pre-placed points,
-    // trail and route names as pre-clipped line features (direction
-    // chevrons live on their own line-symbol layers). Placement
+    // trail and route names as pre-clipped line features. Placement
     // decisions happen in JS at compute time, so the symbol layers can
     // render with `icon-allow-overlap: true` and skip MapLibre's
     // per-tile collision pipeline. See computeDecorations() for the
@@ -8494,7 +8386,7 @@ async function loadTrails() {
     if (map.getSource("clip-endpoints")) {
         // icon-size and icon-offset, one geometry for every arrow.
         // Clip-continuation arrows use the same arrowhead-with-notch
-        // shape as on-trail direction arrows (drawArrow in this file)
+        // shape as the direction arrows on the lanes (drawArrow's shape)
         // so the visual vocabulary stays consistent. The icon is a
         // signed-distance field (assets/extras/generate_clip_arrow.py)
         // whose 16 px arrowhead sits centered on a 40 px canvas with
@@ -8668,15 +8560,13 @@ async function loadTrails() {
         layout: { "line-cap": "round", "line-join": "round" },
     }, TAP_GLOW_LAYER);
 
-    // One-way chevron layers go here: above the lanes and every
-    // highlight line added before this point, below EVERY text layer
-    // (the per-route trail-label-<id> layers below, plus the decor
-    // label layers added in addDecorationLayers). Chevrons are
-    // ignore-placement so MapLibre will happily draw text and glyph
-    // in the same spot; drawing text on top keeps names readable and
-    // the halo makes the underlying chevron read as background.
+    // The anchor goes in here: above every highlight line added before
+    // this point, below EVERY trail and route text layer (the per-route
+    // trail-label-<id> layers below, plus the decor label layers added
+    // in addDecorationLayers). So the names draw over the direction
+    // arrows, which are part of the lanes, and their halo makes an arrow
+    // underneath read as background.
     addLaneStackTop();
-    addChevronLayers();
     addLabelBlockLayer();
 
     // Route-name labels, one layer per route so each follows its
@@ -8750,11 +8640,10 @@ async function loadTrails() {
     if (CONFIG.showDifficulty) {
         registerDifficultyIcons();
     }
-    registerChevronPatterns();
     addDecorationLayers();
     // Label layers are born with the scheme's tokens; this pass adds
-    // what creation does not set: the chevron icon-image, the lane
-    // casing, and updateLabels' highlight-aware dim split.
+    // what creation does not set: updateLabels' highlight-aware dim
+    // split.
     //
     // It also syncs the clip-arrow layers' visibility to the current
     // bucket-model state (updateClipArrowsDim) before we return.
@@ -8830,10 +8719,9 @@ function trailIdentityMatch() {
 }
 // A color key highlight: the feature's own way has that key. Only maps
 // with rating lanes have these highlights, and there every feature it
-// is asked about carries color_key: labels and diamonds from
-// colorKeyProp, chevrons from computeTrailsSourceData, each stamped per
-// visibility pass and false for a way with no visible difficulty-mode
-// parent.
+// is asked about carries color_key: labels and diamonds, from
+// colorKeyProp, stamped per visibility pass and false for a way with no
+// visible difficulty-mode parent.
 function ratingIdentityMatch() {
     return ["==", ["get", "color_key"], highlight.key];
 }
@@ -8962,9 +8850,8 @@ function smoothLineCached(geometry) {
 // (route-name labels on corridors, the tap lift, the tap popup, the
 // desktop cursor) reads the lane features and queryLane; a highlight
 // is the layer's own lift (syncLaneHighlight).
-// The "trails" source stays for the one-way chevrons, which ride the
-// center of the bundle on purpose (see addChevronLayers), and the
-// decorations keep their own placement pass. There is no other
+// The "trails" source stays for the label blocker (addLabelBlockLayer),
+// and the decorations keep their own placement pass. There is no other
 // renderer: init() refuses to start without the plugin's script, and
 // MapLibre refuses without WebGL2 (see showMapUnavailable).
 let laneLayer = null;        // LaneLayer, once the first ordering resolves
@@ -9375,6 +9262,8 @@ function addLaneLayer() {
         graph: laneGraph,
         sizes: laneStyleAt,
         casingColor: laneCasingColor(),
+        arrows: laneArrowOptions(),
+        laneDirection: laneDirectionFor,
         onBuild: onLaneBuild,
         // The plugin keeps a mesh while the zoom moves in by up to half
         // a level and stretches its dashes to match, unevenly near
@@ -9590,14 +9479,14 @@ function refreshLaneFeatures() {
 }
 
 // ============================================================
-// The "trails" source: chevron ownership per visibility state
+// The "trails" source: one owner per way, per visibility state
 // ============================================================
 // route_id -> rank, a natural sort over every configured route. The
 // rank decides which route's copy of a shared way OWNS it, for the
-// one-way chevron row (below) and for the decorations
-// (collectCanonicalWays). It is deliberately not the lane order: the
-// chevrons run down the center of the bundle, so nothing can see the
-// difference, and a fixed order keeps ownership deterministic.
+// label blocker (below) and for the decorations (collectCanonicalWays).
+// It is deliberately not the lane order: both ride the center of the
+// bundle, so nothing can see the difference, and a fixed order keeps
+// ownership deterministic.
 // CONFIG.routes is fixed for the page's life, so the rank is built
 // once; callers only read it.
 let _routeRank = null;
@@ -9618,14 +9507,12 @@ function wayLaneCount(visibleParents) {
 }
 
 // Data for the "trails" source. The lanes are not drawn from it; the
-// one-way chevron layers and the label blocker are, and they need
-// things done per visibility state: the line smoothed, one owner named
-// per way, and the way's lanes counted.
+// label blocker is, and it needs things done per visibility state: the
+// line smoothed, one owner named per way, and the way's lanes counted.
 function computeTrailsSourceData() {
     if (!routesData) return { type: "FeatureCollection", features: [] };
 
     const globalRank = routeRank();
-    const ratingLanes = hasRatingLanes();
     const features = routesData.features.map((f) => {
         const props = f.properties;
         const routeId = props.route_id;
@@ -9638,7 +9525,7 @@ function computeTrailsSourceData() {
 
         let geometry = f.geometry;
         // Chaikin corner-cutting on every line, solo or shared, so a
-        // chevron row does not change character where a corridor ends.
+        // row of boxes does not change character where a corridor ends.
         if (geometry.type === "LineString" && geometry.coordinates.length >= 3) {
             geometry = {
                 ...geometry,
@@ -9651,10 +9538,11 @@ function computeTrailsSourceData() {
             geometry: geometry,
             properties: {
                 ...props,
-                // Canonical-duplicate flag for the one-way chevron
-                // layers: shared ways appear once per route with
+                // Canonical-duplicate flag for the label blocker (the
+                // name is from the one-way chevron layers it was first
+                // made for): shared ways appear once per route with
                 // identical geometry, and exactly the lowest-ranked
-                // VISIBLE route's copy carries the chevron row (same
+                // VISIBLE route's copy carries the row of boxes (same
                 // rule collectCanonicalWays uses). This function
                 // reruns on every visibility change, so ownership
                 // follows route toggles. Hidden-route
@@ -9665,11 +9553,6 @@ function computeTrailsSourceData() {
                 // route-mode relation plus one rating lane, the rule
                 // laneFeaturesByMode builds the lanes by.
                 lanes: wayLaneCount(visibleShared),
-                // The way's rating lane key under the same visibility,
-                // for a rating highlight's chevron filter
-                // (ratingIdentityMatch); false when the way has no
-                // rating lane, as for the labels.
-                ...(ratingLanes && { color_key: featureColorKey(props) ?? false }),
             },
         };
     });
@@ -9935,9 +9818,10 @@ function updateTrailDisplay() {
 //   - The `dim-tint` wash switches on instantly over the basemap (not
 //     the lanes); the lane plugin dims the other lanes to the same
 //     strength (SCRIM_OPACITY).
-//   - Difficulty icons, one-way arrows, and clip-arrows narrow HARD to
-//     the highlighted route or rating only (filtered out elsewhere, so they
-//     don't punch through the tint on other lines).
+//   - Difficulty icons, direction arrows, and clip-arrows narrow HARD to
+//     the highlighted route or rating only (not drawn elsewhere, so they
+//     don't punch through the tint on other lines). The lane plugin
+//     narrows the direction arrows itself.
 //   - Name labels (route AND trail names, whichever labelMode is
 //     active) take a softer treatment in updateLabels(): the ones
 //     belonging to the highlight keep the normal scheme color,
@@ -14136,44 +14020,39 @@ function setupFloatingChrome() {
         difficultyBtn.classList.add("hidden");
     }
 
-    // Direction arrows, drives the decor-chevron-* MapLibre layers
-    // (chevron glyphs along one-way / reversible trails). Reveal
-    // the toggle row only when the trails data actually contains at
-    // least one oneway-tagged feature AND "direction_arrows" is not
-    // in `forced_visible`. When forced, the layers' initial
-    // visibility (set in addChevronLayers) is already on via
-    // directionArrowsToggleOn() reading CONFIG.forcedVisible, we
-    // just keep the toggle row hidden so the rider has no off
-    // affordance.
+    // Direction arrows, drawn by the lane layer. Reveal the toggle row
+    // only when the map has arrows to draw (a trail tagged one-way or a
+    // route with a set direction) AND "direction_arrows" is not in
+    // `forced_visible`. When forced, directionArrowsToggleOn() already
+    // answers yes from CONFIG.forcedVisible; we just keep the toggle
+    // row hidden so the rider has no off affordance.
     //
-    // The "has any oneway trails" decision is a build-time scan
+    // Whether there are arrows is a build-time scan
     // (CONFIG.hasOnewayTrails, populated by inject_config_into_template);
     // same wirePeekToggle pattern as Difficulty otherwise.
     const arrowsBtn = document.getElementById("toggle-direction-arrows");
     const arrowsShown = CONFIG.showDirectionArrows !== false;
     if (arrowsBtn && CONFIG.hasOnewayTrails && arrowsShown && !isForcedVisible("direction_arrows")) {
         arrowsBtn.classList.remove("hidden");
-        const applyChevronVisibility = (on) => {
-            for (const id of ["decor-chevron-fwd", "decor-chevron-rev"]) {
-                if (map.getLayer(id)) {
-                    map.setLayoutProperty(id, "visibility",
-                        on ? "visible" : "none");
-                }
-            }
-        };
         wirePeekToggle("toggle-direction-arrows", "mtb.directionArrows",
                 isDefaultVisible("direction_arrows"), (on) => {
-            applyChevronVisibility(on);
+            directionArrowsChoice = on;
+            if (laneLayer) laneLayer.setArrows(laneArrowOptions());
         }, "direction_arrows");
-        // The row's static help line says what the chevrons mean. Add
-        // the alternation clause only when this map actually schedules a
-        // reversal, matching the popup's "One-way (reverses by day)" wording
-        // rather than implying every map's directions can flip.
+        // The row's help line says what the arrows mean. Name the set
+        // directions only on a map with a directed route, whose arrows
+        // also run on two-way trails. Add the alternation clause only
+        // when this map actually schedules a reversal, matching the
+        // popup's "One-way (reverses by day)" wording rather than
+        // implying every map's directions can flip.
         const arrowsHelp = document.getElementById("direction-arrows-help");
-        if (arrowsHelp
-            && Object.keys(CONFIG.directionSchedules || {}).length) {
-            arrowsHelp.textContent =
-                "Shown on one-way trails. Some reverse by day.";
+        if (arrowsHelp) {
+            const directed = Object.values(CONFIG.routes).some((info) => info.directed);
+            const scheduled = Object.keys(CONFIG.directionSchedules || {}).length > 0;
+            arrowsHelp.textContent = (directed
+                ? "Shown on one-way trails and along routes with a set direction."
+                : "Shown on one-way trails.")
+                + (scheduled ? " Some reverse by day." : "");
         }
     } else if (arrowsBtn) {
         arrowsBtn.classList.add("hidden");
@@ -14339,19 +14218,9 @@ function setupFloatingChrome() {
     applyVisibilityChange(true);
 
     // ----- Day-of-week recheck for direction schedules -----
-    // The chevron layers encode reversal via their filters, so a
-    // flip in `reverseRoutesToday` just swaps ways between the fwd
-    // and rev layers; no decoration recompute is needed (nothing in
-    // computeDecorations is day-dependent anymore).
-    setInterval(() => {
-        const next = todaysReverseRoutes();
-        const changed = next.size !== reverseRoutesToday.size
-            || [...next].some((id) => !reverseRoutesToday.has(id));
-        if (changed) {
-            reverseRoutesToday = next;
-            updateChevronFilters();
-        }
-    }, 5 * 60 * 1000);
+    // Nothing computeDecorations places depends on the day, so only the
+    // lanes' arrows are asked again.
+    setInterval(recheckReverseRoutes, 5 * 60 * 1000);
 }
 
 // ============================================================
@@ -15838,7 +15707,7 @@ function placeClipArrowsAboveLanes() {
 }
 
 // Where the lane layer inserts: under the marker addLaneStackTop puts
-// below the one-way chevrons and the labels. The wash is no anchor, since
+// below the trail, route and POI labels. The wash is no anchor, since
 // it sits below the lanes (see promoteBasemapLabels).
 function laneLayerAnchor() {
     return map.getLayer(LANE_STACK_TOP_ID) ? LANE_STACK_TOP_ID : undefined;
@@ -16034,19 +15903,16 @@ function rebuildBasemapLayers() {
     suppressBasemapOnewayArrows();
     applyBasemapDrawnPathFilter();
 
-    // Re-register difficulty/chevron icons if lost during style
+    // Re-register difficulty icons if lost during style
     // rebuild. The decoration layers themselves come back via the
     // serialized style (setStyle preserves overlayLayers); icons
     // need to be re-uploaded if dropped.
     if (CONFIG.showDifficulty) {
         registerDifficultyIcons();
     }
-    if (!map.hasImage(CHEVRON_VARIANTS[0].id)) {
-        registerChevronPatterns();
-    }
     registerLabelBlockImage();
     // After style rebuild (including scheme-driven flavor swap),
-    // re-apply the paint tokens so labels and arrow icons match
+    // re-apply the paint tokens so labels and arrows match
     // the current scheme. setStyle preserves overlay layers but
     // not their JS-driven paint overrides.
     applyMapPaintForScheme(currentColorScheme());

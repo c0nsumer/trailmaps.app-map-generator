@@ -296,14 +296,11 @@ def test_the_label_blocker_sits_over_the_road_names_and_follows_the_drawn_routes
         assert b["counts"][2] == 1, shown
 
 
-def test_the_lanes_stay_under_the_labels_without_the_chevron_layers(seen):
+def test_the_lanes_stay_under_the_labels(seen):
     g, shown = _group(seen, "laneStack")
     assert g["errors"] == [], shown
-    chevrons = {"decor-chevron-fwd", "decor-chevron-rev"}
-    for step in ("boot", "schemeSwitch", "withoutChevrons", "withoutChevronsSchemeSwitch"):
+    for step in ("boot", "schemeSwitch", "rebuilt", "rebuiltSchemeSwitch"):
         order = g[step]
-        # The last two steps prove nothing if the chevrons were still there.
-        assert chevrons.isdisjoint(order) == step.startswith("without"), f"{step}\n{shown}"
         assert order.count("lane-stack-top") == 1, f"{step}\n{shown}"
         top = order.index("lane-stack-top")
         lanes = order.index("trail-lanes")
@@ -324,3 +321,55 @@ def test_way_facts_carry_the_scheduled_parents(seen):
     # empty, and ends no lane edge.
     assert g["schedules"] == [], shown
     assert g["scheduled"] and set(g["scheduled"]) == {""}, shown
+
+
+def test_arrows_follow_the_direction_arrows_option(seen):
+    g, shown = _group(seen, "laneArrows")
+    assert g["errors"] == [], shown
+    # The lanes plugin draws the arrows; the app has no layer for them.
+    assert g["chevrons"] == [], shown
+    assert g["row"] == {"shown": True, "on": True, "help": "Shown on one-way trails."}, shown
+    assert g["on"] > 0 and g["off"] == 0 and g["onAgain"] == g["on"], shown
+    assert g["offUnsaved"] == 0, shown
+    # Forced on, the arrows have no row.
+    assert not _group(seen, "arrowState")[0]["row"]["shown"]
+
+
+def test_arrows_narrow_to_a_highlighted_route(seen):
+    g, shown = _group(seen, "laneArrows")
+    assert 0 < g["highlighted"] < g["on"], shown
+    assert g["cleared"] == g["on"], shown
+
+
+def test_arrows_come_back_after_the_lane_layer_is_rebuilt(seen):
+    g, shown = _group(seen, "laneArrows")
+    assert g["rebuilt"] == g["on"] > 0, shown
+    # Turned off, they stay off.
+    assert g["rebuiltOff"] == 0, shown
+
+
+def test_arrow_colors_follow_the_color_scheme(seen):
+    g, shown = _group(seen, "arrowState")
+    assert g["errors"] == [], shown
+    assert g["light"]["path"] == {"color": "#000000", "haloColor": "rgba(255,255,255,0.9)"}, shown
+    assert g["dark"]["path"] == {"color": "#ffffff", "haloColor": "rgba(0,0,0,0.7)"}, shown
+    for scheme in ("light", "dark"):
+        options = g[scheme]
+        # A course's arrow is the color of its lane, with the scheme's halo.
+        assert options["route"] == {"color": "lane", "haloColor": options["path"]["haloColor"]}, shown
+        assert options["spacing"] == 80, shown
+    assert g["handedOver"] == g["dark"], shown
+
+
+def test_a_reversed_day_turns_the_arrows(seen):
+    g, shown = _group(seen, "arrowState")
+    # None keeps the direction the way is tagged with. A reversible way
+    # has none of its own, so it is given one every day.
+    assert g["ordinary"] == {
+        "yes": None, "reversible": 1, "none": None, "no": None,
+        "second": None, "other": 1, "unscheduled": None}, shown
+    assert g["reversed"] == {
+        "yes": -1, "reversible": -1, "none": None, "no": None,
+        "second": -1, "other": 1, "unscheduled": None}, shown
+    # The plugin asks again when the day changes, and only then.
+    assert g["tick"] == {"handed": [True], "today": ["7"], "withoutLanes": []}, shown

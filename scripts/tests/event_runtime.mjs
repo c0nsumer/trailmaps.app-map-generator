@@ -11,6 +11,10 @@
 
 import { chromium } from "playwright-core";
 
+import {
+  arrowsAt, arrowsRow, chevronLayers, drawnArrows, flipArrowsRow, unforceArrows,
+} from "./lane_arrows.mjs";
+
 const [url, executablePath, exampleUrl, mixedUrl] = process.argv.slice(2);
 
 let browser;
@@ -726,9 +730,10 @@ scenario("malformed shapes", async () => {
 // The riding order as the plugin holds it, read from a map of its own.
 // `logged` collects what the page says from before its first script runs:
 // the plugin only warns when it turns a ride down.
-async function openRide(base) {
+async function openRide(base, before = null) {
   const context = await browser.newContext({ serviceWorkers: "block", viewport: PHONE });
   const page = await context.newPage();
+  if (before) await before(page);
   const logged = [];
   page.on("pageerror", (e) => logged.push(String(e && e.message ? e.message : e)));
   page.on("console", (m) => {
@@ -801,6 +806,54 @@ scenario("mixed color modes", async () => {
   r.mixedModes.console = logged;
   await context.close();
   return r;
+});
+
+// The view holds every course of the example event.
+const COURSES_VIEW = [[-83.0875, 43.6075], 15];
+// Tags a trail for alternating travel, which the example has none of.
+const makeReversible = (page, trail) => page.evaluate((name) => {
+  for (const e of laneGraph.edges) {
+    if (e.properties.trail_name === name) e.properties.oneway = "reversible";
+  }
+  laneLayer.setLaneDirection(laneDirectionFor);
+}, trail);
+
+scenario("course arrows", async () => {
+  const { context, page, logged } = await openRide(exampleUrl, unforceArrows);
+  const r = { chevrons: await chevronLayers(page), row: await arrowsRow(page) };
+  r.on = await arrowsAt(page, ...COURSES_VIEW);
+  await flipArrowsRow(page);
+  r.off = await drawnArrows(page);
+  await flipArrowsRow(page);
+  r.onAgain = await drawnArrows(page);
+  await makeReversible(page, "Field Crossing");
+  r.withReversible = await drawnArrows(page);
+  r.console = logged;
+  await context.close();
+  return { courseArrows: r };
+});
+
+scenario("arrows on rating lanes", async () => {
+  const { context, page, logged } = await openRide(mixedUrl, unforceArrows);
+  const r = { row: await arrowsRow(page) };
+  await arrowsAt(page, ...COURSES_VIEW);
+  await makeReversible(page, "Creek Return");
+  r.all = await drawnArrows(page);
+  const lit = async (kind, key) => {
+    await page.evaluate(([k, id, [center, zoom]]) => {
+      if (k === "rating") highlightRating(id); else highlightRoute(id);
+      map.jumpTo({ center, zoom });
+    }, [kind, key, COURSES_VIEW]);
+    return drawnArrows(page);
+  };
+  r.rating = await lit("rating", "");
+  r.course = await lit("route", "-101");
+  r.undirected = await lit("route", "-103");
+  await page.evaluate(() => clearHighlight());
+  r.cleared = await drawnArrows(page);
+  r.console = logged;
+  await context.close();
+  return { ratingArrows: r };
 });
 
 // A few at a time: every page renders in software, and with all of them at
