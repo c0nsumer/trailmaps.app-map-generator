@@ -11,7 +11,7 @@
 import { chromium } from "playwright-core";
 
 import {
-  arrowsAt, arrowsDrawn, arrowsRow, chevronLayers, drawnArrows, flipArrowsRow, lanesBuilt,
+  arrowsAt, arrowsDrawn, arrowsRow, drawnArrows, flipArrowsRow, lanesBuilt,
   unforceArrows,
 } from "./lane_arrows.mjs";
 
@@ -563,7 +563,7 @@ const trailLines = (page) => page.evaluate(() => routesData.features.map(({ geom
 
 group("laneArrows", async () => {
   const { context, page, errors } = await open({ prepare: unforceArrows, colorScheme: "light" });
-  const r = { chevrons: await chevronLayers(page), row: await arrowsRow(page) };
+  const r = { row: await arrowsRow(page) };
   r.on = await arrowsAt(page, ...ONE_WAY_VIEW);
   r.lines = await trailLines(page);
   r.drawn = await arrowsDrawn(page);

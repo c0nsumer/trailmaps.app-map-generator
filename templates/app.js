@@ -12050,7 +12050,8 @@ function buildPoiIndex() {
         // "Toilets (× N)" rows with no way to tell them apart).
         // A nameless event point goes by its kind ("Water"), which does
         // not count as synthesized: the category row says "Event
-        // Markers", so it does not cover for a dropped "Water" row.
+        // Markers" or "Course Markers", so it does not cover for a
+        // dropped "Water" row.
         const isEvent = type === POI.EVENT;
         let name = isEvent ? eventPointName(props) : props.name || "";
         let synthesized = false;
@@ -12486,12 +12487,14 @@ function createPoiMarkers({ poiType, className, labelFn, contentFn,
                 maxWidth: popupMaxWidth,
                 closeButton: false,
                 focusAfterOpen: false,
-                // Per-type accent strip on the popup's left edge,
-                // color comes from the per-type CSS variable
-                // (parking_color, trailhead_color). The class is
+                // Accent strip on the popup's left edge, for parking,
+                // trailhead, and event point popups. The color comes
+                // from a CSS variable (parking_color, trailhead_color,
+                // the event color or a point's own). The class is
                 // added to the popup wrapper (.maplibregl-popup);
-                // see the popup-parking / popup-trailhead rules in
-                // style.css. Must be passed at construction
+                // see the popup-parking, popup-trailhead, and
+                // popup-event-marker rules in style.css. Must be
+                // passed at construction
                 // (NOT via addClassName afterwards) because
                 // MapLibre creates the container lazily on first
                 // open, addClassName has no container to act on
@@ -12781,8 +12784,9 @@ function eventPointName(props) {
 }
 
 // The kind a set of POI index entries shares, or "" (the flag) when
-// they differ: a row that stands for a water stop and a toilet both
-// named "Main" must not claim to be either one.
+// they differ. A category row, or an old "group:" link that reaches a
+// water stop and a toilet both named "Main", must not claim to be any
+// one kind.
 function sharedEventKind(pois) {
     const kinds = new Set(pois.map((p) => p.kind || ""));
     return kinds.size === 1 ? [...kinds][0] : "";

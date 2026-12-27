@@ -2,12 +2,14 @@
 
 An arrow sits on its lane, a few pixels off the mapped line, so it is
 matched to the nearest segment of a reference line. Shared by the tests
-that read arrows_drawn() from lane_arrows.mjs.
+that read arrowsDrawn() from lane_arrows.mjs.
 """
 
 import math
 
-# The plan's tolerance between an arrow and the line under it.
+# An arrow follows its lane, which rounds corners and so can cut across the
+# mapped segment nearest it. This allows for that, and is still far from the
+# 180 degrees of an arrow that points the wrong way.
 HEADING_TOLERANCE_DEG = 45
 
 

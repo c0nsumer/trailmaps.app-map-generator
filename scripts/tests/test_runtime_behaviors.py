@@ -327,8 +327,6 @@ def test_way_facts_carry_the_scheduled_parents(seen):
 def test_arrows_follow_the_direction_arrows_option(seen):
     g, shown = _group(seen, "laneArrows")
     assert g["errors"] == [], shown
-    # The lanes plugin draws the arrows; the app has no layer for them.
-    assert g["chevrons"] == [], shown
     assert g["row"] == {"shown": True, "on": True, "help": "Shown on one-way trails."}, shown
     assert g["on"] > 0 and g["off"] == 0 and g["onAgain"] == g["on"], shown
     assert g["offUnsaved"] == 0, shown

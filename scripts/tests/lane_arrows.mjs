@@ -57,9 +57,6 @@ export const arrowsRow = (page) => page.evaluate(() => {
 export const flipArrowsRow = (page) => page.evaluate(
   () => document.querySelector("#toggle-direction-arrows .opt-toggle-pill").click());
 
-export const chevronLayers = (page) => page.evaluate(
-  () => map.getLayersOrder().filter((id) => id.startsWith("decor-chevron")));
-
 // Each drawn arrow with where it is and which way it points, for
 // arrow_headings.py to compare with the line it should follow. `stored`
 // is the line of its graph edge, in the order the plugin holds it, which

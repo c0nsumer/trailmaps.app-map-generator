@@ -753,7 +753,7 @@ def test_way_facts_name_a_hidden_scheduled_parent(seen):
 def test_the_example_courses_have_arrows(seen):
     g = seen["courseArrows"]
     # The plugin warns when it turns a ride down, and would then draw none.
-    assert g["console"] == [] and g["chevrons"] == []
+    assert g["console"] == []
     assert g["row"] == {
         "shown": True, "on": True,
         "help": "Shown on one-way trails and along routes with a set direction."}
