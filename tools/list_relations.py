@@ -31,6 +31,7 @@ _PROJECT_ROOT = os.path.dirname(_HERE)
 sys.path.insert(0, os.path.join(_HERE, "..", "scripts"))
 
 import config_io  # noqa: E402
+import event_relation  # noqa: E402
 import fetch_trails  # noqa: E402
 import osm_parser  # noqa: E402
 import overpass  # noqa: E402
@@ -131,6 +132,9 @@ def main(argv=None):
     config_path = _resolve_config_path(args.slug)
     config = config_io.load_config_for_fetch(config_path)
     slug = config.get("slug", args.slug)
+    # A map whose routes come from an event relation lists none in its
+    # YAML; this reads them from the .osm file into the config.
+    event_relation.resolve_into_config(config)
     relation_ids, clipped_ids = fetch_trails.gather_relation_ids(config)
 
     if not relation_ids and not clipped_ids:

@@ -69,6 +69,7 @@ def find_event_relation(relations, selector):
     ``selector`` is ``"auto"`` or a ``ref=`` value. Relation ids are not
     accepted: JOSM renumbers negative ids on every save.
     """
+    selector = selector.strip()
     events = _event_relations(relations)
     if not events:
         raise EventRelationError("the .osm file has no type=event relation")
