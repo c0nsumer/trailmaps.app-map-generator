@@ -163,16 +163,14 @@ def test_an_undirected_map_injects_the_same_config(capsys):
     assert capsys.readouterr().out == ""
 
 
-def test_an_inline_event_route_with_a_oneway_is_directed():
+def test_a_custom_or_inline_route_with_a_oneway_is_directed():
     trails = _without_directed(TRAILS)
-    for cid in ("tagged", "reversed", "plain", "outside"):
+    trails["features"][1]["properties"]["oneway"] = "yes"  # a mapped way's own tag
+    for cid, oneway in (("tagged", "yes"), ("plain", "")):
         trails["metadata"]["routes"][cid] = {"name": cid, "isCustom": True}
-    config = {
-        **MINIMAL_CONFIG,
-        "event_mode": {"routes": [
-            {"id": "tagged", "oneway": "yes"}, {"id": "reversed", "oneway": "-1"},
-            {"id": "plain"}]},
-        "custom_routes": [{"id": "outside", "oneway": "yes"}],
-    }
-    routes = inject_config(config, trails)["routes"]
-    assert {rid for rid, info in routes.items() if "directed" in info} == {"tagged", "reversed"}
+        trails["features"].append({"properties": {
+            "route_id": cid, "shared_routes": [cid], "way_ids": [], "oneway": oneway,
+            "isCustom": True}})
+    routes = _inject(trails=trails)["routes"]
+    assert {rid: info["directed"] for rid, info in routes.items() if "directed" in info} == {
+        "tagged": True}

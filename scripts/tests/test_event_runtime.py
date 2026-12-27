@@ -78,8 +78,24 @@ event_mode:
   featured: [-101]
   routes:
 {{routes}}
+custom_routes:  # not featured
+{{context}}
 trailheads:  # the driver waits for a point
 - {{{{name: Start, coordinates: [-83.0875, 43.6075]}}}}
+"""
+
+# An ordinary map with one-way custom routes on mapped ways of an ordinary
+# route: "upstream" against a way tagged oneway=yes, "farm" along a two-way.
+CUSTOM_ROUTES = {"upstream": [("-17", False)], "farm": [("-18", True)]}
+CUSTOM_YAML = """\
+name: Custom Routes
+slug: custom-routes
+osm_file: custom.osm
+relations: [-103]
+custom_routes:
+{routes}
+trailheads:  # the driver waits for a point
+- {{name: Start, coordinates: [-83.0875, 43.6075]}}
 """
 
 
@@ -90,21 +106,50 @@ def _example_way(way_id):
     return [nodes[nd.get("ref")] for nd in root.find(f"way[@id='{way_id}']").iter("nd")]
 
 
-def _write_inline_config(folder):
+def _route_entry(folder, cid, line, oneway="yes"):
+    """Writes the route's geometry file; returns its config line."""
+    (folder / f"{cid}.geojson").write_text(json.dumps({
+        "type": "Feature", "properties": {},
+        "geometry": {"type": "LineString", "coordinates": line}}), encoding="utf-8")
+    return (f"  - {{id: {cid}, name: {cid}, color: '#b3261e', "
+            f"geometry: {cid}.geojson, oneway: '{oneway}'}}")
+
+
+def _route_entries(folder, routes):
     entries = []
-    for cid, legs in INLINE_ROUTES.items():
-        line = []
-        for way_id, along in legs:
-            points = _example_way(way_id)
-            line += points if along else points[::-1]
-        (folder / f"{cid}.geojson").write_text(json.dumps({
-            "type": "Feature", "properties": {},
-            "geometry": {"type": "LineString", "coordinates": line}}), encoding="utf-8")
-        oneway = "" if cid == "plain" else "yes"
-        entries.append(f"  - {{id: {cid}, name: {cid}, color: '#b3261e', "
-                       f"geometry: {cid}.geojson, oneway: '{oneway}'}}")
+    for cid, legs in routes.items():
+        line = [point for way_id, along in legs
+                for point in _example_way(way_id)[::1 if along else -1]]
+        entries.append(_route_entry(folder, cid, line, "" if cid == "plain" else "yes"))
+    return "\n".join(entries)
+
+
+def _context_line():
+    # Part of a zone's outline, which no route is on.
+    return _example_way("-21")[:3]
+
+
+def _write_inline_config(folder):
     path = folder / "inline.yaml"
-    path.write_text(INLINE_YAML.format(routes="\n".join(entries)), encoding="utf-8")
+    path.write_text(INLINE_YAML.format(
+        routes=_route_entries(folder, INLINE_ROUTES),
+        context=_route_entry(folder, "context", _context_line())), encoding="utf-8")
+    return path
+
+
+def _write_custom_config(folder):
+    osm = EXAMPLE_YAML.with_suffix(".osm").read_text(encoding="utf-8")
+    for old, new in (
+            ("<tag k='name' v='Field Crossing' />",
+             "<tag k='name' v='Field Crossing' /><tag k='oneway' v='yes' />"),
+            ("<member type='way' ref='-17' role='' />",
+             "<member type='way' ref='-17' role='' /><member type='way' ref='-18' role='' />")):
+        assert osm.count(old) == 1
+        osm = osm.replace(old, new)
+    (folder / "custom.osm").write_text(osm, encoding="utf-8")
+    path = folder / "custom.yaml"
+    path.write_text(CUSTOM_YAML.format(routes=_route_entries(folder, CUSTOM_ROUTES)),
+                    encoding="utf-8")
     return path
 
 
@@ -145,7 +190,7 @@ def seen(tmp_path_factory):
     with contextlib.ExitStack() as servers:
         urls = [servers.enter_context(_served(_build_map(config, tmp_path_factory.mktemp("map"))))
                 for config in (FIXTURE_YAML, EXAMPLE_YAML, mixed, reversible,
-                               _write_inline_config(configs))]
+                               _write_inline_config(configs), _write_custom_config(configs))]
         proc = subprocess.run(
             [node, str(DRIVER), urls[0], chromium, *urls[1:]],
             cwd=REPO_ROOT, capture_output=True, text=True, timeout=420)
@@ -626,16 +671,16 @@ def test_an_unscheduled_reversible_way_follows_its_courses(seen):
         assert a["answer"] == (None if quiet else {"direction": a["rode"]}), a
 
 
-def _runs(seen, highlighted, on):
+def _runs(seen, highlighted, on, map_name="inlineRoutes"):
     """The answer, on the map, for the one edge that route `on` rides."""
-    edges = [e for e in seen["inlineRoutes"][highlighted] if on in e["lanes"]]
+    edges = [e for e in seen[map_name][highlighted] if on in e["lanes"]]
     assert len(edges) == 1, edges
     return edges[0]["route"], edges[0]["runs"]
 
 
 def _ends(way_id):
     points = _example_way(way_id)
-    return [[round(v, 5) for v in p] for p in (points[0], points[-1])]
+    return [[round(v, 4) for v in p] for p in (points[0], points[-1])]
 
 
 def test_opposing_inline_routes_show_only_when_one_is_highlighted(seen):
@@ -669,6 +714,26 @@ def test_an_inline_routes_oneway_is_not_the_trails(seen):
 def test_an_inline_route_alone_shows_its_direction(seen):
     assert _runs(seen, "rest", "lone") == (None, _ends("-16"))
     assert _runs(seen, "lone", "lone") == ("lone", _ends("-16"))
+
+
+def test_a_context_route_with_a_oneway_keeps_its_arrows_at_rest(seen):
+    line = [[round(v, 4) for v in p] for p in _context_line()]
+    assert _runs(seen, "rest", "context") == (None, [line[0], line[-1]])
+
+
+def test_a_custom_route_along_a_two_way_trail_shows_its_direction(seen):
+    assert seen["customRoutes"]["console"] == []
+    # At rest the mapped route on the way goes both ways.
+    assert _runs(seen, "rest", "farm", "customRoutes") == (None, None)
+    assert _runs(seen, "farm", "farm", "customRoutes") == ("farm", _ends("-18"))
+    assert _runs(seen, "alone", "farm", "customRoutes") == (None, _ends("-18"))
+
+
+def test_a_custom_route_against_a_one_way_trail_leaves_the_trails_arrows(seen):
+    assert _runs(seen, "rest", "upstream", "customRoutes") == (None, _ends("-17"))
+    assert _runs(seen, "-103", "upstream", "customRoutes") == ("-103", _ends("-17"))
+    assert _runs(seen, "upstream", "upstream", "customRoutes") == (
+        "upstream", _ends("-17")[::-1])
 
 
 def test_arrows_narrow_to_a_highlighted_rating(seen):

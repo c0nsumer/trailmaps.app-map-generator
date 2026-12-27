@@ -655,7 +655,7 @@ group("arrowState", async () => {
   r.handedOver = await page.evaluate(() => window.__set.at(-1) ?? null);
   Object.assign(r, await page.evaluate(() => {
     const ask = (oneway, scheduled = "7", drawn = 1) => stretchArrowsFor({
-      routes: ["1"], direction: new Map([["1", 1]]), drawn,
+      routes: ["1"], direction: new Map([["1", 1]]), drawn, coords: [],
       properties: { oneway, sched_routes: scheduled },
     });
     const all = () => ({

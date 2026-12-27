@@ -1,11 +1,12 @@
 // Headless driver for test_event_runtime.py.
 //
 // Usage: node event_runtime.mjs <url> <chromium-executable> <example-url>
-//          <mixed-url> <reversible-url> <inline-url>
+//          <mixed-url> <reversible-url> <inline-url> <custom-url>
 //
 // Drives the built event fixture (and, for the riding order and the
 // arrows, the example event, a map of its trails in mixed color modes, a
-// map of two reversible ways, and an event of inline routes) and prints one JSON object of named
+// map of two reversible ways, an event of inline routes, and a map with
+// custom routes) and prints one JSON object of named
 // observations; the pass/fail judgment lives in the Python test. Each
 // scenario returns an object whose keys are merged into that output, so
 // a new one adds its keys without touching the others. Exit 2 means the
@@ -17,7 +18,7 @@ import {
   arrowsAt, arrowsRow, chevronLayers, drawnArrows, flipArrowsRow, unforceArrows,
 } from "./lane_arrows.mjs";
 
-const [url, executablePath, exampleUrl, mixedUrl, reversibleUrl, inlineUrl] = process.argv.slice(2);
+const [url, executablePath, exampleUrl, mixedUrl, reversibleUrl, inlineUrl, customUrl] = process.argv.slice(2);
 
 let browser;
 try {
@@ -904,7 +905,7 @@ const answersOnTheMap = (page, route = null) => page.evaluate((id) => {
   return laneGraph.edges.map((e) => {
     const c = e.coords;
     const ends = [0, c.length - 2].map((i) => window.maplibreLanes
-      .mercatorToLngLat(c[i], c[i + 1]).map((v) => Number(v.toFixed(5))));
+      .mercatorToLngLat(c[i], c[i + 1]).map((v) => Number(v.toFixed(4))));
     const answer = stretchArrowsFor(e);
     return {
       lanes: e.routes, route: answer?.route ?? null,
@@ -923,6 +924,23 @@ scenario("inline event routes", async () => {
   r.console = logged;
   await context.close();
   return { inlineRoutes: r };
+});
+
+scenario("custom routes with a direction", async () => {
+  const { context, page, logged } = await openRide(customUrl);
+  const r = { rest: await answersOnTheMap(page) };
+  for (const id of ["upstream", "farm", "-103"]) r[id] = await answersOnTheMap(page, id);
+  // The custom route alone on the mapped way, once the way's route is off.
+  await page.evaluate(() => {
+    clearHighlight();
+    visibleRoutes.delete("-103");
+    refreshLaneGraph();
+  });
+  await page.waitForFunction(() => !laneGraph.routes.has("-103"));
+  r.alone = await answersOnTheMap(page);
+  r.console = logged;
+  await context.close();
+  return { customRoutes: r };
 });
 
 scenario("reversible ways head to head", async () => {

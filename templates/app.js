@@ -1936,26 +1936,65 @@ function laneArrowOptions() {
 // turns the way, also a hidden one: the trail runs the other way today
 // whichever of its routes are drawn. The graph may hold an edge against
 // the way as drawn in OSM, and `drawn` says so. It is absent where the
-// ways on the edge disagree; no arrow is better there than a wrong one.
+// lines on the edge disagree, as when a custom route runs against the
+// trail, and then the mapped ways alone decide.
 //
 // Two cases leave the direction to the routes. A reversible way with no
 // schedule, which builds when only directed routes ride it, has no
-// direction of its own on any day. And an inline event route's `oneway`
-// is about the route (stampWayFacts).
+// direction of its own on any day. And a custom route's `oneway` is about
+// the route (stampWayFacts).
 function trailDirectionToday(edge) {
     const { oneway, sched_routes: scheduled, oneway_is_routes: routesOwn } = edge.properties;
-    if (routesOwn || !edge.drawn) return 0;
+    if (routesOwn) return 0;
     if (oneway !== "yes" && !(oneway === "reversible" && scheduled)) return 0;
+    const along = edge.drawn || mappedDirection(edge);
     const reversed = (scheduled || "").split(",").some((id) => reverseRoutesToday.has(id));
-    return reversed ? -edge.drawn : edge.drawn;
+    return reversed && along ? -along : along;
 }
 
-// Whether a route is an inline event route with a direction. It has no
-// `ride` in the data, as a directed relation does: its geometry is drawn
-// in riding order.
-function isInlineDirected(id) {
+// Every segment of the mapped one-way ways, as "from>to". Built at first
+// need: only a map with a custom route on a one-way trail reads it.
+let _mappedOnewaySegments = null;
+const segmentKey = (a, b) => [...a, ...b].map((v) => v.toFixed(6)).join();
+
+// Which way the mapped one-way ways run along a graph edge, 1 or -1, or 0
+// where they too disagree: no arrow is better there than a wrong one. A
+// graph edge does not keep its features, so they are found again by their
+// points, which the build writes to six decimals.
+function mappedDirection(edge) {
+    if (!_mappedOnewaySegments) {
+        _mappedOnewaySegments = new Set();
+        for (const { geometry, properties: p } of routesData.features) {
+            if (p.isCustom || (p.oneway !== "yes" && p.oneway !== "reversible")) continue;
+            const line = geometry.coordinates;
+            for (let i = 1; i < line.length; i++) {
+                _mappedOnewaySegments.add(segmentKey(line[i - 1], line[i]));
+            }
+        }
+    }
+    const points = [];
+    for (let i = 0; i < edge.coords.length; i += 2) {
+        points.push(window.maplibreLanes.mercatorToLngLat(edge.coords[i], edge.coords[i + 1]));
+    }
+    const runs = (line) => line.length > 1 && line.every(
+        (p, i) => i === 0 || _mappedOnewaySegments.has(segmentKey(line[i - 1], p)));
+    const forward = runs(points), backward = runs(points.reverse());
+    return forward === backward ? 0 : forward ? 1 : -1;
+}
+
+// Whether a route is a custom route, an inline event route among them,
+// with a direction and a lane of its own. It has no `ride` in the data, as
+// a directed relation does: its geometry is drawn in riding order.
+function isDirectedLine(id) {
     const info = CONFIG.routes[id];
-    return !!info && !!info.isCustom && !!info.directed;
+    return !!info && !!info.isCustom && !!info.directed && isRouteMode(id);
+}
+
+// Whether a route has a say in the arrows with nothing selected. An event
+// map exists to show its courses, so there a route that is not featured
+// does not silence their arrows.
+function countsAtRest(id) {
+    return !CONFIG.eventModeActive || !!CONFIG.routes[id]?.featured;
 }
 
 // The lanes plugin's question about one graph edge: does it show arrows,
@@ -1964,15 +2003,13 @@ function isInlineDirected(id) {
 //
 // A lane's key is a route id or, for a rating lane, the rating. Only a
 // directed route has a ride; the edge's own direction for any other lane
-// is how its line happens to be drawn. An inline event route's line is
-// its ride, so there the edge's direction is one, 0 where the line runs
-// both ways. An event map exists to show its courses, so a route that is
-// not featured does not silence their arrows.
+// is how its line happens to be drawn. A custom route's line is its ride,
+// so there the edge's direction is one, 0 where the line runs both ways.
 function stretchArrowsFor(edge) {
     const routes = edge.routes.map((id) => ({
         id,
-        ride: laneGraph.rides?.has(id) || isInlineDirected(id) ? edge.direction.get(id) : null,
-        counts: !CONFIG.eventModeActive || !!CONFIG.routes[id]?.featured,
+        ride: laneGraph.rides?.has(id) || isDirectedLine(id) ? edge.direction.get(id) : null,
+        counts: countsAtRest(id),
     }));
     // Compared with null: the unrated lanes' key is the empty string.
     const lifted = liftedLaneKey();
@@ -8266,17 +8303,20 @@ function startPoisLoad() {
 // in place of them. Fixed for the page's life, as the schedules are, so
 // it is stamped once and not per visibility pass.
 //
-// Also marks the `oneway` an inline event route puts on its own line. It
-// says how the route is ridden, not that the trail is one-way. An edge
-// takes its facts from the first feature on it, and custom routes come
-// last in the file, so where one runs along a mapped way the way's own
-// `oneway` stands.
+// Also marks the `oneway` a custom route puts on its own line. It says how
+// the route is ridden, not that the trail is one-way. An edge takes its
+// facts from the first feature on it, and custom routes come last in the
+// file, so where one runs along a mapped way the way's own `oneway`
+// stands. Two kinds are left unmarked, and their `oneway` stands for the
+// trail's, or their lines would lose their arrows at rest: a route drawn
+// by rating, whose lane cannot say which route it is, and one with no say
+// at rest.
 function stampWayFacts() {
     const scheduled = new Set(Object.keys(CONFIG.directionSchedules || {}));
     for (const { properties: p } of routesData.features) {
         const parents = new Set([p.route_id, ...wayParents(p)].map(String));
         p.sched_routes = [...parents].filter((id) => scheduled.has(id)).sort().join(",");
-        if (isInlineDirected(p.route_id)) p.oneway_is_routes = true;
+        if (isDirectedLine(p.route_id) && countsAtRest(p.route_id)) p.oneway_is_routes = true;
     }
 }
 
@@ -9308,8 +9348,8 @@ function refreshLaneGraph() {
         next = L.buildLineGraph(difficultyVisibleFeatures, {
             routeProperty: "color_key",
             routes: laneKeyMeta(difficultyVisibleFeatures),
-            uniformProperties: ["oneway", "trail_name", "sched_routes", ...SCHEME_WAY_PROPS,
-                "route_id", "reverses_by_day"],
+            uniformProperties: ["oneway", "oneway_is_routes", "trail_name", "sched_routes",
+                ...SCHEME_WAY_PROPS, "route_id", "reverses_by_day"],
             onewayProperty: "oneway",
             rideProperty: "ride",
         });

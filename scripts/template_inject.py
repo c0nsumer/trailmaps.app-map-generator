@@ -586,11 +586,13 @@ def inject_config_into_template(template_content, config, trails_geojson):
     relation_colors = config.get("relation_colors") or {}
     dashed_relations = config.get("dashed_relations") or {}
 
-    # An inline event route's `oneway` says how the route is ridden, as
-    # oneway=yes does on a relation, and nothing about the trail under it.
-    inline_directed = {
-        entry["id"] for entry in (config.get("event_mode") or {}).get("routes") or []
-        if entry.get("oneway")
+    # A custom or inline event route's `oneway` says how the route is ridden,
+    # as oneway=yes does on a relation, and nothing about the trail under it.
+    # Read from the features and not the config, since event mode takes it
+    # off the routes that are to have no arrows.
+    directed_lines = {
+        f["properties"]["route_id"] for f in (trails_geojson or {}).get("features") or []
+        if f["properties"].get("isCustom") and f["properties"].get("oneway")
     }
 
     for route_id_str, route_info in routes.items():
@@ -601,7 +603,7 @@ def inject_config_into_template(template_content, config, trails_geojson):
             # can assume the field is present.
             if "dashed" not in route_info:
                 route_info["dashed"] = False
-            if route_id_str in inline_directed:
+            if route_id_str in directed_lines:
                 route_info["directed"] = True
             continue
 
