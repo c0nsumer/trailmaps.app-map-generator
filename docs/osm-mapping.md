@@ -167,8 +167,8 @@ stand for both.
 To make a route directed:
 
 1. Tag the route relation `oneway=yes`.
-2. Put its way members in riding order. Each way must start at the node where the
-   one before it ended. If the route joins or leaves a way partway along, split
+2. Put its way members in riding order. Each way must share an end node with the
+   one before it. If the route joins or leaves a way partway along, split
    the way there.
 3. If the route rides a way more than once, list the way once for each time. For
    an out-and-back, that is once going out and once coming back. The route still
@@ -186,10 +186,11 @@ not read. There are two cases where the order can't decide the direction:
   form a ring, fits both directions. It is drawn in the direction of its first way, and the build prints
   a warning.
 
-If a tagged route can't be directed, the build prints one warning and draws it as
-an ordinary route. Arrows from the `oneway` tags on its ways still show. Every
-warning starts with the route's name and ID, then `is tagged oneway=yes`. The
-rest says what to fix:
+When the build warns about a tagged route, the warning starts with the route's
+name and ID, then `is tagged oneway=yes`. The rest says what happened. If it ends
+with `drawn without course direction`, the build draws the route as an ordinary
+route. Arrows from the `oneway` tags on its ways still show. After the other two
+warnings, the route is still directed.
 
 - `but its ways do not connect in order: ...; drawn without course direction`:
   The middle part names the way where the build stopped.
@@ -213,11 +214,15 @@ rest says what to fix:
   lanes are colored by rating. To direct it, put it in
   [route mode](configuration.md#color-modes).
 - `but its members fit both directions; it is drawn in the direction of way 12.
-  Reverse that way, or split it, to turn the course around.`: This route is still
-  directed. If the arrows are right, there is nothing to fix. If they are wrong,
+  Reverse that way, or split it, to turn the course around.`: If the arrows are
+  right, there is nothing to fix. If they are wrong,
   split the named way and list the pieces in riding order. You can also reverse
   the way, but that changes the meaning of any direction tag on it (eg:
   `oneway`).
+- `, so its direction_schedule entry is ignored`: The config gives this route
+  reverse days, but a directed route has the same riding order on every day. Take
+  the entry out of `per_route`, unless a `oneway=reversible` way needs it. See
+  [Direction schedules](configuration.md#direction-schedules-day-of-week--date-parity-reversal).
 
 An event map with `event_mode.direction_arrows: true` directs only its featured
 routes. See [Direction arrows](event-mode.md#direction-arrows) in the event mode

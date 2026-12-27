@@ -93,6 +93,48 @@ def test_a_reversible_way_under_an_unscheduled_directed_route_still_fails(capsys
     assert "oneway=reversible" in capsys.readouterr().out
 
 
+def _shared_reversible():
+    """Way 21 is reversible, under directed 101 and ordinary 102."""
+    trails = copy.deepcopy(TRAILS)
+    for f in trails["features"]:
+        f["properties"]["oneway"] = "reversible"
+    return trails
+
+
+@pytest.mark.parametrize("schedule", [
+    {"per_route": {101: TUESDAY}},
+    {**TUESDAY, "per_route": {102: {"reverse_days": []}}},
+], ids=["per_route", "opted-out"])
+def test_an_ignored_schedule_does_not_cover_an_ordinary_route(schedule, capsys):
+    # Route 102 would draw the way's arrows, and they would never turn.
+    with pytest.raises(SystemExit):
+        _inject(schedule, _shared_reversible())
+    out = capsys.readouterr().out
+    assert "way/21  →  ['101', '102']" in out
+    assert "ignores its schedule" in out
+
+
+@pytest.mark.parametrize("schedule", [
+    {"per_route": {102: TUESDAY}}, {"per_route": {101: TUESDAY, 102: TUESDAY}}, TUESDAY,
+], ids=["ordinary only", "both", "system-wide"])
+def test_an_ordinary_routes_schedule_covers_a_way_shared_with_a_directed_one(schedule):
+    assert _inject(schedule, _shared_reversible())["directionSchedules"] == {"102": TUESDAY}
+
+
+def test_an_ignored_schedule_covers_a_way_whose_routes_are_all_directed():
+    trails = _shared_reversible()
+    trails["metadata"]["routes"]["102"]["directed"] = True
+    assert _inject({"per_route": {101: TUESDAY}}, trails)["directionSchedules"] == {}
+
+
+def test_without_a_directed_route_one_scheduled_parent_covers_a_shared_way(capsys):
+    trails = _without_directed(_shared_reversible())
+    assert _inject({"per_route": {101: TUESDAY}}, trails)["directionSchedules"] == {"101": TUESDAY}
+    with pytest.raises(SystemExit):
+        _inject(trails=trails)
+    assert "ignores its schedule" not in capsys.readouterr().out
+
+
 def test_a_map_with_only_directed_routes_has_oneway_trails():
     assert _inject()["hasOnewayTrails"] is True
     assert _inject(trails=_without_directed(TRAILS))["hasOnewayTrails"] is False

@@ -224,7 +224,8 @@ Two things the diff deliberately does not do:
   ITRS map the signature also carries the ITRS technical rating and the bike-only
   flag; an IMBA map's signature carries neither, so tags it does
   not draw never re-segment it. Under a directed route, ways also only fuse where
-  the route rides them one after the other. The diff keys on OSM way IDs, which survive
+  every directed route that uses them rides them one after the other on every
+  pass. The diff keys on OSM way IDs, which survive
   the merge. The ITRS technical rating reports
   under its OSM key. Bike-only reports as "" to "bike-only" under the label
   `bicycle/foot/horse`. A snapshot from before those fields existed reports no
@@ -234,7 +235,7 @@ Two things the diff deliberately does not do:
   Length is the only geometry signal, apart from direction. A one-way trail that
   was turned around, or a directed route that is now ridden in another order,
   changes no length, so the diff checks for both. A directed route's change reads
-  `direction: previous → reversed`, or `changed` for any other new riding order. A
+  ``direction: `previous` → `reversed` ``, or `changed` for any other new riding order. A
   route that becomes directed reads `directed: no → yes`. Per-trail changes under 20 m are
   treated as noise, so real extensions and truncations aren't buried.
 

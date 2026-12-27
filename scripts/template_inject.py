@@ -341,8 +341,9 @@ def _resolve_direction_schedules(config, routes, trails_geojson):
     # default. Relations NOT mentioned under per_route fall back to the
     # default.
     #
-    # Relations are just the grouping handle here - relations themselves don't
-    # have direction; their member ways do.
+    # Relations are just the grouping handle here: a schedule turns the
+    # arrows of a relation's one-way member ways. A directed relation
+    # (oneway=yes) has its own riding order, so it takes no schedule.
     #
     # Day-token vocabulary (weekdays + even_days/odd_days parity tokens,
     # accept-prefix matching, canonical snake_case emitted into
@@ -435,9 +436,15 @@ def _resolve_direction_schedules(config, routes, trails_geojson):
     return effective_schedules, ignored
 
 
-def _check_reversible_ways_scheduled(trails_geojson, effective_schedules):
-    """Exit with a curator-facing error when an oneway=reversible way has no
-    effective direction schedule."""
+def _check_reversible_ways_scheduled(trails_geojson, effective_schedules, ignored_schedules,
+                                     routes):
+    """Exit with a curator-facing error when no direction schedule covers an
+    oneway=reversible way.
+
+    A schedule that a directed route ignores (``ignored_schedules``) covers
+    only a way whose routes are all directed. An ordinary route draws the
+    way's own arrows, and nothing would turn those.
+    """
     # Validate oneway=reversible features against the resolved schedules.
     # This is the only home of the check: it runs on every build, so a
     # config edit that drops a schedule fails the build even when the
@@ -446,6 +453,9 @@ def _check_reversible_ways_scheduled(trails_geojson, effective_schedules):
         # scheduled_ids is compared against feature `shared_routes`, which are
         # stringified in the enriched GeoJSON. Stringify the keys to match.
         scheduled_ids = set(str(k) for k in effective_schedules.keys())
+        ignored_ids = set(str(k) for k in ignored_schedules)
+        directed_ids = {str(k) for k, info in routes.items() if info.get("directed")}
+        ignored_in_vain = False
         unscheduled = []  # list of (way_id, parent_route_ids)
         seen = set()
         for feat in trails_geojson["features"]:
@@ -455,6 +465,10 @@ def _check_reversible_ways_scheduled(trails_geojson, effective_schedules):
             parents = set(props.get("shared_routes") or [])
             if parents & scheduled_ids:
                 continue
+            if parents & ignored_ids:
+                if parents <= directed_ids:
+                    continue
+                ignored_in_vain = True
             for wid in props.get("way_ids") or []:
                 if wid in seen:
                     continue
@@ -479,8 +493,14 @@ def _check_reversible_ways_scheduled(trails_geojson, effective_schedules):
                 "               <relation_id>:",
                 "                 reverse_days: [tuesday, thursday, saturday]",
                 "",
-                "         Offending ways (way_id → parent relation IDs):",
             ]
+            if ignored_in_vain:
+                lines += [
+                    "         A directed route (a relation tagged oneway=yes) ignores its schedule.",
+                    "         If a way is also on an ordinary route, schedule that route.",
+                    "",
+                ]
+            lines.append("         Offending ways (way_id → parent relation IDs):")
             for way_id, parents in unscheduled[:20]:
                 lines.append(
                     f"           https://www.openstreetmap.org/way/{way_id}  →  {parents}"
@@ -554,9 +574,8 @@ def inject_config_into_template(template_content, config, trails_geojson):
 
     effective_schedules, ignored_schedules = _resolve_direction_schedules(
         config, routes, trails_geojson)
-    # An ignored schedule still counts here: tagging a relation oneway=yes
-    # must not fail a build that its schedule let through.
-    _check_reversible_ways_scheduled(trails_geojson, {**effective_schedules, **ignored_schedules})
+    _check_reversible_ways_scheduled(
+        trails_geojson, effective_schedules, ignored_schedules, routes)
 
     # Apply route overrides (color, dash) in a single pass. YAML keys
     # keep their original "relation" names since they take OSM

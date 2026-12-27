@@ -15548,9 +15548,13 @@ function trailPopupHtml(laneHit, section) {
     if (arrows === true || arrows === undefined) {
         // The qualifier follows the config's direction_schedule, the
         // same thing that flips the arrows, not the OSM tag: a
-        // reversible way always has a schedule (the build fails
-        // otherwise), and a plain one-way on a scheduled route
-        // reverses too. CONFIG.directionSchedules holds only routes
+        // reversible way always has a schedule in the config (the
+        // build fails otherwise), and a plain one-way on a scheduled
+        // route reverses too. The one exception is accepted: a
+        // directed route ignores its schedule, which satisfies the
+        // build only for a way whose routes are all directed, so such
+        // a reversible way reads plain "One-way".
+        // CONFIG.directionSchedules holds only routes
         // with non-empty reverse_days. The wording matches
         // reverse_days and the Options help ("Some reverse by day").
         // With rating lanes the hit names color keys, not relations,

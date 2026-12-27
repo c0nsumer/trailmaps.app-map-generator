@@ -109,7 +109,8 @@ own colors, so a `colour=` tag on a `no_preride` route is not used.
 
 If a course is tagged `oneway=yes`, it is ridden in the order of its members, and
 arrows in the course's color show the direction on its lane. The same tag works
-on a `no_preride` route. See
+on a `no_preride` route, but its arrows take the first dash color (black by
+default), so they look like a trail's one-way arrows. See
 [Directed routes](osm-mapping.md#directed-routes) for how to order the members
 and what the build's warnings mean. In the example, both courses are directed,
 and the Long Course rides Short Cut down and back.
@@ -559,8 +560,8 @@ set `oneway` on each one-way entry and leave `direction_arrows` out.
 `direction_arrows: true` gives arrows to every inline route that has no
 `oneway` of its own. Without it, one-way trails and
 [directed routes](osm-mapping.md#directed-routes) in the background network keep
-their arrows, and the rider can turn arrows off (set
-`forced_visible: [direction_arrows]` to prevent that).
+their arrows. If `forced_visible` is set without `direction_arrows` (eg:
+`forced_visible: []`), the rider can also turn arrows off.
 
 ```yaml
 event_mode:

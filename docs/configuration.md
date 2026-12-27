@@ -994,8 +994,9 @@ wrong half the time. The build therefore **fails** if any way resolves to
 top-level `direction_schedule.reverse_days` or a `direction_schedule.per_route`
 entry on a parent relation. The error lists each offending way with a clickable
 OSM URL and its parent relation IDs, so you can pick where to attach the
-schedule. A schedule on a [directed route](osm-mapping.md#directed-routes) counts
-as cover here, although that route's own arrows ignore it.
+schedule. A [directed route](osm-mapping.md#directed-routes) ignores its schedule,
+so that schedule covers a way only if every route on the way is directed. If any
+ordinary routes share the way, at least one of them needs a schedule too.
 
 By contrast, `yes` and `-1` resolved values have an inherent direction in OSM,
 so a schedule for them is optional. Without one they render statically forward;

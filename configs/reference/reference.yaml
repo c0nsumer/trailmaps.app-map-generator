@@ -209,7 +209,7 @@ relations:
 # ============================================================
 
 # Day-of-week / date-parity arrow reversal. Required for any oneway=reversible
-# way. A route relation tagged oneway=yes ignores it. See
+# way. A directed route ignores it (docs/osm-mapping.md, Directed routes). See
 # docs/configuration.md (Direction schedules).
 # direction_schedule: {}
 
