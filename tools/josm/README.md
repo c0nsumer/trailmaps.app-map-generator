@@ -1,10 +1,12 @@
 # JOSM support files for trailmaps.app event relations
 
-A tagging preset and a map paint style for [JOSM](https://josm.openstreetmap.de/),
-for editing the `type=event` relation that a trailmaps.app event map is built
-from. The preset fills in the tags and roles. The paint style draws the event's
-courses, points, zones, and lines roughly as the built map does, so they're easy
-to tell from the park's own data.
+A tagging preset, a map paint style, and validator rules for
+[JOSM](https://josm.openstreetmap.de/), for editing the `type=event` relation
+that a trailmaps.app event map is built from. The preset fills in the tags and
+roles. The paint style draws the event's courses, points, zones, and lines as
+the built map does (as far as JOSM can), so they're easy to tell from the park's
+own data. The validator rules list what the map's build would warn about, drop,
+or stop on.
 
 These tags are trailmaps.app's own. They are not OpenStreetMap tags or presets,
 and a file that holds an event relation is private: it must never be uploaded to
@@ -18,17 +20,24 @@ r19700.
 
 - `trailmaps-event-preset.xml`: the tagging preset.
 - `trailmaps-event.mapcss`: the map paint style.
-- `icons/`: the icons both of them use (written by `make_icons.py`).
-- `dist/trailmaps-event-josm.zip`: all of the above in one file, which is what
-  JOSM loads (written by `build_zip.py`, and not kept in git).
+- `trailmaps-event.validator.mapcss`: the validator rules.
+- `kinds.py`: the kinds of a point. The one list everything else is made from.
+- `css_colors.py`: the CSS color names a `colour=` may hold.
+- `make.py`: writes the icons, the kind and colour parts of the preset, the
+  style, and the validator rules, and the zip.
+- `icons/`: the icons (written by `make.py`).
+- `check/`: a check of all of the above against JOSM itself.
+- `dist/trailmaps-event-josm.zip`: the preset, the style, and the icons in one
+  file, which is what JOSM loads (written by `make.py`, and not kept in git).
 
 ## Loading in JOSM
 
 JOSM loads the one zip as both a preset and a style, and finds the icons inside
-it. Build it first, from the repo root:
+it. The validator rules load from their own file. Build the zip first, from the
+repo root:
 
 ```bash
-python3 tools/josm/build_zip.py
+python3 tools/josm/make.py
 ```
 
 Then, for the preset:
@@ -51,12 +60,22 @@ And for the paint style:
 
 The style is added on top of JOSM's own, so leave the JOSM default style on.
 
+And for the validator rules:
+
+1. Go to Edit -> Preferences -> Data validator -> Tag checker rules.
+2. Click the + beside Active rules.
+3. In URL / File pick `tools/josm/trailmaps-event.validator.mapcss`, and click
+   OK twice.
+
+(The rules aren't in the zip. With two `.mapcss` files in one zip, JOSM takes
+the wrong one as the paint style.)
+
 To see it all working, open
 [`configs/example/example-event.osm`](../../configs/example/example-event.osm).
 
-After changing the preset, the style, or an icon, run `build_zip.py` again
-and restart JOSM. (A style alone reloads from the Map Paint Styles panel: right
-click it and pick Reload from file.)
+After changing anything here, run `make.py` again and restart JOSM. (A style
+alone reloads from the Map Paint Styles panel: right click it and pick Reload
+from file.)
 
 The paint style also loads unzipped, straight from `trailmaps-event.mapcss`,
 as it finds `icons/` beside itself. The preset loads unzipped too, but without
@@ -71,10 +90,14 @@ There are six items, under Presets -> trailmaps.app Event:
   `colour`, and a check box for `oneway=yes`.
 - Event Race-Day-Only Route: the same, for a `no_preride` member. It has no
   `colour`, as the map doesn't use it.
-- Event Point: a node, with `name`, `kind`, `description`, `directions=yes`,
-  and `group`.
+- Event Point: a node, with `name`, `kind`, `colour`, `description`,
+  `directions=yes`, and `group`. Kind is a list of the fifteen kinds, each with
+  its icon.
 - Event Zone: a closed way, with `name`, `colour`, `description`, and `group`.
 - Event Line: a way, with `name`, `colour`, and `group`.
+
+Each field says whether it's required or optional, and what the map does without
+it.
 
 A preset sets tags, and nothing else. What makes a node a point (or a way a
 zone) is its role in the event relation, so each member still has to be added
@@ -97,58 +120,156 @@ event keeps JOSM's normal look.
 - Zone: a translucent fill with a solid outline in its `colour=` (gray with
   none), and its name in the middle.
 - Line: a plain line in its `colour=`. With none it's light with a dark edge.
-- Point: an icon chip per `kind`, in the event red (#D32F2F), with its name
-  below. A `location` is a pin with its name beside it. An unknown kind, or no
-  kind, gets the flag.
+- Point: the app's chip, to the app's own numbers (from `templates/style.css`).
+  That's a 26 px box with 4 px corners, a 2 px white border, a 14 px glyph, and
+  a soft shadow, with the point's name below. The fill is the point's `colour=`,
+  or the event red (#D32F2F) with none. On a pale fill the glyph is near-black
+  (#14140F), not white, by the same contrast rule the app uses. An unknown
+  kind, or no kind, gets the flag.
+- Location (a point with `kind=location`): its name beside the point, as a
+  label, with no chip. A small square in the point's color marks the spot.
 
 A `colour=` draws when the map would use it: a 3 or 6 digit hex color, or a CSS
-color name. Anything else (eg: `#RRGGBBAA`) keeps the default look, as the build
-drops it.
+color name in any case. Anything else (eg: `#RRGGBBAA`, or `wite`) keeps the
+default look, as the build drops it.
 
 Mistakes draw in magenta, so they're hard to miss:
 
-- A zone that isn't closed: a magenta dash and "zone is not closed". (The build
-  stops on this.)
+- A zone that isn't closed: a magenta dash and "not closed". (The build stops on
+  this.)
 - A way under any role but `zone` or `line`, or a node under any role but
-  `point`: a magenta dash or ring, and "check its role". (The build drops these,
+  `point`: a magenta dash or ring, and "event role?". (The build drops these,
   and they're gone from the park's own data too.)
 
-The style has one setting, in the Map Paint Styles panel's right-click menu:
-"Show each member's group after its name" (on by default). It adds eg:
-`[Marshals]` to a point's or zone's label.
+The style has two settings, in the Map Paint Styles panel's right-click menu:
 
-## What it doesn't draw
+- Show each member's group after its name: on (It adds eg: `[Marshals]` to a
+  point's or zone's label.)
+- Point labels for a dark background: on (Light text with a dark edge, as the
+  app's dark mode has. Turn it off over light imagery, for the light mode's
+  dark text with a light edge.)
 
+## The validator rules
+
+Run JOSM's validator (Shift+V, or the Validate button in the Validation Results
+panel) and the findings are listed under "trailmaps.app event". Every rule
+selects through a `type=event` relation, so the park's own data is left alone.
+
+Errors, which stop the build:
+
+- A zone that isn't a closed way.
+- A `course` or `no_preride` member that isn't a relation.
+
+Warnings, which the build drops or ignores:
+
+- A member under a role that isn't one of the five.
+- A point that isn't a node, or a zone or line that isn't a way.
+- A point, zone, or line that is one of the park's own objects (it has eg:
+  `highway=` or `amenity=`). It would be gone from the park's data.
+- A point with an unknown `kind=` (it draws as a flag).
+- A `colour=` the map can't use, on a point, zone, line, or course.
+- A `group=` on a course.
+
+Informational, which are allowed but worth a look:
+
+- A point with no `kind=`.
+- An event with no `ref=`, or no `name=`. (The `ref` matters when a file holds
+  more than one event.)
+- A `colour=` on a race-day-only route, where it isn't used.
+- A node with one of the event kinds that is in no event relation.
+
+JOSM hides the informational level by default. To see those, turn on Edit ->
+Preferences -> Data validator -> Tests -> Show informational level.
+
+The rules can't see two things the build checks: whether the file has
+`upload='never'`, and whether a directed course's ways connect in order.
+
+## Where JOSM differs from the map
+
+- The style shows the map's default look. A map's own styling is in its YAML,
+  which JOSM never sees, so it doesn't show here (eg: with
+  `event_mode.poi_color` set, a point with no `colour=` is still #D32F2F).
+- A location is a bordered label on the map: the name on the app's sheet color,
+  with a 2 px border in the point's color. JOSM can't draw a box behind text, so
+  a wide edge in the sheet color around the name stands in for the label, and
+  the small square stands in for the border.
+- Labels are in JOSM's own font, not the app's Inter, and in bold, as JOSM has
+  no semi-bold.
 - A way in two courses shows only one course's color. (The built map draws them
   side by side.) Select a course in the Relations panel to see all of it.
-- Course direction. A paint style can't see the order of a route's members, so
-  there are no arrows. JOSM's relation editor shows whether the members connect
-  in order.
-- A course or `no_preride` member that isn't a route relation. The validator
-  warning from the preset covers this one.
-- A tagged point, zone, or line that was never added to the event. It looks
-  like any other node or way.
-- A `colour=` name that isn't a real color (eg: `wite`) draws gray. JOSM also
-  logs a warning for it.
+- Course direction isn't drawn. A paint style can't see the order of a route's
+  members, so there are no arrows. JOSM's relation editor shows whether the
+  members connect in order.
+- A course or `no_preride` member that isn't a route relation isn't marked by
+  the paint style. The validator rules cover this one.
+- A tagged point, zone, or line that was never added to the event looks like any
+  other node or way. (The validator rules find such a point by its `kind=`, at
+  the informational level. A zone or line has no tag to find it by.)
 
 ## Adding a kind
 
-A kind is in three places:
+A kind is in one place: `kinds.py`. Add a line to `KINDS` with the kind, the
+map's name for it, and the Material Design Icons name and path, in the same
+order as the map generator's list. Then:
 
-1. `make_icons.py`: add a line to `KINDS` with the Material Design Icons
-   name and path, then run the script.
-2. `trailmaps-event-preset.xml`: add a `list_entry` to the `kinds` chunk.
-3. `trailmaps-event.mapcss`: add the kind to the list in the "kind= values of a
-   point" rule.
+```bash
+python3 tools/josm/make.py
+```
 
-Then run `build_zip.py`. The kind also has to exist in the map generator itself
-(`EVENT_KINDS` in `scripts/validate_config.py`, and its glyph in
-`templates/app.js`), or the build treats it as unknown.
+That writes the kind's icons, its entry in the preset's Kind list, its rule in
+the style, and its place in the validator's list of kinds. To take a kind away, delete its line and run `make.py`, which
+removes its icons too.
+
+The kind also has to exist in the map generator itself (`EVENT_KINDS` in
+`scripts/validate_config.py`, and its glyph in `templates/app.js`), or the build
+treats it as unknown.
+
+The parts of the preset, the style, and the validator rules between
+`BEGIN GENERATED` and `END GENERATED` are written by `make.py`, so don't edit
+those by hand. The rest of each file is edited as usual.
+
+## Checking it
+
+To check that nothing is out of step with `kinds.py` (this needs only Python,
+and writes nothing):
+
+```bash
+python3 tools/josm/make.py --check
+```
+
+To check everything against JOSM itself, with no JOSM installed:
+
+```bash
+tools/josm/check/run.sh
+```
+
+This needs Docker, and the network the first time: it builds a small image (a
+JDK and `xmllint`) and downloads JOSM's tested jar into `dist/`. It then:
+
+- validates the preset against JOSM's own `tagging-preset.xsd`,
+- loads the zip as a preset and as a style, and the validator rules, with JOSM's
+  own classes,
+- applies the style and the rules to the example event and to
+  `check/mistakes.osm`, and
+- renders both with JOSM's renderer to `dist/check-example.png` and
+  `dist/check-mistakes.png`.
+
+It fails on a parse error, an icon that doesn't load, a color JOSM can't read, a
+point in `check/mistakes.osm` that draws in the wrong fill or glyph color, or
+any warning in JOSM's log. It also fails if the validator rules flag anything in
+the example event, or flag anything but the marked objects in
+`check/mistakes.osm` (or miss one of them). The two images are there to look at:
+the check can't judge them.
+
+`check/mistakes.osm` holds one point of every kind, points and zones in each
+sort of `colour=`, and each mistake the style or the rules mark. Its `check:`
+tags say what the check expects of an object. It isn't an example of a good
+event file.
 
 ## Icons
 
 The kind glyphs are [Material Design Icons](https://pictogrammers.com/library/mdi/)
-by Pictogrammers, under the Apache 2.0 license, the same glyphs the built map
-uses. The license text is in `icons/LICENSE-material-design-icons.txt`. The menu
-icons (event, course, race-day-only, zone, line, and warning) are drawn by
-`make_icons.py`.
+by Pictogrammers (@mdi/svg 7.4.47), under the Apache 2.0 license. They're the
+same glyphs the built map uses. The license text is in
+`icons/LICENSE-material-design-icons.txt`. The other menu icons (event, course,
+race-day-only, zone, line, location, and warning) are drawn by `make.py`.

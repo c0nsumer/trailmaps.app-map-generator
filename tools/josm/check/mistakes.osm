@@ -1,0 +1,164 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- A test file for tools/josm/check/run.sh, at an invented spot. It holds one
+     point of every kind, points and zones in each sort of colour= (used and
+     not), and each mistake the paint style marks in magenta. The check:ink and
+     check:fill tags say what Check.java expects a point to draw as, and
+     check:flag=yes marks each object the validator rules should flag. It is not an
+     example of a good event file: see configs/example/example-event.osm. -->
+<osm version='0.6' upload='never' generator='hand'>
+  <!-- One point of every kind, in the event red -->
+  <node id='-1' lat='43.605600' lon='-83.089900'><tag k='kind' v='start' /></node>
+  <node id='-2' lat='43.605600' lon='-83.089601'><tag k='kind' v='finish' /></node>
+  <node id='-3' lat='43.605600' lon='-83.089302'><tag k='kind' v='aid' /></node>
+  <node id='-4' lat='43.605600' lon='-83.089003'><tag k='kind' v='water' /></node>
+  <node id='-5' lat='43.605600' lon='-83.088704'><tag k='kind' v='toilet' /></node>
+  <node id='-6' lat='43.605600' lon='-83.088405'><tag k='kind' v='medical' /></node>
+  <node id='-7' lat='43.605600' lon='-83.088106'><tag k='kind' v='parking' /></node>
+  <node id='-8' lat='43.605600' lon='-83.087807'><tag k='kind' v='location' /></node>
+  <node id='-9' lat='43.605600' lon='-83.087508'><tag k='kind' v='token' /></node>
+  <node id='-10' lat='43.605600' lon='-83.087209'><tag k='kind' v='food' /></node>
+  <node id='-11' lat='43.605600' lon='-83.086910'><tag k='kind' v='info' /></node>
+  <node id='-12' lat='43.605600' lon='-83.086611'><tag k='kind' v='lap' /></node>
+  <node id='-13' lat='43.605600' lon='-83.086312'><tag k='kind' v='neutral_support' /></node>
+  <node id='-14' lat='43.605600' lon='-83.086013'><tag k='kind' v='split' /></node>
+  <node id='-15' lat='43.605600' lon='-83.085714'><tag k='kind' v='merge' /></node>
+  <!-- Points with a colour=: the first six are used, the last three are not -->
+  <node id='-16' lat='43.605420' lon='-83.089900'><tag k='name' v='Dark hex' /><tag k='check:ink' v='light' /><tag k='check:fill' v='#1B5E20' /><tag k='kind' v='aid' /><tag k='colour' v='#1B5E20' /></node>
+  <node id='-17' lat='43.605420' lon='-83.089422'><tag k='name' v='Pale hex' /><tag k='check:ink' v='dark' /><tag k='check:fill' v='#FFEB3B' /><tag k='kind' v='water' /><tag k='colour' v='#FFEB3B' /></node>
+  <node id='-18' lat='43.605420' lon='-83.088943'><tag k='name' v='Short hex' /><tag k='check:ink' v='dark' /><tag k='check:fill' v='#00AAFF' /><tag k='kind' v='info' /><tag k='colour' v='#0af' /></node>
+  <node id='-19' lat='43.605420' lon='-83.088465'><tag k='name' v='Pale name' /><tag k='check:ink' v='dark' /><tag k='check:fill' v='#FFD700' /><tag k='kind' v='token' /><tag k='colour' v='Gold' /></node>
+  <node id='-20' lat='43.605420' lon='-83.087986'><tag k='name' v='Dark name' /><tag k='check:ink' v='light' /><tag k='check:fill' v='#000080' /><tag k='kind' v='medical' /><tag k='colour' v='navy' /></node>
+  <node id='-21' lat='43.605420' lon='-83.087508'><tag k='name' v='rebeccapurple' /><tag k='check:ink' v='light' /><tag k='check:fill' v='#663399' /><tag k='kind' v='lap' /><tag k='colour' v='RebeccaPurple' /></node>
+  <node id='-22' lat='43.605420' lon='-83.087030'><tag k='name' v='Not a colour' /><tag k='check:flag' v='yes' /><tag k='check:ink' v='light' /><tag k='check:fill' v='#D32F2F' /><tag k='kind' v='food' /><tag k='colour' v='wibble' /></node>
+  <node id='-23' lat='43.605420' lon='-83.086551'><tag k='name' v='Has alpha' /><tag k='check:flag' v='yes' /><tag k='check:ink' v='light' /><tag k='check:fill' v='#D32F2F' /><tag k='kind' v='info' /><tag k='colour' v='#11223344' /></node>
+  <node id='-24' lat='43.605420' lon='-83.086073'><tag k='name' v='White' /><tag k='check:ink' v='dark' /><tag k='check:fill' v='#FFFFFF' /><tag k='kind' v='neutral_support' /><tag k='colour' v='#FFFFFF' /></node>
+  <!-- Locations, an unknown kind, and a point with no kind -->
+  <node id='-25' lat='43.605240' lon='-83.089900'><tag k='name' v='M1' /><tag k='kind' v='location' /><tag k='group' v='Marshals' /></node>
+  <node id='-26' lat='43.605240' lon='-83.089003'><tag k='name' v='M2' /><tag k='kind' v='location' /><tag k='colour' v='#FFEB3B' /></node>
+  <node id='-27' lat='43.605240' lon='-83.088106'><tag k='name' v='Unknown kind' /><tag k='check:flag' v='yes' /><tag k='kind' v='wibble' /></node>
+  <node id='-28' lat='43.605240' lon='-83.087209'><tag k='check:flag' v='yes' /></node>
+  <node id='-29' lat='43.605240' lon='-83.086611'><tag k='name' v='In a group' /><tag k='kind' v='aid' /><tag k='group' v='Infield' /></node>
+  <!-- Trails, zones, and lines -->
+  <node id='-30' lat='43.605040' lon='-83.089900' />
+  <node id='-31' lat='43.605040' lon='-83.089250' />
+  <way id='-101'><nd ref='-30' /><nd ref='-31' /><tag k='highway' v='path' /><tag k='name' v='Course trail' /></way>
+  <node id='-32' lat='43.605040' lon='-83.089120' />
+  <node id='-33' lat='43.605040' lon='-83.088470' />
+  <way id='-102'><nd ref='-32' /><nd ref='-33' /><tag k='highway' v='path' /><tag k='name' v='Race day only trail' /></way>
+  <node id='-34' lat='43.605040' lon='-83.088340' />
+  <node id='-35' lat='43.605040' lon='-83.087820' />
+  <way id='-103'><nd ref='-34' /><nd ref='-35' /><tag k='highway' v='path' /><tag k='name' v='Course with a bad colour' /></way>
+  <node id='-36' lat='43.604920' lon='-83.089900' />
+  <node id='-37' lat='43.604920' lon='-83.089510' />
+  <node id='-38' lat='43.604810' lon='-83.089510' />
+  <node id='-39' lat='43.604810' lon='-83.089900' />
+  <way id='-104'><nd ref='-36' /><nd ref='-37' /><nd ref='-38' /><nd ref='-39' /><nd ref='-36' /><tag k='name' v='Hex zone' /><tag k='colour' v='#2E6FD9' /><tag k='group' v='Infield' /></way>
+  <node id='-40' lat='43.604920' lon='-83.089380' />
+  <node id='-41' lat='43.604920' lon='-83.088990' />
+  <node id='-42' lat='43.604810' lon='-83.088990' />
+  <node id='-43' lat='43.604810' lon='-83.089380' />
+  <way id='-105'><nd ref='-40' /><nd ref='-41' /><nd ref='-42' /><nd ref='-43' /><nd ref='-40' /><tag k='name' v='Named zone' /><tag k='colour' v='RebeccaPurple' /></way>
+  <node id='-44' lat='43.604920' lon='-83.088860' />
+  <node id='-45' lat='43.604920' lon='-83.088470' />
+  <node id='-46' lat='43.604810' lon='-83.088470' />
+  <node id='-47' lat='43.604810' lon='-83.088860' />
+  <way id='-106'><nd ref='-44' /><nd ref='-45' /><nd ref='-46' /><nd ref='-47' /><nd ref='-44' /><tag k='name' v='Plain zone' /></way>
+  <node id='-48' lat='43.604920' lon='-83.088340' />
+  <node id='-49' lat='43.604920' lon='-83.087950' />
+  <node id='-50' lat='43.604810' lon='-83.087950' />
+  <node id='-51' lat='43.604810' lon='-83.088340' />
+  <way id='-107'><nd ref='-48' /><nd ref='-49' /><nd ref='-50' /><nd ref='-51' /><nd ref='-48' /><tag k='name' v='Zone with a bad colour' /><tag k='check:flag' v='yes' /><tag k='colour' v='wibble' /></way>
+  <node id='-52' lat='43.604600' lon='-83.089900' />
+  <node id='-53' lat='43.604600' lon='-83.089510' />
+  <way id='-108'><nd ref='-52' /><nd ref='-53' /><tag k='name' v='Plain line' /></way>
+  <node id='-54' lat='43.604600' lon='-83.089380' />
+  <node id='-55' lat='43.604600' lon='-83.088990' />
+  <way id='-109'><nd ref='-54' /><nd ref='-55' /><tag k='name' v='Orange line' /><tag k='colour' v='orange' /></way>
+  <node id='-56' lat='43.604600' lon='-83.088860' />
+  <node id='-57' lat='43.604600' lon='-83.088470' />
+  <way id='-110'><nd ref='-56' /><nd ref='-57' /><tag k='name' v='Line with alpha' /><tag k='check:flag' v='yes' /><tag k='colour' v='#11223344' /></way>
+  <!-- Mistakes: each of these should draw in magenta -->
+  <node id='-58' lat='43.604450' lon='-83.089900' />
+  <node id='-59' lat='43.604450' lon='-83.089640' />
+  <node id='-60' lat='43.604350' lon='-83.089640' />
+  <way id='-111'><nd ref='-58' /><nd ref='-59' /><nd ref='-60' /><tag k='name' v='Open zone' /><tag k='check:flag' v='yes' /></way>
+  <node id='-61' lat='43.604450' lon='-83.089380' />
+  <node id='-62' lat='43.604450' lon='-83.088990' />
+  <way id='-112'><nd ref='-61' /><nd ref='-62' /><tag k='name' v='Role is lines' /><tag k='check:flag' v='yes' /></way>
+  <node id='-63' lat='43.604450' lon='-83.088860' />
+  <node id='-64' lat='43.604450' lon='-83.088470' />
+  <way id='-113'><nd ref='-63' /><nd ref='-64' /><tag k='name' v='Way as a point' /><tag k='check:flag' v='yes' /></way>
+  <node id='-65' lat='43.604450' lon='-83.088340' />
+  <node id='-66' lat='43.604450' lon='-83.087950' />
+  <way id='-114'><nd ref='-65' /><nd ref='-66' /><tag k='highway' v='path' /><tag k='name' v='Way as a course' /><tag k='check:flag' v='yes' /></way>
+  <node id='-67' lat='43.604390' lon='-83.087820'><tag k='name' v='Node as a zone' /><tag k='check:flag' v='yes' /></node>
+  <node id='-68' lat='43.604390' lon='-83.086960'><tag k='name' v='No role' /><tag k='check:flag' v='yes' /></node>
+  <!-- More for the validator: one of the park's own nodes used as a point, a
+       node with a kind that is in no event, a course with a group, a
+       race-day-only route with a colour, and an event with no ref or name -->
+  <node id='-900' lat='43.604250' lon='-83.089900'><tag k='amenity' v='toilets' /><tag k='kind' v='toilet' /><tag k='check:flag' v='yes' /></node>
+  <node id='-901' lat='43.604250' lon='-83.089400'><tag k='name' v='Left out of the event' /><tag k='kind' v='aid' /><tag k='check:flag' v='yes' /></node>
+  <node id='-902' lat='43.604250' lon='-83.088900' />
+  <node id='-903' lat='43.604250' lon='-83.088500' />
+  <way id='-190'><nd ref='-902' /><nd ref='-903' /><tag k='highway' v='path' /><tag k='name' v='Trail of the tagged routes' /></way>
+  <relation id='-204'><member type='way' ref='-190' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Course with a group' /><tag k='colour' v='navy' /><tag k='group' v='Infield' /><tag k='check:flag' v='yes' /></relation>
+  <relation id='-205'><member type='way' ref='-190' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Race day only with a colour' /><tag k='colour' v='red' /><tag k='check:flag' v='yes' /></relation>
+  <relation id='-301'><member type='relation' ref='-201' role='course' /><tag k='type' v='event' /><tag k='check:flag' v='yes' /></relation>
+  <!-- The routes and the event -->
+  <relation id='-201'><member type='way' ref='-101' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Course' /><tag k='colour' v='#7A1F5C' /><tag k='oneway' v='yes' /></relation>
+  <relation id='-202'><member type='way' ref='-102' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Race Day Only' /></relation>
+  <relation id='-203'><member type='way' ref='-103' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Bad colour course' /><tag k='check:flag' v='yes' /><tag k='colour' v='wibble' /></relation>
+  <relation id='-300'>
+    <member type='relation' ref='-201' role='course' />
+    <member type='relation' ref='-202' role='no_preride' />
+    <member type='relation' ref='-203' role='course' />
+    <member type='node' ref='-1' role='point' />
+    <member type='node' ref='-2' role='point' />
+    <member type='node' ref='-3' role='point' />
+    <member type='node' ref='-4' role='point' />
+    <member type='node' ref='-5' role='point' />
+    <member type='node' ref='-6' role='point' />
+    <member type='node' ref='-7' role='point' />
+    <member type='node' ref='-8' role='point' />
+    <member type='node' ref='-9' role='point' />
+    <member type='node' ref='-10' role='point' />
+    <member type='node' ref='-11' role='point' />
+    <member type='node' ref='-12' role='point' />
+    <member type='node' ref='-13' role='point' />
+    <member type='node' ref='-14' role='point' />
+    <member type='node' ref='-15' role='point' />
+    <member type='node' ref='-16' role='point' />
+    <member type='node' ref='-17' role='point' />
+    <member type='node' ref='-18' role='point' />
+    <member type='node' ref='-19' role='point' />
+    <member type='node' ref='-20' role='point' />
+    <member type='node' ref='-21' role='point' />
+    <member type='node' ref='-22' role='point' />
+    <member type='node' ref='-23' role='point' />
+    <member type='node' ref='-24' role='point' />
+    <member type='node' ref='-25' role='point' />
+    <member type='node' ref='-26' role='point' />
+    <member type='node' ref='-27' role='point' />
+    <member type='node' ref='-28' role='point' />
+    <member type='node' ref='-29' role='point' />
+    <member type='way' ref='-104' role='zone' />
+    <member type='way' ref='-105' role='zone' />
+    <member type='way' ref='-106' role='zone' />
+    <member type='way' ref='-107' role='zone' />
+    <member type='way' ref='-108' role='line' />
+    <member type='way' ref='-109' role='line' />
+    <member type='way' ref='-110' role='line' />
+    <member type='way' ref='-111' role='zone' />
+    <member type='way' ref='-112' role='lines' />
+    <member type='way' ref='-113' role='point' />
+    <member type='way' ref='-114' role='course' />
+    <member type='node' ref='-67' role='zone' />
+    <member type='node' ref='-68' role='' />
+    <member type='node' ref='-900' role='point' />
+    <member type='relation' ref='-204' role='course' />
+    <member type='relation' ref='-205' role='no_preride' />
+    <tag k='type' v='event' />
+    <tag k='ref' v='josm-check' />
+    <tag k='name' v='JOSM check' />
+  </relation>
+</osm>

@@ -10,13 +10,14 @@ These tags are trailmaps.app's own. They are not OpenStreetMap tags, and a
 file that holds an event relation is private: it must never be uploaded to
 OpenStreetMap.
 
-Icons are in icons/, written by tools/make_icons.py.
+The kind and colour rules, and the icons in icons/, are written by make.py
+from kinds.py.
 */
 
 meta {
     title: "trailmaps.app event relations";
     description: "Draws the courses, points, zones, and lines of a private trailmaps.app type=event relation. Not for OpenStreetMap data.";
-    version: "0.1.0";
+    version: "0.2.0";
     author: "Steve Vigneau";
     icon: "icons/event.svg";
 }
@@ -27,19 +28,18 @@ setting::show_groups {
     default: true;
 }
 
-/* ------------------------------------------------------------------ */
-/* Colours. A colour= is used when it is a 3 or 6 digit hex colour or  */
-/* a colour name, as on the map. Anything else (eg: #RRGGBBAA) is      */
-/* dropped by the build, so it keeps the default look here too.        */
-/* JOSM knows every CSS colour name but rebeccapurple, which has its   */
-/* own rules below.                                                    */
-/* ------------------------------------------------------------------ */
+setting::dark_background {
+    type: boolean;
+    label: tr("Point labels for a dark background (off: for light imagery)");
+    default: true;
+}
 
 /* ------------------------------------------------------------------ */
 /* Courses: a wide band in the course's colour=, under the trail.      */
 /* A way in two courses shows one of them.                             */
 /* JOSM's MapCSS cannot chain event > course > way, so the course is   */
 /* found with a search: a route that has the role in an event.         */
+/* The colour= rules for a course are in the generated part below.     */
 /* ------------------------------------------------------------------ */
 
 relation[type=route][JOSM_search("child type=event role:course")] > way::tm_course {
@@ -50,13 +50,63 @@ relation[type=route][JOSM_search("child type=event role:course")] > way::tm_cour
     linecap: round;
 }
 
-relation[type=route][colour=~/^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|[A-Za-z]+)$/][JOSM_search("child type=event role:course")] > way::tm_course {
-    color: lower(parent_tag("colour"));
+/* ------------------------------------------------------------------ */
+/* Points, before they are drawn: what each one's chip holds.          */
+/*   tm_glyph      the icon, by kind (the flag for an unknown kind)    */
+/*   tm_kind_name  the map's name for the kind                         */
+/*   tm_ink        light or dark: the glyph's colour on the chip       */
+/*   tm_colour     the member's colour=, when the map would use it     */
+/* ------------------------------------------------------------------ */
+
+relation[type=event] >[role=point] node {
+    tm_glyph: "flag";
+    tm_kind_name: "";
+    tm_ink: "light";
 }
 
-relation[type=route][colour=~/^(?i)rebeccapurple$/][JOSM_search("child type=event role:course")] > way::tm_course {
-    color: #663399;
+/* BEGIN GENERATED: kinds (by make.py from kinds.py; do not edit) */
+relation[type=event] >[role=point] node[kind=start] { tm_glyph: "start"; tm_kind_name: "Start"; }
+relation[type=event] >[role=point] node[kind=finish] { tm_glyph: "finish"; tm_kind_name: "Finish"; }
+relation[type=event] >[role=point] node[kind=aid] { tm_glyph: "aid"; tm_kind_name: "Aid Station"; }
+relation[type=event] >[role=point] node[kind=water] { tm_glyph: "water"; tm_kind_name: "Water"; }
+relation[type=event] >[role=point] node[kind=toilet] { tm_glyph: "toilet"; tm_kind_name: "Toilets"; }
+relation[type=event] >[role=point] node[kind=medical] { tm_glyph: "medical"; tm_kind_name: "Medical"; }
+relation[type=event] >[role=point] node[kind=parking] { tm_glyph: "parking"; tm_kind_name: "Parking"; }
+relation[type=event] >[role=point] node[kind=location] { tm_glyph: "location"; tm_kind_name: "Location"; }
+relation[type=event] >[role=point] node[kind=token] { tm_glyph: "token"; tm_kind_name: "Token"; }
+relation[type=event] >[role=point] node[kind=food] { tm_glyph: "food"; tm_kind_name: "Food"; }
+relation[type=event] >[role=point] node[kind=info] { tm_glyph: "info"; tm_kind_name: "Info"; }
+relation[type=event] >[role=point] node[kind=lap] { tm_glyph: "lap"; tm_kind_name: "Lap"; }
+relation[type=event] >[role=point] node[kind=neutral_support] { tm_glyph: "neutral_support"; tm_kind_name: "Neutral Support"; }
+relation[type=event] >[role=point] node[kind=split] { tm_glyph: "split"; tm_kind_name: "Course Split"; }
+relation[type=event] >[role=point] node[kind=merge] { tm_glyph: "merge"; tm_kind_name: "Course Merge"; }
+/* END GENERATED: kinds */
+
+/* BEGIN GENERATED: colours (by make.py from kinds.py; do not edit) */
+/* A colour= the map would use: a 3 or 6 digit hex colour, or a CSS colour name. */
+relation[type=event] > *[colour=~/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/] { tm_colour: tag("colour"); }
+relation[type=event] > *[colour=~/^(?i)(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$/] { tm_colour: lower(tag("colour")); }
+relation[type=event] > *[colour=~/^(?i)(rebeccapurple)$/] { tm_colour: "#663399"; }
+
+/* The same for a course, whose colour= is on its route relation. */
+relation[type=route][colour=~/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/][JOSM_search("child type=event role:course")] > way::tm_course { color: parent_tag("colour"); }
+relation[type=route][colour=~/^(?i)(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$/][JOSM_search("child type=event role:course")] > way::tm_course { color: lower(parent_tag("colour")); }
+relation[type=route][colour=~/^(?i)(rebeccapurple)$/][JOSM_search("child type=event role:course")] > way::tm_course { color: #663399; }
+
+/* A point on a pale colour takes the dark glyph, by the app's rule: white
+   unless #14140F has the higher WCAG contrast. That is a luminance
+   over 0.1943. The names are worked out by make.py. */
+relation[type=event] >[role=point] node[colour=~/^(?i)(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|blanchedalmond|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|cyan|darkcyan|darkgoldenrod|darkgray|darkgrey|darkkhaki|darkorange|darksalmon|darkseagreen|darkturquoise|deeppink|deepskyblue|dodgerblue|floralwhite|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|greenyellow|grey|honeydew|hotpink|indianred|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|mediumaquamarine|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mintcream|mistyrose|moccasin|navajowhite|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|red|rosybrown|salmon|sandybrown|seagreen|seashell|silver|skyblue|slategray|slategrey|snow|springgreen|steelblue|tan|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$/] { tm_ink: "dark"; }
+relation[type=event] >[role=point] node[colour=~/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/] {
+    tm_r: red(html2color(tag("colour")));
+    tm_g: green(html2color(tag("colour")));
+    tm_b: blue(html2color(tag("colour")));
 }
+relation[type=event] >[role=point] node[is_prop_set("tm_r")] {
+    tm_luminance: eval(0.2126 * cond(prop("tm_r") <= 0.03928, prop("tm_r") * 0.0773993808, exp(2.4 * log((prop("tm_r") + 0.055) * 0.9478672986))) + 0.7152 * cond(prop("tm_g") <= 0.03928, prop("tm_g") * 0.0773993808, exp(2.4 * log((prop("tm_g") + 0.055) * 0.9478672986))) + 0.0722 * cond(prop("tm_b") <= 0.03928, prop("tm_b") * 0.0773993808, exp(2.4 * log((prop("tm_b") + 0.055) * 0.9478672986))));
+}
+relation[type=event] >[role=point] node[is_prop_set("tm_luminance")][prop("tm_luminance") > 0.1943] { tm_ink: "dark"; }
+/* END GENERATED: colours */
 
 /* ------------------------------------------------------------------ */
 /* Race day only: the black and red dash. Its colour= is not used.     */
@@ -75,11 +125,12 @@ relation[type=route][JOSM_search("child type=event role:no_preride")] > way::tm_
 /* Zones: a translucent fill with a solid outline, gray with no colour=. */
 /* ------------------------------------------------------------------ */
 
-relation[type=event] >[role=zone] way {
+relation[type=event] >[role=zone] way:closed {
     width: 2;
     color: #9E9E9E;
     fill-color: #9E9E9E;
     fill-opacity: 0.3;
+    fill-extent-threshold: 0;
     text: tag("name");
     text-position: center;
     text-color: white;
@@ -88,16 +139,10 @@ relation[type=event] >[role=zone] way {
     font-size: 12;
 }
 
-relation[type=event] >[role=zone] way[colour=~/^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|[A-Za-z]+)$/] {
-    color: lower(tag("colour"));
-    fill-color: lower(tag("colour"));
-    text-halo-color: lower(tag("colour"));
-}
-
-relation[type=event] >[role=zone] way[colour=~/^(?i)rebeccapurple$/] {
-    color: #663399;
-    fill-color: #663399;
-    text-halo-color: #663399;
+relation[type=event] >[role=zone] way:closed[is_prop_set("tm_colour")] {
+    color: prop("tm_colour");
+    fill-color: prop("tm_colour");
+    text-halo-color: prop("tm_colour");
 }
 
 /* The build stops on a zone that is not a closed way. */
@@ -105,10 +150,12 @@ relation[type=event] >[role=zone] way!:closed {
     width: 4;
     color: #FF00FF;
     dashes: 6, 6;
-    fill-opacity: 0;
-    text: concat("zone is not closed: ", tag("name"));
+    text: concat("not ", "closed");
     text-position: line;
+    text-color: white;
     text-halo-color: #FF00FF;
+    text-halo-radius: 2;
+    font-size: 12;
 }
 
 /* ------------------------------------------------------------------ */
@@ -123,42 +170,73 @@ relation[type=event] >[role=line] way {
     casing-color: #263238;
 }
 
-relation[type=event] >[role=line] way[colour=~/^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|[A-Za-z]+)$/] {
-    color: lower(tag("colour"));
-}
-
-relation[type=event] >[role=line] way[colour=~/^(?i)rebeccapurple$/] {
-    color: #663399;
+relation[type=event] >[role=line] way[is_prop_set("tm_colour")] {
+    color: prop("tm_colour");
 }
 
 /* ------------------------------------------------------------------ */
-/* Points: one icon per kind, in the event red.                        */
+/* Points: the app's chip. A 26 px box with 4 px corners, a 2 px white */
+/* border, a 14 px glyph, and a soft shadow, filled with the point's   */
+/* colour= or the event red. It is drawn in three parts, bottom up:    */
+/* the shadow, the fill (so any colour works), and an icon that holds  */
+/* the border and the glyph.                                           */
+/* The name is below, as on the map.                                   */
 /* ------------------------------------------------------------------ */
+
+relation[type=event] >[role=point] node[kind!=location]::tm_shadow {
+    z-index: -2;
+    icon-image: "icons/chip/shadow.svg";
+}
+
+relation[type=event] >[role=point] node[kind!=location]::tm_fill {
+    z-index: -1;
+    symbol-shape: square;
+    symbol-size: 23;
+    symbol-fill-color: any(prop("tm_colour", "default"), #D32F2F);
+}
 
 relation[type=event] >[role=point] node {
-    icon-image: "icons/flag.svg";
-    icon-width: 22;
-    text: cond(has_tag_key("name"), tag("name"), tag("kind"));
-    text-color: white;
-    text-halo-color: #D32F2F;
-    text-halo-radius: 2;
-    font-size: 12;
+    text: any(tag("name"), prop("tm_kind_name"));
+    font-size: 11;
+    font-weight: bold;
+    text-color: #F0F0F0;
+    text-halo-color: #000000;
+    text-halo-radius: 1;
+}
+
+relation[type=event] >[role=point] node[!setting("dark_background")] {
+    text-color: #1E1E1E;
+    text-halo-color: #FFFFFF;
+}
+
+relation[type=event] >[role=point] node[kind!=location] {
+    icon-image: concat("icons/chip/", prop("tm_glyph"), "-", prop("tm_ink"), ".svg");
     text-anchor-horizontal: center;
     text-anchor-vertical: below;
-    text-offset-y: -2;
 }
 
-/* The kind= values of a point. To add a kind, add it to this list.
-   The README lists the two other places a kind goes. */
-relation[type=event] >[role=point] node[kind=~/^(start|finish|aid|water|toilet|first_aid|parking|location|token|food|info)$/] {
-    icon-image: concat("icons/", tag("kind"), ".svg");
-}
-
-/* A location draws on the map as a name label with its left edge on the point. */
+/* A location has no chip: it is its name in a label on the app's     */
+/* sheet colour, with a border in the point's colour and its left edge */
+/* on the point. JOSM cannot draw a box behind text, so a wide halo in */
+/* the sheet colour stands in for the label, and a small square in the */
+/* point's colour marks the point and stands in for the border.        */
 relation[type=event] >[role=point] node[kind=location] {
+    symbol-shape: square;
+    symbol-size: 8;
+    symbol-fill-color: any(prop("tm_colour"), #D32F2F);
+    symbol-stroke-color: #FFFFFF;
+    symbol-stroke-width: 1;
+    text-color: #F0F0F0;
+    text-halo-color: #1C1C1E;
+    text-halo-radius: 3;
     text-anchor-horizontal: right;
     text-anchor-vertical: center;
-    text-offset-y: 0;
+    text-offset-x: 6;
+}
+
+relation[type=event] >[role=point] node[kind=location][!setting("dark_background")] {
+    text-color: #222222;
+    text-halo-color: #FCF9F0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -166,7 +244,7 @@ relation[type=event] >[role=point] node[kind=location] {
 /* ------------------------------------------------------------------ */
 
 relation[type=event] >[role=point] node[group][setting("show_groups")] {
-    text: concat(cond(has_tag_key("name"), tag("name"), tag("kind")), " [", tag("group"), "]");
+    text: concat(any(tag("name"), prop("tm_kind_name")), " [", tag("group"), "]");
 }
 
 relation[type=event] >[role=zone] way[group]:closed[setting("show_groups")] {
@@ -182,7 +260,7 @@ relation[type=event] >[role=zone] way[group]:closed[setting("show_groups")] {
 relation[type=event] >[role!~/^(point)$/] node {
     icon-image: "icons/warning.svg";
     icon-width: 24;
-    text: concat("not an event point: ", "check its role");
+    text: concat("event ", "role?");
     text-color: white;
     text-halo-color: #FF00FF;
     text-halo-radius: 2;
@@ -194,7 +272,7 @@ relation[type=event] >[role!~/^(zone|line)$/] way::tm_mistake {
     width: 6;
     color: #FF00FF;
     dashes: 6, 6;
-    text: concat("not an event zone or line: ", "check its role");
+    text: concat("event ", "role?");
     text-position: line;
     text-color: white;
     text-halo-color: #FF00FF;

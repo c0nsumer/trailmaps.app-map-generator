@@ -128,11 +128,12 @@ relation.
 The quickest way in is to open `example-event.osm` in JOSM and look at its
 `type=event` relation.
 
-A tagging preset and a map paint style for JOSM are in
+A tagging preset, a map paint style, and validator rules for JOSM are in
 [`tools/josm/`](../tools/josm/README.md). The preset fills in the tags and
-offers the roles. The paint style draws the event's members roughly as the
-built map does, and marks a member under a wrong role. Neither is needed to
-make a file, but both save typing.
+offers the roles. The paint style draws the event's members as the built map
+does by default, and marks a member under a wrong role. The validator rules
+list what the build would warn about, drop, or stop on. None of them is needed
+to make a file, but they save typing and catch mistakes before a build.
 
 To make a file of your own:
 
