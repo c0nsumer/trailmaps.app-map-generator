@@ -59,3 +59,16 @@ export const flipArrowsRow = (page) => page.evaluate(
 
 export const chevronLayers = (page) => page.evaluate(
   () => map.getLayersOrder().filter((id) => id.startsWith("decor-chevron")));
+
+// Each drawn arrow with where it is and which way it points, for
+// arrow_headings.py to compare with the line it should follow. `stored`
+// is the line of its graph edge, in the order the plugin holds it, which
+// shows whether a view has any edge held against its way.
+export const arrowsDrawn = (page) => page.evaluate(() => laneLayer.getArrows().map((a) => {
+  const c = laneGraph.edges[a.edge].coords;
+  const stored = [];
+  for (let i = 0; i < c.length; i += 2) {
+    stored.push(window.maplibreLanes.mercatorToLngLat(c[i], c[i + 1]));
+  }
+  return { at: a.lngLat, bearing: a.bearing, route: a.route, stored };
+}));

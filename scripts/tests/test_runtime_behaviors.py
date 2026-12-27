@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from arrow_headings import follows, held_backwards, nearest
 from test_boot_smoke import (
     PLAYWRIGHT,
     REPO_ROOT,
@@ -335,6 +336,37 @@ def test_arrows_follow_the_direction_arrows_option(seen):
     assert g["highlightedOff"] == {"options": None, "arrows": 0}, shown
     # Forced on, the arrows have no row.
     assert not _group(seen, "arrowState")[0]["row"]["shown"]
+
+
+def _assert_on_one_way_trails(arrows, lines):
+    """Every arrow lies on a one-way trail and points the way it is ridden."""
+    assert arrows
+    for arrow in arrows:
+        under = [(*nearest(arrow["at"], way["line"]), way["oneway"]) for way in lines]
+        closest = min(distance for distance, _, _ in under)
+        # Each route on a shared way has its own copy of its line, so all
+        # the copies tie. A two-way trail here fails as a wrong place.
+        here = [(bearing, oneway) for distance, bearing, oneway in under
+                if distance < closest + 0.5]
+        assert closest < 15 and all(oneway for _, oneway in here), (arrow["at"], closest, here)
+        assert all(follows(arrow, bearing) for bearing, _ in here), (
+            arrow["at"], arrow["bearing"], here)
+
+
+def test_each_arrow_points_along_its_one_way_trail(seen):
+    g, _ = _group(seen, "laneArrows")
+    _assert_on_one_way_trails(g["drawn"], g["lines"])
+    _assert_on_one_way_trails(g["drawnPark"], g["lines"])
+    # The views reach edges the graph holds against their way's drawing,
+    # where an answer in the wrong frame would point an arrow backwards.
+    assert any(held_backwards(a) for a in g["drawn"] + g["drawnPark"])
+
+
+def test_a_highlighted_routes_arrows_point_along_its_own_trails(seen):
+    g, _ = _group(seen, "tappedArrows")
+    assert {a["route"] for a in g["drawn"]} == {"2363204"}
+    _assert_on_one_way_trails(
+        g["drawn"], [way for way in g["lines"] if way["route"] == "2363204"])
 
 
 def test_arrows_narrow_to_a_highlighted_route(seen):

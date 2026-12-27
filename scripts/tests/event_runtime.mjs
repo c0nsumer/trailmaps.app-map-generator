@@ -15,7 +15,7 @@
 import { chromium } from "playwright-core";
 
 import {
-  arrowsAt, arrowsRow, chevronLayers, drawnArrows, flipArrowsRow, unforceArrows,
+  arrowsAt, arrowsDrawn, arrowsRow, chevronLayers, drawnArrows, flipArrowsRow, unforceArrows,
 } from "./lane_arrows.mjs";
 
 const [url, executablePath, exampleUrl, mixedUrl, reversibleUrl, inlineUrl, customUrl] = process.argv.slice(2);
@@ -839,10 +839,18 @@ scenario("course arrows", async () => {
   const { context, page, logged } = await openRide(exampleUrl, unforceArrows);
   const r = { chevrons: await chevronLayers(page), row: await arrowsRow(page) };
   r.on = await arrowsAt(page, ...COURSES_VIEW);
+  r.rest = await arrowsDrawn(page);
   await flipArrowsRow(page);
   r.off = await drawnArrows(page);
   await flipArrowsRow(page);
   r.onAgain = await drawnArrows(page);
+  await arrowsAt(page, ...COURSES_VIEW, "-101");
+  r.long = await arrowsDrawn(page);
+  await flipArrowsRow(page);
+  r.longOff = await drawnArrows(page);
+  await flipArrowsRow(page);
+  await page.evaluate(() => clearHighlight());
+  await arrowsAt(page, ...COURSES_VIEW);
   await makeReversible(page, "Field Crossing");
   r.withReversible = await drawnArrows(page);
   r.console = logged;

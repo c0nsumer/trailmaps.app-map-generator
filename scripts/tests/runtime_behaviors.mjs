@@ -11,7 +11,8 @@
 import { chromium } from "playwright-core";
 
 import {
-  arrowsAt, arrowsRow, chevronLayers, drawnArrows, flipArrowsRow, lanesBuilt, unforceArrows,
+  arrowsAt, arrowsDrawn, arrowsRow, chevronLayers, drawnArrows, flipArrowsRow, lanesBuilt,
+  unforceArrows,
 } from "./lane_arrows.mjs";
 
 const [url, executablePath] = process.argv.slice(2);
@@ -552,11 +553,20 @@ group("wayFacts", async () => {
 // One-way trails, some of them shared, around the south trailhead.
 const ONE_WAY_VIEW = [[-83.1705, 42.8015], 16];
 const SHARING_ROUTE = "2363202";
+// The whole park, for what the closer view leaves outside its build.
+const PARK_VIEW = [[-83.165, 42.803], 14];
+
+// The mapped lines an arrow may follow. The build has already turned a
+// oneway=-1 way around, so each runs the way it is ridden.
+const trailLines = (page) => page.evaluate(() => routesData.features.map(({ geometry, properties: p }) => ({
+  line: geometry.coordinates, oneway: p.oneway === "yes", route: p.route_id })));
 
 group("laneArrows", async () => {
   const { context, page, errors } = await open({ prepare: unforceArrows, colorScheme: "light" });
   const r = { chevrons: await chevronLayers(page), row: await arrowsRow(page) };
   r.on = await arrowsAt(page, ...ONE_WAY_VIEW);
+  r.lines = await trailLines(page);
+  r.drawn = await arrowsDrawn(page);
   await flipArrowsRow(page);
   r.off = await drawnArrows(page);
   await page.evaluate(rebuildLanes);
@@ -587,6 +597,9 @@ group("laneArrows", async () => {
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("full"); }; });
   await flipArrowsRow(page);
   r.offUnsaved = await drawnArrows(page);
+  await flipArrowsRow(page);
+  await arrowsAt(page, ...PARK_VIEW);
+  r.drawnPark = await arrowsDrawn(page);
   r.errors = errors;
   await context.close();
   return r;
@@ -600,6 +613,8 @@ const ONE_WAY_ROUTE = "2363204";
 group("tappedArrows", async () => {
   const { context, page, errors } = await open();
   const r = { before: await arrowsAt(page, ...ONE_WAY_VIEW, ONE_WAY_ROUTE) };
+  r.lines = await trailLines(page);
+  r.drawn = await arrowsDrawn(page);
   // The middle of a one-way lane, where no marker or button covers it, on
   // a trail that route `id` rides or on one that it never touches.
   const laneOf = (id, onRoute) => page.evaluate(([id, on]) => {

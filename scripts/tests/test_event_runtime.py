@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 import pytest
+from arrow_headings import follows, held_backwards, nearest
 from test_boot_smoke import (
     PLAYWRIGHT,
     REPO_ROOT,
@@ -620,6 +621,75 @@ def test_the_example_courses_have_arrows(seen):
     assert g["on"] > 0 and g["off"] == 0 and g["onAgain"] == g["on"]
     # The Race Day Only course has no direction, but its trail now does.
     assert g["withReversible"] > g["on"]
+
+
+def _ridden_course(relation_id):
+    """A course of the example event as (way id, points) in riding order.
+
+    Read from the event file alone: the relation's members in order, each
+    turned to go on from where the one before it ended.
+    """
+    root = ElementTree.parse(EXAMPLE_YAML.with_suffix(".osm")).getroot()
+    members = [m.get("ref") for m in root.find(f"relation[@id='{relation_id}']").iter("member")]
+    legs = [(way_id, _example_way(way_id)) for way_id in members]
+    # The first way starts at the end the second one does not touch.
+    if legs[0][1][0] in (legs[1][1][0], legs[1][1][-1]):
+        legs[0] = (legs[0][0], legs[0][1][::-1])
+    for i in range(1, len(legs)):
+        way_id, points = legs[i]
+        if points[0] != legs[i - 1][1][-1]:
+            legs[i] = (way_id, points[::-1])
+        assert legs[i][1][0] == legs[i - 1][1][-1], (relation_id, way_id)
+    return legs
+
+
+def _by_way(arrows):
+    """The arrows by the trail way of the example event each lies on."""
+    ways = {way_id: _example_way(way_id) for way_id in (str(-n) for n in range(11, 19))}
+    found = {}
+    for arrow in arrows:
+        distance, way_id = min((nearest(arrow["at"], line)[0], w) for w, line in ways.items())
+        assert distance < 15, (arrow, way_id, distance)
+        found.setdefault(way_id, []).append(arrow)
+    return found
+
+
+def _assert_rides(way_id, arrows, legs):
+    """Every arrow on the way points along one of the passes over it."""
+    passes = [points for leg, points in legs if leg == way_id]
+    assert passes, (way_id, arrows)
+    for arrow in arrows:
+        assert any(follows(arrow, nearest(arrow["at"], p)[1]) for p in passes), (
+            way_id, arrow["at"], arrow["bearing"], [nearest(arrow["at"], p)[1] for p in passes])
+
+
+def test_at_rest_each_arrow_points_the_way_its_stretch_is_ridden(seen):
+    found = _by_way(seen["courseArrows"]["rest"])
+    legs = _ridden_course("-101") + _ridden_course("-102")
+    # None on the Short Cut (-14), which the Long Course rides both ways.
+    # Ridge Loop (-13) and the lower Creek Return (-16) have one course each.
+    assert "-14" not in found and {"-13", "-16"} <= found.keys(), sorted(found)
+    for way_id, arrows in found.items():
+        _assert_rides(way_id, arrows, legs)
+    # Some edges are held against their way, where an answer in the wrong
+    # frame would point an arrow backwards.
+    assert any(held_backwards(a) for a in seen["courseArrows"]["rest"])
+
+
+def test_the_long_courses_arrows_point_both_ways_on_the_short_cut(seen):
+    arrows = seen["courseArrows"]["long"]
+    assert {a["route"] for a in arrows} == {"-101"}
+    found = _by_way(arrows)
+    legs = _ridden_course("-101")
+    for way_id, on_way in found.items():
+        _assert_rides(way_id, on_way, legs)
+    short_cut = _example_way("-14")
+    assert {follows(a, nearest(a["at"], short_cut)[1])
+            for a in found.get("-14", [])} == {True, False}, found.get("-14")
+
+
+def test_a_highlighted_course_has_no_arrows_with_the_option_off(seen):
+    assert seen["courseArrows"]["longOff"] == 0
 
 
 def _by_lanes(answers):
