@@ -131,8 +131,15 @@ def test_a_courses_color_mode_edit_re_derives_its_ride(tmp_path):
         assert rides == {flag}
         return flag
 
+    base = [root / "out" / name for name in ("trails.src.geojson", "trails.src.geojson.sig")]
+
+    def base_state():
+        return [(p.read_bytes(), os.stat(p).st_mtime_ns) for p in base]
+
     assert directed() is True
-    assert directed() is True  # the reused base
+    fetched = base_state()
+    assert directed() is True
+    assert base_state() == fetched  # reused, not fetched again
     (root / "tiny.yaml").write_text(plain + "color_by_difficulty: [-190]\n")
     assert directed() is False
     (root / "tiny.yaml").write_text(plain)

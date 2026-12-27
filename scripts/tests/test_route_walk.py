@@ -5,7 +5,7 @@ anything the walk cannot follow must raise instead of being guessed.
 """
 
 import pytest
-from route_walk import WalkError, rides, walk
+from route_walk import WalkError, ambiguous_start, rides, walk
 
 
 def _w(*coords):
@@ -84,8 +84,38 @@ def test_a_closed_way_entered_at_its_first_node_follows_its_own_order():
 
 
 def test_a_closed_way_entered_elsewhere_is_a_break():
-    with pytest.raises(WalkError, match="way 5"):
+    with pytest.raises(WalkError, match="way 5 is a closed way entered away from its first node"):
         walk([3, 5], {3: _w(D, C), 5: _w(B, C, D, B)})
+
+
+TWO_WAY_RING = {1: _w(A, B), 2: _w(B, (1, 1), A)}
+
+
+@pytest.mark.parametrize("members, ways", [
+    pytest.param([1, 2], TWO_WAY_RING, id="two-way ring"),
+    pytest.param([1, 2, 1, 2], TWO_WAY_RING, id="laps of a two-way ring"),
+    pytest.param([1], WAYS, id="single open way"),
+])
+def test_a_start_the_members_do_not_decide_is_ambiguous(members, ways):
+    assert ambiguous_start(members, ways) is True
+
+
+@pytest.mark.parametrize("members, ways", [
+    pytest.param([1, 2, 3], WAYS, id="chain"),
+    pytest.param([1, 1, 2], {1: _w(A, B), 2: _w(B, (1, 1))}, id="opening out-and-back"),
+    # A closed way has a direction of its own wherever it stands in the course
+    pytest.param([5], RING, id="single closed way"),
+    pytest.param([5, 5], RING, id="laps of a closed way"),
+    pytest.param([5, 6], RING, id="opening closed way"),
+])
+def test_a_start_the_members_decide_is_not_ambiguous(members, ways):
+    assert ambiguous_start(members, ways) is False
+
+
+@pytest.mark.parametrize("members", [[1, 3], [1, 9], [9], []])
+def test_a_walk_that_fails_or_is_empty_has_no_ambiguous_start(members):
+    # walk reports the failure; a second complaint would only bury it
+    assert ambiguous_start(members, WAYS) is False
 
 
 def test_rides_lists_each_way_with_its_positions():

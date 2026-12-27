@@ -367,6 +367,28 @@ def test_a_way_missing_from_the_member_list_is_a_failed_walk(tmp_path, monkeypat
             "way -23 is not among its members; drawn without course direction") in log
 
 
+def test_a_course_that_fits_both_directions_stays_directed_with_a_warning(tmp_path):
+    osm = tmp_path / "ring.osm"
+    osm.write_text(Path(DIRECTED_OSM).read_text(encoding="utf-8").replace("</osm>", """
+      <relation id='-104'>
+        <member type='way' ref='-23' role='' />
+        <member type='way' ref='-22' role='' />
+        <tag k='type' v='route' />
+        <tag k='route' v='mtb' />
+        <tag k='name' v='Ring' />
+        <tag k='oneway' v='yes' />
+      </relation></osm>"""), encoding="utf-8")
+    geojson, log = _fetch_directed(tmp_path, relations=[-101, -104], osm_file=str(osm))
+    ring = _of(geojson, -104)
+    assert ring and all("ride" in f["properties"] for f in ring)
+    assert geojson["metadata"]["routes"]["-104"]["directed"] is True
+    assert ("Ring (-104) is tagged oneway=yes but its members fit both directions; "
+            "it is drawn in the direction of way -23. "
+            "Reverse that way, or split it, to turn the course around.") in log
+    # The lollipop's stem decides its start
+    assert log.count("fit both directions") == 1
+
+
 def _super_osm(tmp_path):
     """The directed fixture plus super-relation -200 over -101 and -102."""
     text = Path(DIRECTED_OSM).read_text(encoding="utf-8")

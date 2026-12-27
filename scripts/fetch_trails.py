@@ -37,7 +37,7 @@ from osm_parser import (
 )
 from overpass import describe_outcomes, drain_outcomes
 from overpass import query as overpass_query
-from route_walk import WalkError
+from route_walk import WalkError, ambiguous_start
 from route_walk import rides as rides_by_way
 from route_walk import walk as walk_members
 from validate_config import DIFFICULTY_OSM_KEYS, RATING_RANGES
@@ -863,7 +863,9 @@ def _resolve_rides(relations, clipped_relations, all_ways, member_way_ids, modes
     the relations that can be drawn with a course direction.
 
     A relation tagged oneway=yes that cannot be gets one warning and is left
-    out, so it builds as an ordinary route. ``modes`` is
+    out, so it builds as an ordinary route. One whose members fit both
+    directions is kept, with a warning that says which way it is drawn: only
+    the mapper knows whether that is the right one. ``modes`` is
     enrichment.resolve_color_modes' result.
     """
     rides = {}
@@ -894,6 +896,10 @@ def _resolve_rides(relations, clipped_relations, all_ways, member_way_ids, modes
             console.warn(f"{label} but its ways do not connect in order: {error}; "
                          "drawn without course direction")
             continue
+        if ambiguous_start(members, ways):
+            console.warn(f"{label} but its members fit both directions; "
+                         f"it is drawn in the direction of way {members[0]}. "
+                         "Reverse that way, or split it, to turn the course around.")
         if rel_id in scheduled_ids:
             console.warn(f"{label}, so its direction_schedule entry is ignored")
     return rides

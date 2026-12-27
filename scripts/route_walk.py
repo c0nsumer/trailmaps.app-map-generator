@@ -3,6 +3,11 @@
 A directed route (a course) is ridden in member order, which says both
 where it goes and which way along each way. The ways' own coordinate order
 says nothing about that, so it is worked out from how they connect.
+
+Two starts are not decided by the connections. A closed way is ridden in its
+own coordinate order, by rule. A course whose members fit both directions (a
+ring of two ways, or one open way) is walked along its first way's
+coordinates, which is a guess: ``ambiguous_start`` tells the caller.
 """
 
 
@@ -16,19 +21,42 @@ def walk(member_way_ids: list[int], ways: dict[int, dict]) -> list[tuple[int, in
     ``direction`` is 1 along the way's coordinates and -1 against them.
     Raises WalkError instead of guessing past a break.
     """
+    return next(_completions(member_way_ids, ways))
+
+
+def ambiguous_start(member_way_ids: list[int], ways: dict[int, dict]) -> bool:
+    """True when the course can be followed in either direction, so ``walk``
+    had only the first way's coordinates to go by.
+
+    False for a walk that fails: ``walk`` raises for that one.
+    """
+    try:
+        return len(list(_completions(member_way_ids, ways))) > 1
+    except WalkError:
+        return False
+
+
+def _completions(member_way_ids, ways):
+    """Yield the passes for each first direction that completes the walk, or
+    raise the first direction's WalkError when none does."""
     for way_id in member_way_ids:
         if way_id not in ways:
             raise WalkError(f"way {way_id} is not in the data")
     if not member_way_ids:
-        return []
+        yield []
+        return
 
-    failure = None
+    failure, completed = None, False
     for first_direction in _first_directions(member_way_ids, ways):
         try:
-            return _follow(member_way_ids, ways, first_direction)
+            passes = _follow(member_way_ids, ways, first_direction)
         except WalkError as error:
             failure = failure or error
-    raise failure
+        else:
+            completed = True
+            yield passes
+    if not completed:
+        raise failure
 
 
 def _follow(member_way_ids, ways, first_direction):
@@ -60,12 +88,15 @@ def _first_directions(member_way_ids, ways):
 
     When both its ends meet the second (a ring, or an out-and-back) only the
     rest of the course can tell, so both are tried, along its coordinates
-    first. No later member gets a second try.
+    first. No later member gets a second try. A closed way has no second
+    direction to try: it is ridden in its own order wherever it stands.
     """
-    if len(member_way_ids) == 1:
-        return (1,)
     coords = ways[member_way_ids[0]]["coords"]
     start, end = tuple(coords[0]), tuple(coords[-1])
+    if start == end:
+        return (1,)
+    if len(member_way_ids) == 1:
+        return (1, -1)
     after = [tuple(c) for c in ways[member_way_ids[1]]["coords"]]
     # Toward an end of the second way; failing that, toward any node of it,
     # so that a closed way entered midway is reported as that
