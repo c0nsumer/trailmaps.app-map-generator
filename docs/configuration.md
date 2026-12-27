@@ -448,8 +448,8 @@ custom_routes:
   [drawn by rating](#color-modes), it has no lane of its own and gets no
   route arrows. Its `oneway` then counts as a one-way tag on its line, so
   arrows show where no mapped way runs under it. On an event map without
-  `event_mode.direction_arrows`, the same applies to a custom route that is
-  not featured. Direction schedules attach to OSM
+  `event_mode.direction_arrows`, the `oneway` of a custom route that is not
+  featured also counts as a one-way tag when nothing is selected. Direction schedules attach to OSM
   relation IDs, so custom routes cannot use `"reversible"`; the build fails if
   one does.
 
@@ -831,7 +831,9 @@ With nothing selected, a stretch of trail shows arrows only where everything
 drawn there agrees on one direction. A tagged one-way trail always shows its
 arrows. On a two-way trail, a stretch shows none where routes disagree, or where
 a directed route rides it both ways. A route with no set direction counts as
-going both ways there. On an event map, only featured routes count.
+going both ways there. On an event map, only featured routes count. With
+`event_mode.direction_arrows: true`, a one-way trail that no featured route uses
+shows none.
 
 Selecting a route shows that route's direction on its own lane. On a directed
 route's out-and-back stretch, the arrows point both ways, alternating. A route

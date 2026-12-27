@@ -110,8 +110,8 @@ own colors, so a `colour=` tag on a `no_preride` route is not used.
 If a course is tagged `oneway=yes`, it is ridden in the order of its members, and
 selecting the course shows that direction with arrows on its lane. The same tag
 works on a `no_preride` route. With nothing selected, a stretch shows arrows only
-where the featured routes on it agree (see [Direction arrows](#direction-arrows)).
-See
+where the trail is one-way or the featured routes on it agree (see
+[Direction arrows](#direction-arrows)). See
 [Directed routes](osm-mapping.md#directed-routes) for how to order the members
 and what the build's warnings mean. In the example, both courses are directed,
 and the Long Course rides Short Cut down and back.
@@ -440,9 +440,9 @@ event_mode:
     pattern: [0, 2]                # dash pattern (line-width multiples)
     cap: round                     # "round" (default), "square", or "butt"
 
-  direction_arrows: false          # optional; when true, arrows along
-                                   # inline event routes; rider can't
-                                   # disable.
+  direction_arrows: false          # optional; when true, inline event
+                                   # routes get a direction; rider can't
+                                   # disable arrows.
 
   pois:                            # optional list of event POIs; always
                                    # on, unless in a group
@@ -632,10 +632,12 @@ wins over `oneway` where a way has both. A featured relation that is itself tagg
 An arrow means "ride this way", and all arrows look the same. With nothing
 selected, only featured routes count. A stretch shows arrows only where they
 agree on one direction. A tagged one-way way keeps its own arrows, whatever
-rides it. Selecting a route shows its direction on its own lane. On a directed
+rides it. With `direction_arrows: true`, a one-way way that no featured route
+uses shows none. Selecting a route shows its direction on its own lane. On a directed
 route's out-and-back stretch, the arrows alternate both ways.
 
-`direction_arrows: true` doesn't add arrows to a relation or a way without these tags. On these maps it still does its other two
+`direction_arrows: true` doesn't add arrows to a relation or a way without these
+tags. On these maps it still does its other two
 jobs: it strips the arrows from the background routes, and it keeps the rider
 from turning arrows off.
 

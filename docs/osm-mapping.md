@@ -166,7 +166,8 @@ trail is one-way, and the tap
 popup shows "One-way" only where the way itself is tagged. If the trail is
 one-way for everyone, tag the way too (see
 [Direction (one-way trails)](#direction-one-way-trails)). A tagged one-way trail
-always shows its own arrows with nothing selected.
+always shows its own arrows with nothing selected. [Event
+mode](event-mode.md#direction-arrows) has one exception.
 
 To make a route directed:
 
