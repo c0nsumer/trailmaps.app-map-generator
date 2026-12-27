@@ -586,36 +586,48 @@ group("laneArrows", async () => {
   return r;
 });
 
-// A tapped trail stays bright under a highlight, and keeps its arrows.
+// With a route highlighted, the plugin draws arrows on that route's lanes
+// alone, a tapped trail's included. So a popup changes no arrows: a trail
+// of the route keeps its own, and any other trail gets none.
 const ONE_WAY_ROUTE = "2363204";
 
 group("tappedArrows", async () => {
   const { context, page, errors } = await open();
-  await page.evaluate((id) => highlightRoute(id), ONE_WAY_ROUTE);
-  const r = { before: await arrowsAt(page, ...ONE_WAY_VIEW) };
-  // The middle of a one-way lane, where no marker or button covers it.
-  const at = await page.evaluate((id) => {
+  const r = { before: await arrowsAt(page, ...ONE_WAY_VIEW, ONE_WAY_ROUTE) };
+  // The middle of a one-way lane, where no marker or button covers it, on
+  // a trail that route `id` rides or on one that it never touches.
+  const laneOf = (id, onRoute) => page.evaluate(([id, on]) => {
     const canvas = map.getCanvas();
     const box = canvas.getBoundingClientRect();
+    const ridden = new Set(laneGraph.edges.filter((e) => e.routes.includes(id))
+      .map((e) => e.properties.trail_name));
     for (const f of laneLayer.laneFeatures().features) {
-      if (f.properties.route !== id || f.properties.oneway !== "yes" || !f.properties.trail_name) continue;
+      const { route, oneway, trail_name: trail } = f.properties;
+      if (oneway !== "yes" || !trail) continue;
+      if (on ? route !== id : ridden.has(trail)) continue;
       const c = f.geometry.coordinates;
       const p = map.project(c[Math.floor(c.length / 2)]);
       const x = box.left + p.x, y = box.top + p.y;
       if (document.elementFromPoint(x, y) === canvas) return [x, y];
     }
     return null;
-  }, ONE_WAY_ROUTE);
-  await page.mouse.click(...at);
-  await page.waitForFunction(() => !!_trailPopup, null, { timeout: 5000 });
+  }, [id, onRoute]);
+  const tap = async (id, onRoute) => {
+    await page.mouse.click(...await laneOf(id, onRoute));
+    await page.waitForFunction(() => !!_trailPopup, null, { timeout: 5000 });
+  };
   const state = () => page.evaluate(() => ({
     oneWay: !!document.querySelector(".popup-oneway"),
     lifted: tapLiftEdgeIds().length,
     highlighted: highlight && highlight.key,
   }));
+  await tap(ONE_WAY_ROUTE, true);
   r.open = { ...await state(), arrows: await drawnArrows(page) };
   await page.evaluate(() => closeTrailPopup());
   r.closed = { ...await state(), arrows: await drawnArrows(page) };
+  r.beforeOffRoute = await arrowsAt(page, ...ONE_WAY_VIEW, SHARING_ROUTE);
+  await tap(SHARING_ROUTE, false);
+  r.offRoute = { ...await state(), arrows: await drawnArrows(page) };
   r.errors = errors;
   await context.close();
   return r;

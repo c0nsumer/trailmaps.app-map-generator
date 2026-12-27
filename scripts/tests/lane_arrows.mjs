@@ -20,8 +20,25 @@ export const lanesBuilt = (page) => page.waitForFunction(() => {
   return !!info && !map.isMoving() && Math.abs(info.zoom - map.getZoom()) < 1e-6;
 }, null, { timeout: 30000 });
 
-export async function arrowsAt(page, center, zoom) {
-  await page.evaluate(([c, z]) => map.jumpTo({ center: c, zoom: z }), [center, zoom]);
+// Moves the map, with `route` highlighted if one is given, and counts the
+// arrows of a build made for that view. The highlight and the jump share
+// a task, so the jump ends the camera's flight to the route before it
+// starts. A move at one zoom may rebuild nothing, and the count then
+// belongs to a build culled to the view before. Handing the layer its own
+// sizes again makes it build anew, and drops a build still under way for
+// the old view, so the next one to land is this view's.
+export async function arrowsAt(page, center, zoom, route = null) {
+  const last = await page.evaluate(([c, z, id]) => {
+    if (id !== null) highlightRoute(id);
+    map.jumpTo({ center: c, zoom: z });
+    const info = laneLayer.getBuildInfo();
+    laneLayer.setSizes(laneStyleAt);
+    return info ? info.build : 0;
+  }, [center, zoom, route]);
+  await page.waitForFunction((n) => {
+    const info = laneLayer.getBuildInfo();
+    return !!info && info.build > n;
+  }, last, { timeout: 30000 });
   await lanesBuilt(page);
   return drawnArrows(page);
 }

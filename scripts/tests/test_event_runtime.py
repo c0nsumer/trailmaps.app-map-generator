@@ -544,7 +544,9 @@ def test_arrows_narrow_to_a_highlighted_rating(seen):
 def test_reversible_ways_drawn_head_to_head_each_have_their_own_direction(seen):
     g = seen["headToHead"]
     assert g["console"] == []
-    # Two edges, each asked about in the order its own way is drawn.
     assert g["tags"] == ["reversible", "reversible"]
+    # Each edge keeps the direction its own way is drawn in, so both end
+    # at the shared node, and one answer points their arrows at each other.
+    assert sorted(g["runs"]) == [[46.5, 46.502], [46.504, 46.502]]
     assert g["ordinary"] == [1, 1] and g["reversed"] == [-1, -1]
     assert len(g["arrows"]) == 2 and all(n > 0 for n in g["arrows"])

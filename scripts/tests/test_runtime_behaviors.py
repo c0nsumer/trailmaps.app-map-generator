@@ -341,7 +341,7 @@ def test_arrows_narrow_to_a_highlighted_route(seen):
     assert g["cleared"] == g["on"], shown
 
 
-def test_a_tapped_trail_keeps_its_arrows_under_a_highlight(seen):
+def test_a_popup_on_a_one_way_trail_of_the_highlighted_route_keeps_its_arrows(seen):
     g, shown = _group(seen, "tappedArrows")
     assert g["errors"] == [], shown
     for step in ("open", "closed"):
@@ -350,6 +350,15 @@ def test_a_tapped_trail_keeps_its_arrows_under_a_highlight(seen):
     # The tap opened a one-way trail's popup and lifted that trail.
     assert g["open"]["oneWay"] and g["open"]["lifted"] > 0, shown
     assert not g["closed"]["oneWay"] and g["closed"]["lifted"] == 0, shown
+
+
+def test_a_popup_on_another_one_way_trail_adds_no_arrows_under_a_highlight(seen):
+    g, shown = _group(seen, "tappedArrows")
+    off = g["offRoute"]
+    # Lifted and bright, but the arrows stay the highlighted route's.
+    assert off["oneWay"] and off["lifted"] > 0, shown
+    assert off["highlighted"] == "2363202", shown
+    assert off["arrows"] == g["beforeOffRoute"] > 0, shown
 
 
 def test_arrows_come_back_after_the_lane_layer_is_rebuilt(seen):

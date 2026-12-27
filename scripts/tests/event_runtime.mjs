@@ -748,6 +748,9 @@ async function openRide(base, before = null) {
   });
   await page.goto(base, { waitUntil: "load" });
   await booted(page);
+  // As in open(). Under the modal a highlight does not dim the other
+  // lanes, which is not how a rider sees one.
+  await page.locator("#welcome-modal-close").click();
   // The layer has no lane features until its first layout, a frame or
   // more after the layer itself is there.
   await page.waitForFunction(() => laneLayer.laneFeatures().features.length > 0);
@@ -835,8 +838,7 @@ scenario("course arrows", async () => {
   await makeReversible(page, "Field Crossing");
   r.withReversible = await drawnArrows(page);
   // Close in on the Short Cut, with only the Long Course's arrows drawn.
-  await page.evaluate(() => highlightRoute("-101"));
-  r.climb = { arrows: await arrowsAt(page, [-83.086526, 43.608357], 18) };
+  r.climb = { arrows: await arrowsAt(page, [-83.086526, 43.608357], 18, "-101") };
   r.climb.lanes = await page.evaluate(() => laneLayer.laneFeatures().features
     .filter((f) => f.properties.route === "-101")
     .map((f) => ({ trail: f.properties.trail_name, pass: f.properties.pass ?? null })));
@@ -854,6 +856,16 @@ scenario("reversible ways head to head", async () => {
   }, reversed);
   const r = {
     tags: await page.evaluate(() => laneGraph.edges.map((e) => e.properties.oneway)),
+    // The latitudes each edge's way is drawn from and to, which is what
+    // an answer of 1 runs along. The graph may hold an edge's coordinates
+    // (one flat list, x before y) the other way round; the plugin then
+    // turns the answer by the edge's direction for the route, as here.
+    runs: await page.evaluate(() => laneGraph.edges.map(({ coords: c, direction }) => {
+      const ends = [0, c.length - 2].map(
+        (i) => Number(window.maplibreLanes.mercatorToLngLat(c[i], c[i + 1])[1].toFixed(5)));
+      const drawn = direction.get("-101");
+      return drawn === 1 ? ends : drawn === -1 ? ends.reverse() : null;
+    })),
     reversed: await answers(["-101"]),
     ordinary: await answers([]),
     arrows: [],
