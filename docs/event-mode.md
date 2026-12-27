@@ -254,8 +254,9 @@ no chip on the map, so its glyph shows only in Search.
 restyling a kind. A point with an unknown kind, or no kind, draws with the flag
 glyph. A point with no name goes by its kind's name.
 
-Points from the relation behave as [event POIs](#event-pois) do. Each has a popup
-with its name and `description`. `directions=yes` adds the "Get Directions" link.
+Points from the relation behave as [event POIs](#event-pois) do. A point with a
+`description` or `directions=yes` has a popup with its name. A point with neither
+has none. `directions=yes` adds the "Get Directions" link.
 Points show however far they are from a trail.
 
 Search finds a point by its name, its group's name, or its kind's name. So
@@ -645,7 +646,8 @@ event_mode:
 
 Each entry needs:
 
-- **`name`** (required): shown as the popup title and used by Search.
+- **`name`** (required): shown on the map and as the popup title, and used by
+  Search. A POI has a popup only if it has a `description` or `directions`.
 - **`coordinates`** (required): `[longitude, latitude]`.
 - **`description`** (optional): one-line context shown below the name in the
   popup. Shown as plain text. HTML is escaped, so markup appears literally.

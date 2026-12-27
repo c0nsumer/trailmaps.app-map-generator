@@ -289,7 +289,8 @@ def test_unknown_kind_keeps_the_flag(seen):
     # drew before kinds existed, and one without a kind still must.
     m = _marker(seen, "Mystery")
     assert m["className"].split() == [
-        "poi-marker", "event-poi-marker", "maplibregl-marker", "maplibregl-marker-anchor-center"]
+        "poi-marker", "event-poi-marker", "no-card",  # nothing to say, so no card
+        "maplibregl-marker", "maplibregl-marker-anchor-center"]
     assert m["html"] == (
         f'<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="{FLAG}"></path></svg>'
         '<span class="event-poi-marker-label">Mystery</span>')
@@ -327,7 +328,8 @@ def test_same_name_different_kinds_shows_the_flag(seen):
 
 def test_a_nameless_point_goes_by_its_kind(seen):
     _, location, water, bare = seen["awkwardMarkers"][:4]
-    assert location["text"] == location["name"] == location["popupTitle"] == "Location"
+    assert location["text"] == location["name"] == "Location"
+    assert location["popupTitle"] is None  # nothing to say, so no card
     assert water["label"] == water["name"] == water["popupTitle"] == "Water"
     # No name and no kind: the texts an event POI has always fallen back to.
     assert (bare["name"], bare["popupTitle"]) == ("Event marker", "Event Marker")
@@ -339,6 +341,34 @@ def test_a_kind_the_runtime_does_not_know_draws_the_flag(seen):
     banana, constructor = seen["awkwardMarkers"][8:10]
     assert banana["glyphPath"] == constructor["glyphPath"] == FLAG
     assert (banana["label"], constructor["label"]) == ("Odd", "Odder")
+
+
+@pytest.mark.parametrize("key, title", [("described", "Aid 1"), ("directed", "Parking")])
+def test_a_point_with_something_to_say_opens_a_card(seen, key, title):
+    point = seen["cards"][key]
+    assert point["titles"] == [title]
+    assert (point["role"], point["tabindex"]) == ("button", "0")
+    assert (point["cursor"], point["pointerEvents"]) == ("pointer", "auto")
+
+
+def test_directions_alone_is_enough_for_a_card(seen):
+    assert "Get Directions" in seen["cards"]["directed"]["text"]
+
+
+def test_a_point_with_nothing_to_say_is_only_a_marker(seen):
+    point = seen["cards"]["silent"]
+    assert "Food Trucks" not in point["titles"]
+    # As a toilet marker: a picture, not a Tab stop, and no click target.
+    assert (point["role"], point["tabindex"]) == ("img", None)
+    assert (point["cursor"], point["pointerEvents"]) == ("default", "none")
+
+
+def test_a_search_pick_of_a_silent_point_outlines_it_without_a_card(seen):
+    assert seen["cards"]["silentPick"] == {"outlined": ["Food Trucks"], "popups": 0}
+
+
+def test_a_zone_still_opens_its_card(seen):
+    assert seen["cards"]["zoneTitles"] == ["Spectator Parking"]
 
 
 def test_names_from_the_file_are_text(seen):

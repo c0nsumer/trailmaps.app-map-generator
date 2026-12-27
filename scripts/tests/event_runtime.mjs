@@ -109,7 +109,7 @@ const readMarkers = () => eventPoiMarkers.map((m) => {
   const el = m.getElement();
   const label = el.querySelector(".event-poi-marker-label");
   const popup = document.createElement("div");
-  popup.append(m.getPopup()._content.cloneNode(true));
+  if (m.getPopup()) popup.append(m.getPopup()._content.cloneNode(true));
   const box = el.getBoundingClientRect();
   const canvas = map.getContainer().getBoundingClientRect();
   const at = map.project(m.getLngLat());
@@ -122,7 +122,7 @@ const readMarkers = () => eventPoiMarkers.map((m) => {
     glyphFill: el.querySelector("svg")?.getAttribute("fill") ?? null,
     glyphPath: el.querySelector("svg path")?.getAttribute("d") ?? null,
     label: label && label.textContent,
-    popupTitle: popup.querySelector(".popup-title").textContent,
+    popupTitle: popup.querySelector(".popup-title")?.textContent ?? null,
     mounted: el.isConnected,
     borderColor: getComputedStyle(el).borderTopColor,
     background: getComputedStyle(el).backgroundColor,
@@ -182,11 +182,9 @@ scenario("fixture as built", async () => {
 async function pick(page, text) {
   const [row] = await search(page, text);
   await page.locator(".finder-row-poi").first().click();
-  // The card of this pick, not the one the last pick left closing.
-  await page.waitForFunction((name) => {
-    const titles = [...document.querySelectorAll(".popup-event-poi .popup-title")];
-    return titles.length === 1 && titles[0].textContent === name;
-  }, row.name);
+  // The chip of this pick, not the one the last pick left.
+  await page.waitForFunction(
+    (name) => document.getElementById("highlight-chip").textContent.includes(name), row.name);
   return { row, ...await page.evaluate(() => {
     const chip = getComputedStyle(
       document.querySelector("#highlight-chip .highlight-chip-swatch"));
@@ -216,15 +214,66 @@ scenario("the example's colored point", async () => {
   return r;
 });
 
+// Which points open a card, on the example: "Aid 1" has a description,
+// "Parking" (nameless) has directions=yes, and "Food Trucks" has neither.
+scenario("cards only with something to say", async () => {
+  const { context, page } = await openRide(exampleUrl);
+  const at = (name) => page.evaluate((n) => eventPoiMarkers
+    .find((m) => m.getElement().getAttribute("aria-label") === n).getLngLat().toArray(), name);
+  const r = {};
+  for (const [key, name] of [["described", "Aid 1"], ["directed", "Parking"],
+                             ["silent", "Food Trucks"]]) {
+    const lngLat = await at(name);
+    await lookAt(page, lngLat, 17);
+    const element = await page.evaluate((n) => {
+      const el = eventPoiMarkers.map((m) => m.getElement())
+        .find((e) => e.getAttribute("aria-label") === n);
+      const style = getComputedStyle(el);
+      return { role: el.getAttribute("role"), tabindex: el.getAttribute("tabindex"),
+        cursor: style.cursor, pointerEvents: style.pointerEvents };
+    }, name);
+    const popups = await tap(page, lngLat);
+    r[key] = { ...element, titles: popups.map((p) => p.title),
+      text: popupText(popups) };
+    await page.keyboard.press("Escape");
+    await settled(page);
+  }
+  // Spectator Parking, well inside the zone.
+  const zoneAt = await page.evaluate(() => {
+    const f = eventShapesData.features.find((s) => s.properties.name === "Spectator Parking");
+    const ring = f.geometry.coordinates[0].slice(0, -1);
+    return [0, 1].map((i) => ring.reduce((sum, c) => sum + c[i], 0) / ring.length);
+  });
+  await lookAt(page, zoneAt, 17);
+  r.zoneTitles = (await tap(page, zoneAt)).map((p) => p.title);
+  await page.keyboard.press("Escape");
+  await settled(page);
+
+  // A Search pick of the silent point: outlined, and no card once the
+  // camera has arrived and the pulse, which a card waits for, is over.
+  await search(page, "food trucks");
+  await page.locator(".finder-row-poi").first().click();
+  await page.waitForFunction(() => _highlightedPois.length > 0);
+  await page.waitForTimeout(2600);
+  r.silentPick = await page.evaluate(() => ({
+    outlined: [...document.querySelectorAll(".is-poi-highlighted")]
+      .map((el) => el.getAttribute("aria-label")),
+    popups: document.querySelectorAll(".maplibregl-popup").length,
+  }));
+  await context.close();
+  return { cards: r };
+});
+
 // Points the fixture does not hold: names that repeat, are missing, or
 // carry markup.
 scenario("awkward names", async () => {
   const { context, page } = await open({ addPoints: [
     point(-83.1825, 42.8018, { name: "ALPHA", kind: "location", group: "Marshals" }),
     point(-83.1826, 42.8019, { kind: "location" }),
-    point(-83.1827, 42.8020, { kind: "water" }),
-    point(-83.1828, 42.8021, {}),
-    point(-83.1829, 42.8022, { name: '<b>Tent</b> & "Co"', kind: "location" }),
+    point(-83.1827, 42.8020, { kind: "water", description: "Cold" }),
+    point(-83.1828, 42.8021, { description: "Bare" }),
+    point(-83.1829, 42.8022,
+      { name: '<b>Tent</b> & "Co"', kind: "location", description: "Dry" }),
     point(-83.1830, 42.8023, { name: '<i>Mess</i>', kind: "food", description: "<u>Hot</u>" }),
     point(-83.1831, 42.8024, { name: "Main", kind: "water" }),
     point(-83.1832, 42.8025, { name: "Main", kind: "toilet" }),
@@ -238,7 +287,7 @@ scenario("awkward names", async () => {
     awkwardMarkers: (await page.evaluate(readMarkers)).slice(-10),
     injectedTags: await page.evaluate(() => eventPoiMarkers.filter((m) =>
       m.getElement().querySelector("b, i, u")
-        || m.getPopup()._content.querySelector("b, i, u")).length),
+        || m.getPopup()?._content.querySelector("b, i, u")).length),
     alphaUids: await page.evaluate(() =>
       poiIndex.filter((p) => p.name === "ALPHA").map((p) => p.uid)),
     awkwardRows: await search(page, ""),
@@ -400,7 +449,8 @@ scenario("shape taps", async () => {
       zone(-83.1860, 42.8010, -83.1855, 42.8015, {}),
       line([[-83.1860, 42.8002], [-83.1855, 42.8002]], { name: "<i>Chute</i>" }),
     ],
-    addPoints: [point(-83.1836, 42.7999, { name: "In the zone", kind: "food" })],
+    addPoints: [point(-83.1836, 42.7999,
+      { name: "In the zone", kind: "food", description: "Lunch" })],
   });
   const r = {};
   // About 180 m a side: at this zoom it spans several tiles.

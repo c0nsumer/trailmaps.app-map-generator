@@ -2615,10 +2615,9 @@ button.highlight-chip::after {
 /* Event POIs (event_mode.pois) - race-day fixtures: start / finish,
  * aid stations, support areas. Always visible (no toggle), distinct
  * saturated red so they don't get mistaken for any OSM POI category.
- * Configurable via event_mode.poi_color → --event-poi-color. Popup
- * IS wired here (the curator usually has context to share - aid
- * station hours, support contact, etc.) so we keep the standard
- * pointer-events / cursor (inherited from .poi-marker base).
+ * Configurable via event_mode.poi_color → --event-poi-color. A point
+ * with a popup keeps the standard pointer-events / cursor (inherited
+ * from .poi-marker base); one without takes .no-card below.
  *
  * Note: do NOT add `position: relative` here. MapLibre's
  * .maplibregl-marker rule sets `position: absolute` to anchor the
@@ -2636,6 +2635,13 @@ button.highlight-chip::after {
 .event-poi-marker {
     background: var(--event-poi-color, #d32f2f);
     border-color: #fff;
+}
+
+/* A point with nothing to say beyond its name has no popup, so it
+ * behaves as a toilet marker does. */
+.poi-marker.no-card {
+    pointer-events: none;
+    cursor: default;
 }
 
 /* Name label below the event-POI chip. Absolutely positioned rather

@@ -12440,8 +12440,13 @@ function createPoiMarkers({ poiType, className, labelFn, contentFn,
         // stops, so name them for what they are. MapLibre sets a role
         // on its default marker only: one with a card is a button, one
         // without (an exposure callout) a picture, and not a Tab stop.
+        // popupHtmlFn answers null for a point of a type with cards that
+        // has nothing to put on one; .no-card then lets the pointer and
+        // taps through, as they pass a toilet marker.
+        const popupHtml = popupHtmlFn ? popupHtmlFn(props, coords) : null;
         el.setAttribute("aria-label", poiMarkerAriaLabel(poiType, props));
-        el.setAttribute("role", popupHtmlFn ? "button" : "img");
+        el.setAttribute("role", popupHtml ? "button" : "img");
+        if (popupHtmlFn && !popupHtml) el.classList.add("no-card");
 
         const marker = new maplibregl.Marker({
             element: el,
@@ -12450,7 +12455,7 @@ function createPoiMarkers({ poiType, className, labelFn, contentFn,
             offset,
         }).setLngLat(coords);
 
-        if (popupHtmlFn) {
+        if (popupHtml) {
             // focusAfterOpen: false. MapLibre's default moves focus into
             // the popup's first focusable element ("Get Directions"),
             // which on a tap paints a focus ring nobody asked for. Off,
@@ -12472,7 +12477,7 @@ function createPoiMarkers({ poiType, className, labelFn, contentFn,
                 // open, addClassName has no container to act on
                 // yet at construction time.
                 className: popupClass || "",
-            }).setHTML(popupHtmlFn(props, coords));
+            }).setHTML(popupHtml);
             marker.setPopup(popup);
             // MapLibre's Enter/Space handler is a keypress listener that
             // setPopup adds and Marker.addTo drops (addTo starts with
@@ -12849,9 +12854,9 @@ function addHubMarkers(addToMap) {
 // swatch with a stylized figure glyph. No popup: the marker IS
 // the entire signal a rider needs ("there's a toilet here"); a name
 // is noise mid-ride and the popup-card adds tap friction. Search-overlay selection still pans + outline-pulses;
-// createPoiMarkers and highlightPoi both gate popup attachment
-// behind a popupHtmlFn check so omitting it cleanly skips the
-// popup path.
+// createPoiMarkers attaches a popup only when popupHtmlFn gives it
+// one, and highlightPoi opens only an attached popup, so omitting the
+// function cleanly skips the popup path.
 function addToiletMarkers(addToMap) {
     createPoiMarkers({
         poiType: POI.TOILET,
@@ -12897,10 +12902,10 @@ function addBicycleRepairStationMarkers(addToMap) {
 }
 
 // Event POIs (event_mode.pois), always-rendered race-day fixtures:
-// start / finish, aid stations, support vehicles, etc. The popup
-// shows the curator-supplied name + optional description so a tap
-// surfaces the context the rider needs ("Aid Station 1: water,
-// bananas, mechanic on site"). The point's kind picks the glyph (a flag
+// start / finish, aid stations, support vehicles, etc. A point with a
+// description or directions has a popup, so a tap surfaces the context
+// the rider needs ("Aid Station 1: water, bananas, mechanic on site").
+// The name is already on the map, so a point with neither has none. The point's kind picks the glyph (a flag
 // without one); one saturated red for every kind (configurable via
 // event_mode.poi_color → --event-poi-color)
 // signals "race fixture, not OSM POI" at a glance. A relation point's
@@ -12932,6 +12937,7 @@ function addEventPoiMarkers(addToMap) {
                 + `<span class="event-poi-marker-label">${escapeHtml(eventPointName(props))}</span>`;
         },
         popupHtmlFn: (p, coords) => {
+            if (!p.description && p.directions !== true) return null;
             // Description appears below the name when present;
             // suppressed cleanly otherwise. Both fields escaped
             // even though they're curator-supplied (defense in
