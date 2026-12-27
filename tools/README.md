@@ -236,3 +236,10 @@ install them by hand first:
 .venv/bin/pip install fonttools brotli
 python tools/update_webfont_coverage.py
 ```
+
+## josm/
+
+A tagging preset and a map paint style for [JOSM](https://josm.openstreetmap.de/),
+for editing the private `.osm` file that holds an event map's `type=event`
+relation. They are support files for [event mode](../docs/event-mode.md), not
+part of the build. See [`josm/README.md`](josm/README.md) for how to load them.

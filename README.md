@@ -124,7 +124,7 @@ or `npm install` to build maps
 | `map_generator/` | Thin CLI facade for the `python -m map_generator build` form; forwards to `scripts/build.py`. |
 | `templates/` | The web app shipped with every generated map (HTML, CSS, JS, service worker), processed at build time. |
 | `assets/` | Vendored fonts and sprites, so builds are hermetic. The vendor JS bundles are cached in `cache/vendor/`, not here. |
-| `tools/` | Maintainer helpers: deploy wrapper, config cleaner, diagnostics, webfont coverage. See [`tools/README.md`](tools/README.md). |
+| `tools/` | Maintainer helpers: deploy wrapper, config cleaner, diagnostics, webfont coverage, and JOSM support files for event relations. See [`tools/README.md`](tools/README.md). |
 | `configs/` | Map configs. Only `example/` and `reference/` are tracked; yours stay private (see below). |
 | `docs/` | Full documentation, indexed under [Documentation](#documentation). |
 

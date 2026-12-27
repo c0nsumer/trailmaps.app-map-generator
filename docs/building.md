@@ -769,6 +769,7 @@ tools/
   list_relations.py   Diagnostic: list the OSM relations a map is built from
   list_repeated_members.py  Worklist of relations that repeat a way, across built maps
   update_webfont_coverage.py  Regenerate the committed coverage sidecar for each bundled webfont
+  josm/               JOSM tagging preset and map paint style for event relations (own README)
   README.md           Tool documentation
 
 docs/                 Documentation (this folder)

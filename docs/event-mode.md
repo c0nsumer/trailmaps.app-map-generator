@@ -126,7 +126,15 @@ relation.
 ## Making the file in JOSM
 
 The quickest way in is to open `example-event.osm` in JOSM and look at its
-`type=event` relation. To make a file of your own:
+`type=event` relation.
+
+A tagging preset and a map paint style for JOSM are in
+[`tools/josm/`](../tools/josm/README.md). The preset fills in the tags and
+offers the roles. The paint style draws the event's members roughly as the
+built map does, and marks a member under a wrong role. Neither is needed to
+make a file, but both save typing.
+
+To make a file of your own:
 
 1. Start from an `.osm` file of the venue. Download the whole park area in
    JOSM, not only the trails: the build reads the park's parking, toilets, and

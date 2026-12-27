@@ -1,0 +1,203 @@
+/*
+JOSM map paint style for trailmaps.app event relations.
+
+It draws the members of a type=event relation roughly as the built map draws
+them, so they are easy to tell from the park's ordinary data. Every rule
+selects through the event relation and the member's role, so anything that
+is not in an event keeps JOSM's normal look.
+
+These tags are trailmaps.app's own. They are not OpenStreetMap tags, and a
+file that holds an event relation is private: it must never be uploaded to
+OpenStreetMap.
+
+Icons are in icons/, written by tools/make_icons.py.
+*/
+
+meta {
+    title: "trailmaps.app event relations";
+    description: "Draws the courses, points, zones, and lines of a private trailmaps.app type=event relation. Not for OpenStreetMap data.";
+    version: "0.1.0";
+    author: "Steve Vigneau";
+    icon: "icons/event.svg";
+}
+
+setting::show_groups {
+    type: boolean;
+    label: tr("Show each member's group after its name");
+    default: true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Colours. A colour= is used when it is a 3 or 6 digit hex colour or  */
+/* a colour name, as on the map. Anything else (eg: #RRGGBBAA) is      */
+/* dropped by the build, so it keeps the default look here too.        */
+/* JOSM knows every CSS colour name but rebeccapurple, which has its   */
+/* own rules below.                                                    */
+/* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
+/* Courses: a wide band in the course's colour=, under the trail.      */
+/* A way in two courses shows one of them.                             */
+/* JOSM's MapCSS cannot chain event > course > way, so the course is   */
+/* found with a search: a route that has the role in an event.         */
+/* ------------------------------------------------------------------ */
+
+relation[type=route][JOSM_search("child type=event role:course")] > way::tm_course {
+    z-index: -5;
+    width: 9;
+    color: #9E9E9E;
+    opacity: 0.6;
+    linecap: round;
+}
+
+relation[type=route][colour=~/^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|[A-Za-z]+)$/][JOSM_search("child type=event role:course")] > way::tm_course {
+    color: lower(parent_tag("colour"));
+}
+
+relation[type=route][colour=~/^(?i)rebeccapurple$/][JOSM_search("child type=event role:course")] > way::tm_course {
+    color: #663399;
+}
+
+/* ------------------------------------------------------------------ */
+/* Race day only: the black and red dash. Its colour= is not used.     */
+/* ------------------------------------------------------------------ */
+
+relation[type=route][JOSM_search("child type=event role:no_preride")] > way::tm_no_preride {
+    z-index: -4;
+    width: 6;
+    color: black;
+    dashes: 12, 6;
+    dashes-background-color: red;
+    linecap: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Zones: a translucent fill with a solid outline, gray with no colour=. */
+/* ------------------------------------------------------------------ */
+
+relation[type=event] >[role=zone] way {
+    width: 2;
+    color: #9E9E9E;
+    fill-color: #9E9E9E;
+    fill-opacity: 0.3;
+    text: tag("name");
+    text-position: center;
+    text-color: white;
+    text-halo-color: #424242;
+    text-halo-radius: 2;
+    font-size: 12;
+}
+
+relation[type=event] >[role=zone] way[colour=~/^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|[A-Za-z]+)$/] {
+    color: lower(tag("colour"));
+    fill-color: lower(tag("colour"));
+    text-halo-color: lower(tag("colour"));
+}
+
+relation[type=event] >[role=zone] way[colour=~/^(?i)rebeccapurple$/] {
+    color: #663399;
+    fill-color: #663399;
+    text-halo-color: #663399;
+}
+
+/* The build stops on a zone that is not a closed way. */
+relation[type=event] >[role=zone] way!:closed {
+    width: 4;
+    color: #FF00FF;
+    dashes: 6, 6;
+    fill-opacity: 0;
+    text: concat("zone is not closed: ", tag("name"));
+    text-position: line;
+    text-halo-color: #FF00FF;
+}
+
+/* ------------------------------------------------------------------ */
+/* Lines: a plain line in the line's colour=. With no colour= the map  */
+/* draws it dark on a light map and light on a dark map.               */
+/* ------------------------------------------------------------------ */
+
+relation[type=event] >[role=line] way {
+    width: 4;
+    color: #ECEFF1;
+    casing-width: 1;
+    casing-color: #263238;
+}
+
+relation[type=event] >[role=line] way[colour=~/^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|[A-Za-z]+)$/] {
+    color: lower(tag("colour"));
+}
+
+relation[type=event] >[role=line] way[colour=~/^(?i)rebeccapurple$/] {
+    color: #663399;
+}
+
+/* ------------------------------------------------------------------ */
+/* Points: one icon per kind, in the event red.                        */
+/* ------------------------------------------------------------------ */
+
+relation[type=event] >[role=point] node {
+    icon-image: "icons/flag.svg";
+    icon-width: 22;
+    text: cond(has_tag_key("name"), tag("name"), tag("kind"));
+    text-color: white;
+    text-halo-color: #D32F2F;
+    text-halo-radius: 2;
+    font-size: 12;
+    text-anchor-horizontal: center;
+    text-anchor-vertical: below;
+    text-offset-y: -2;
+}
+
+/* The kind= values of a point. To add a kind, add it to this list.
+   The README lists the two other places a kind goes. */
+relation[type=event] >[role=point] node[kind=~/^(start|finish|aid|water|toilet|first_aid|parking|location|token|food|info)$/] {
+    icon-image: concat("icons/", tag("kind"), ".svg");
+}
+
+/* A location draws on the map as a name label with its left edge on the point. */
+relation[type=event] >[role=point] node[kind=location] {
+    text-anchor-horizontal: right;
+    text-anchor-vertical: center;
+    text-offset-y: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Groups: the group's name after the member's name.                   */
+/* ------------------------------------------------------------------ */
+
+relation[type=event] >[role=point] node[group][setting("show_groups")] {
+    text: concat(cond(has_tag_key("name"), tag("name"), tag("kind")), " [", tag("group"), "]");
+}
+
+relation[type=event] >[role=zone] way[group]:closed[setting("show_groups")] {
+    text: concat(tag("name"), " [", tag("group"), "]");
+}
+
+/* ------------------------------------------------------------------ */
+/* Mistakes. A member under a role the map does not know, or under a   */
+/* role its type cannot take, is dropped from the map and from the     */
+/* park's own data. These draw loud so they are hard to miss.          */
+/* ------------------------------------------------------------------ */
+
+relation[type=event] >[role!~/^(point)$/] node {
+    icon-image: "icons/warning.svg";
+    icon-width: 24;
+    text: concat("not an event point: ", "check its role");
+    text-color: white;
+    text-halo-color: #FF00FF;
+    text-halo-radius: 2;
+    font-size: 12;
+}
+
+relation[type=event] >[role!~/^(zone|line)$/] way::tm_mistake {
+    z-index: 10;
+    width: 6;
+    color: #FF00FF;
+    dashes: 6, 6;
+    text: concat("not an event zone or line: ", "check its role");
+    text-position: line;
+    text-color: white;
+    text-halo-color: #FF00FF;
+    text-halo-radius: 2;
+    font-size: 12;
+}

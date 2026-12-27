@@ -18,3 +18,5 @@ configs/*
 .DS_Store
 .claude/
 CLAUDE.local.md
+# JOSM support files: the zip is built by tools/josm/build_zip.py
+tools/josm/dist/

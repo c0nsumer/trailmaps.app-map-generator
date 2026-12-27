@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    JOSM tagging preset for trailmaps.app event relations.
+
+    These tags are trailmaps.app's own. They are not OpenStreetMap tags, and
+    a file that holds an event relation is private: it must never be uploaded
+    to OpenStreetMap. The schema is defined by the map generator, in its
+    docs/event-mode.md.
+
+    Icons are in icons/, written by tools/make_icons.py.
+-->
+<presets xmlns="http://josm.openstreetmap.de/tagging-preset-1.0"
+         author="Steve Vigneau"
+         version="0.1.0"
+         shortdescription="trailmaps.app event relations"
+         description="Tags and roles for a private trailmaps.app event file: the type=event relation, its courses, points, zones, and lines. These are not OpenStreetMap tags. Never upload them.">
+
+    <chunk id="private">
+        <label text="Private trailmaps.app tags, not OpenStreetMap tags. Never upload this file." />
+        <space />
+    </chunk>
+
+    <chunk id="group">
+        <text key="group" text="Group (optional; one toggle row in the map's Options per name, case-sensitive)" />
+    </chunk>
+
+    <chunk id="colour">
+        <text key="colour" text="Colour (a CSS color name, or hex like #2E6FD9)" />
+    </chunk>
+
+    <!-- The kind= values of a point. To add a kind, add a list_entry here.
+         The README lists the two other places a kind goes. -->
+    <chunk id="kinds">
+        <list_entry value="start" display_value="Start" icon="icons/start.svg" />
+        <list_entry value="finish" display_value="Finish" icon="icons/finish.svg" />
+        <list_entry value="aid" display_value="Aid Station" icon="icons/aid.svg" />
+        <list_entry value="water" display_value="Water" icon="icons/water.svg" />
+        <list_entry value="toilet" display_value="Toilets" icon="icons/toilet.svg" />
+        <list_entry value="first_aid" display_value="First Aid" icon="icons/first_aid.svg" />
+        <list_entry value="parking" display_value="Parking" icon="icons/parking.svg" />
+        <list_entry value="location" display_value="Location" short_description="A named spot, drawn as a name label. The group says what it is for (eg: Marshals)." icon="icons/location.svg" />
+        <list_entry value="token" display_value="Token" icon="icons/token.svg" />
+        <list_entry value="food" display_value="Food" icon="icons/food.svg" />
+        <list_entry value="info" display_value="Info" icon="icons/info.svg" />
+    </chunk>
+
+    <group name="trailmaps.app Event" icon="icons/event.svg">
+
+        <item name="Event" icon="icons/event.svg" type="relation" preset_name_label="true">
+            <reference ref="private" />
+            <key key="type" value="event" />
+            <text key="name" text="Name" />
+            <text key="ref" text="Ref (the map's config finds the event by this)" />
+            <space />
+            <label text="Add each course, point, zone, and line as a member, with its role." />
+            <label text="A member with a mistyped role draws as nothing on the map." />
+            <roles>
+                <role key="course" text="Course (a route relation)" requisite="optional" type="relation" member_expression="type=route" />
+                <role key="no_preride" text="Race day only (a route relation)" requisite="optional" type="relation" member_expression="type=route" />
+                <role key="point" text="Point (a node)" requisite="optional" type="node" />
+                <role key="zone" text="Zone (a closed way)" requisite="optional" type="closedway" />
+                <role key="line" text="Line (a way)" requisite="optional" type="way,closedway" />
+            </roles>
+        </item>
+
+        <separator />
+
+        <item name="Event Course" icon="icons/course.svg" type="relation" preset_name_label="true">
+            <reference ref="private" />
+            <key key="type" value="route" />
+            <key key="route" value="mtb" />
+            <text key="name" text="Name" />
+            <text key="colour" text="Colour (a CSS color name, or hex like #7A1F5C)" />
+            <check key="oneway" text="Set direction (ridden in the order of its members)" value_on="yes" value_off="no" disable_off="true" default="off" />
+            <space />
+            <label text="Add the ways in riding order, and a way once for each time it is ridden." />
+            <label text="With a set direction, each way must share an end node with the one before it." />
+            <label text="The roles of the ways (eg: forward) are not read." />
+            <label text="Then add this relation to the event with the role 'course'." />
+        </item>
+
+        <item name="Event Race-Day-Only Route" icon="icons/no_preride.svg" type="relation" preset_name_label="true">
+            <reference ref="private" />
+            <key key="type" value="route" />
+            <key key="route" value="mtb" />
+            <text key="name" text="Name" />
+            <check key="oneway" text="Set direction (ridden in the order of its members)" value_on="yes" value_off="no" disable_off="true" default="off" />
+            <space />
+            <label text="A stretch ridden on race day only. It draws as a black and red dash." />
+            <label text="A colour= tag here is not used." />
+            <label text="Then add this relation to the event with the role 'no_preride'." />
+        </item>
+
+        <separator />
+
+        <item name="Event Point" icon="icons/flag.svg" type="node" preset_name_label="true">
+            <reference ref="private" />
+            <text key="name" text="Name" />
+            <combo key="kind" text="Kind" editable="false" values_searchable="true" values_sort="false" match="key">
+                <reference ref="kinds" />
+            </combo>
+            <text key="description" text="Description (shown in the popup)" />
+            <check key="directions" text="Add a Get Directions link to the popup" value_on="yes" value_off="no" disable_off="true" default="off" />
+            <reference ref="group" />
+            <space />
+            <label text="Draw a new node. Don't reuse one of the park's own nodes." />
+            <label text="Then add this node to the event with the role 'point'." />
+        </item>
+
+        <item name="Event Zone" icon="icons/zone.svg" type="closedway" preset_name_label="true">
+            <reference ref="private" />
+            <text key="name" text="Name (the zone's label)" />
+            <reference ref="colour" />
+            <text key="description" text="Description (shown when the zone is tapped)" />
+            <reference ref="group" />
+            <space />
+            <label text="Draw a new closed way. Don't reuse one of the park's own ways." />
+            <label text="Then add this way to the event with the role 'zone'." />
+        </item>
+
+        <item name="Event Line" icon="icons/line.svg" type="way,closedway" preset_name_label="true">
+            <reference ref="private" />
+            <text key="name" text="Name (shown when the line is tapped)" />
+            <reference ref="colour" />
+            <reference ref="group" />
+            <space />
+            <label text="Draw a new way. Don't reuse one of the park's own ways." />
+            <label text="Then add this way to the event with the role 'line'." />
+        </item>
+
+    </group>
+</presets>
