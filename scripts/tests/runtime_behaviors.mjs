@@ -562,14 +562,20 @@ group("laneArrows", async () => {
   await page.evaluate(rebuildLanes);
   await lanesBuilt(page);
   r.rebuiltOff = await drawnArrows(page);
-  await flipArrowsRow(page);
-  r.onAgain = await drawnArrows(page);
   // The jump, in the same task, ends the camera's flight to the route
-  // before it starts, so both counts are of one view.
-  await page.evaluate(([id, [center, zoom]]) => {
+  // before it starts, so every count is of one view.
+  const highlightInPlace = () => page.evaluate(([id, [center, zoom]]) => {
     highlightRoute(id);
     map.jumpTo({ center, zoom });
   }, [SHARING_ROUTE, ONE_WAY_VIEW]);
+  await highlightInPlace();
+  r.highlightedOff = {
+    options: await page.evaluate(() => laneArrowOptions()), arrows: await drawnArrows(page),
+  };
+  await page.evaluate(() => clearHighlight());
+  await flipArrowsRow(page);
+  r.onAgain = await drawnArrows(page);
+  await highlightInPlace();
   r.highlighted = await drawnArrows(page);
   await page.evaluate(() => clearHighlight());
   r.cleared = await drawnArrows(page);
@@ -586,7 +592,7 @@ group("laneArrows", async () => {
   return r;
 });
 
-// With a route highlighted, the plugin draws arrows on that route's lanes
+// With a route highlighted, arrows show on that route's lanes
 // alone, a tapped trail's included. So a popup changes no arrows: a trail
 // of the route keeps its own, and any other trail gets none.
 const ONE_WAY_ROUTE = "2363204";
@@ -648,11 +654,14 @@ group("arrowState", async () => {
   r.dark = await options();
   r.handedOver = await page.evaluate(() => window.__set.at(-1) ?? null);
   Object.assign(r, await page.evaluate(() => {
-    const ask = (oneway, scheduled = "7") => laneDirectionFor(
-      { properties: { oneway, sched_routes: scheduled } }, "1", 0) ?? null;
+    const ask = (oneway, scheduled = "7", drawn = 1) => stretchArrowsFor({
+      routes: ["1"], direction: new Map([["1", 1]]), drawn,
+      properties: { oneway, sched_routes: scheduled },
+    });
     const all = () => ({
       yes: ask("yes"), reversible: ask("reversible"), none: ask(""), no: ask("no"),
       second: ask("yes", "5,7"), other: ask("reversible", "77"), unscheduled: ask("yes", ""),
+      against: ask("yes", "7", -1), disagreeing: ask("yes", "7", null),
     });
     const saved = reverseRoutesToday;
     reverseRoutesToday = new Set();
@@ -662,8 +671,8 @@ group("arrowState", async () => {
     reverseRoutesToday = saved;
     // The day tick, over a schedule that reverses every day.
     let handed = [];
-    const setLaneDirection = laneLayer.setLaneDirection.bind(laneLayer);
-    laneLayer.setLaneDirection = (fn) => { handed.push(fn === laneDirectionFor); setLaneDirection(fn); };
+    const setArrowsFor = laneLayer.setArrowsFor.bind(laneLayer);
+    laneLayer.setArrowsFor = (fn) => { handed.push(fn === stretchArrowsFor); setArrowsFor(fn); };
     CONFIG.directionSchedules = { 7: { reverse_days: ["even_days", "odd_days"] } };
     recheckReverseRoutes();
     recheckReverseRoutes();
@@ -674,7 +683,17 @@ group("arrowState", async () => {
     recheckReverseRoutes();
     tick.withoutLanes = [...reverseRoutesToday];
     laneLayer = layer;
-    return { ordinary, reversed, tick };
+    // The selection: asked again when the lifted route changes, and not
+    // for a sync that changes only the dim or the bright trail.
+    const count = (act) => { handed = []; act(); return handed; };
+    const [first, second] = [...visibleRoutes].filter(isRouteMode);
+    const selection = {
+      lifted: count(() => highlightRoute(first)),
+      sameAgain: count(() => syncLaneHighlight()),
+      other: count(() => highlightRoute(second)),
+      cleared: count(() => clearHighlight()),
+    };
+    return { ordinary, reversed, tick, selection };
   }));
   // The same tick over a real one-way trail, with the lanes drawing.
   r.realDay = { before: await arrowsAt(page, ...ONE_WAY_VIEW) };
@@ -683,11 +702,12 @@ group("arrowState", async () => {
     // arrows in three and change their number.
     const oneWay = laneGraph.edges.filter((e) => e.properties.oneway === "yes");
     for (const e of oneWay) e.properties.sched_routes = "9";
-    const ask = () => laneDirectionFor(oneWay[0], oneWay[0].routes[0], 1) ?? null;
+    const ask = () => oneWay.map((e) => stretchArrowsFor(e));
+    const along = oneWay.map((e) => e.drawn);
     const ordinary = ask();
     CONFIG.directionSchedules = { 9: { reverse_days: ["even_days", "odd_days"] } };
     recheckReverseRoutes();
-    return { ordinary, reversed: ask() };
+    return { along, ordinary, reversed: ask() };
   }));
   r.realDay.after = await drawnArrows(page);
   r.errors = errors;
@@ -719,6 +739,8 @@ group("decideStretchArrows", async () => {
       "directed against a one-way trail, selected": [1, [R("a", -1)], sel("a")],
       "one selected, out and back": [0, [R("a", 0), R("b", 0), R("c", 0), R("d", 0)], sel("a")],
       "one selected, one way, with opposing company": [0, [R("a", 1), R("b", -1)], sel("a")],
+      "selected, does not count at rest": [0, [R("a", 1, false)], sel("a")],
+      "unrated lanes selected, one-way trail": [1, [R("", null), R("b", null)], sel("")],
       "ordinary selected, two-way trail": [0, [R("a", null)], sel("a")],
       "ordinary selected, one-way trail": [1, [R("a", null), R("b", null)], sel("a")],
       "selection not on this stretch": [1, [R("a", null)], sel("z")],

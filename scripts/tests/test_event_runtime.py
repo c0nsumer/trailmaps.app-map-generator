@@ -476,11 +476,11 @@ def test_the_plugin_is_given_the_riding_order(seen):
                  "Creek Return", "Creek Return"]}
     # Every leg goes on from the one before it.
     assert g["joined"] == [[False] + [True] * 5, [False] + [True] * 4]
-    lanes = {(m["route"], m["trail"]): m["pass"] for m in g["lanes"]}
-    assert {trail for (route, trail), p in lanes.items() if p == 0} == {"Short Cut"}
+    lanes = {(m["route"], m["trail"]): m["ride"] for m in g["lanes"]}
+    assert {trail for (route, trail), ride in lanes.items() if ride == 0} == {"Short Cut"}
     assert lanes["-101", "Short Cut"] == 0 and lanes["-102", "Short Cut"] in (1, -1)
     for m in g["lanes"]:
-        assert (m["pass"] is None) == (m["route"] == "-103"), m
+        assert (m["ride"] is None) == (m["route"] == "-103"), m
 
 
 def test_a_mixed_map_directs_only_the_route_lane(seen):
@@ -490,7 +490,7 @@ def test_a_mixed_map_directs_only_the_route_lane(seen):
     assert g["rides"] == ["-101"]
     assert {m["route"] for m in g["lanes"]} == {"-101", "-103", ""}
     for m in g["lanes"]:
-        assert (m["pass"] is None) == (m["route"] != "-101"), m
+        assert (m["ride"] is None) == (m["route"] != "-101"), m
 
 
 def test_a_borrowed_copy_lends_no_ride(seen):
@@ -511,7 +511,7 @@ def test_way_facts_name_a_hidden_scheduled_parent(seen):
     assert g["scheduledCourseOnly"] == expected
 
 
-def test_the_example_courses_have_arrows_and_a_lane_ridden_both_ways(seen):
+def test_the_example_courses_have_arrows(seen):
     g = seen["courseArrows"]
     # The plugin warns when it turns a ride down, and would then draw none.
     assert g["console"] == [] and g["chevrons"] == []
@@ -519,15 +519,49 @@ def test_the_example_courses_have_arrows_and_a_lane_ridden_both_ways(seen):
         "shown": True, "on": True,
         "help": "Shown on one-way trails and along routes with a set direction."}
     assert g["on"] > 0 and g["off"] == 0 and g["onAgain"] == g["on"]
-    # The plugin gives a reversible trail no direction; the app does.
+    # The Race Day Only course has no direction, but its trail now does.
     assert g["withReversible"] > g["on"]
-    # The Long Course rides the Short Cut out and back, and only that. The
-    # count is of the view, which the Ridge Loop shares, and the plugin
-    # does not say which way an arrow points, so neither the lane's own
-    # arrows nor their two directions are proven here.
-    climb = g["climb"]
-    assert {m["trail"] for m in climb["lanes"] if m["pass"] == 0} == {"Short Cut"}
-    assert climb["arrows"] > 0
+
+
+def _by_lanes(answers):
+    return {(a["trail"], *a["lanes"]): a["answer"] for a in answers}
+
+
+def test_an_event_map_at_rest_shows_arrows_where_its_courses_agree(seen):
+    g = seen["courseAnswers"]
+    assert g["console"] == []
+    # The Long Course rides the Short Cut out and back.
+    assert _by_lanes(g["rest"])["Short Cut", "-101", "-102"] is None
+    assert _by_lanes(g["rest"])["Field Crossing", "-103"] is None
+    directed = [a for a in g["rest"] if a["trail"] not in ("Short Cut", "Field Crossing")]
+    # The end of Creek Return, which the Short Course rides alone, is one.
+    assert ["-102"] in [a["lanes"] for a in directed]
+    for a in directed:
+        assert a["answer"] == {"direction": a["rode"]}, a
+
+
+def test_a_highlighted_course_shows_its_own_direction_everywhere(seen):
+    for a in seen["courseAnswers"]["long"]:
+        if "-101" not in a["lanes"]:
+            assert a["answer"] is None, a
+        else:
+            direction = 0 if a["trail"] == "Short Cut" else a["rode"]
+            assert a["answer"] == {"direction": direction, "route": "-101"}, a
+    climb = seen["courseAnswers"]["climb"]
+    assert climb["arrows"] >= 2
+    assert {"trail": "Short Cut", "route": "-101"} in climb["edges"]
+    assert {e["route"] for e in climb["edges"]} == {"-101"}
+
+
+def test_a_highlighted_route_with_no_direction_shows_no_arrows(seen):
+    assert {str(a["answer"]) for a in seen["courseAnswers"]["undirected"]} == {"None"}
+
+
+def test_only_featured_routes_have_a_say_at_rest(seen):
+    g = seen["courseAnswers"]
+    stretch = ("Meadow Climb", "-101", "-102")
+    assert _by_lanes(g["ordinaryCompany"])[stretch] is None
+    assert _by_lanes(g["contextCompany"])[stretch] == _by_lanes(g["rest"])[stretch] is not None
 
 
 def test_arrows_narrow_to_a_highlighted_rating(seen):
@@ -535,18 +569,30 @@ def test_arrows_narrow_to_a_highlighted_rating(seen):
     assert g["console"] == []
     assert g["row"]["help"] == (
         "Shown on one-way trails and along routes with a set direction. Some reverse by day.")
-    assert 0 < g["rating"] < g["all"] and 0 < g["course"] < g["all"]
+    # At rest and under the rating, the one-way trail; the course shows its
+    # whole ride, which at rest its undirected company keeps quiet.
+    assert 0 < g["rating"] < g["all"] and g["course"] > 0
     # A route with no direction has nothing to show.
     assert g["undirected"] == 0
     assert g["cleared"] == g["all"]
+
+
+def test_a_highlighted_rating_keeps_one_way_trail_arrows(seen):
+    for a in seen["ratingArrows"]["ratingAnswers"]:
+        if a["trail"] == "Creek Return" and a["rated"]:
+            assert a["answer"] == {"direction": 1, "route": ""}, a
+        else:
+            assert a["answer"] is None, a
+    assert any(a["answer"] for a in seen["ratingArrows"]["ratingAnswers"])
 
 
 def test_reversible_ways_drawn_head_to_head_each_have_their_own_direction(seen):
     g = seen["headToHead"]
     assert g["console"] == []
     assert g["tags"] == ["reversible", "reversible"]
-    # Each edge keeps the direction its own way is drawn in, so both end
-    # at the shared node, and one answer points their arrows at each other.
-    assert sorted(g["runs"]) == [[46.5, 46.502], [46.504, 46.502]]
-    assert g["ordinary"] == [1, 1] and g["reversed"] == [-1, -1]
-    assert len(g["arrows"]) == 2 and all(n > 0 for n in g["arrows"])
+    # Each edge keeps the direction its own way is drawn in. Both end at
+    # the shared node, so their arrows point at each other, and away from
+    # each other on a reversed day.
+    assert sorted(g["ordinary"]) == [[46.5, 46.502], [46.504, 46.502]]
+    assert sorted(g["reversed"]) == [[46.502, 46.5], [46.502, 46.504]]
+    assert g["arrowEdges"] == [0, 1]

@@ -1915,39 +1915,59 @@ function chevronCanvas(fill, halo) {
 }
 
 // ---- Direction arrows on the lanes ----
-// The lanes plugin draws the arrows, on the lanes as they are laid out.
-// A trail tagged one-way gets one neutral row for its bundle, since
-// one-way is a fact about the trail and not about a route. A directed
-// route (its relation is tagged oneway=yes) gets arrows in the color of
-// its own lane, for the order it is ridden in.
+// The map decides which stretches show arrows and which way they point
+// (stretchArrowsFor); the lanes plugin draws them, on the lanes as they
+// are laid out. Every arrow has the one neutral look, since they all say
+// the same thing: ride this way.
 //
 // 60 px between arrows read as slightly too frequent on the dev builds.
 const LANE_ARROW_SPACING_PX = 80;
 
-// The plugin's arrow options for the scheme and the Direction Arrows
-// choice in force; null draws none.
+// The arrows' look for the scheme and the Direction Arrows choice in
+// force; null draws none, whatever stretchArrowsFor answers.
 function laneArrowOptions() {
     if (!directionArrowsToggleOn()) return null;
     const { laneArrow: color, laneArrowHalo: haloColor } = mapPaintTokens();
-    return {
-        path: { color, haloColor },
-        route: { color: "lane", haloColor },
-        spacing: LANE_ARROW_SPACING_PX,
-    };
+    return { color, haloColor, spacing: LANE_ARROW_SPACING_PX };
 }
 
-// Which way a lane's arrows point, along (1) or against (-1) its way's
-// coordinates; undefined leaves it to the way's one-way tag. The plugin
-// gives a reversible way no direction, so it gets one every day. Any
-// scheduled parent turns the way, also a hidden one: the trail runs the
-// other way today whichever of its routes are drawn. The plugin never
-// asks about a directed route's lane, which keeps its riding order.
-// The parameters are the plugin's (LaneDirection).
-function laneDirectionFor(edge, _route, _direction) {
+// Which way a graph edge's trail runs today: 1 or -1 along the edge's
+// coordinates, or 0 for a trail that is not one-way. Any scheduled parent
+// turns the way, also a hidden one: the trail runs the other way today
+// whichever of its routes are drawn. The graph may hold an edge against
+// the way as drawn in OSM, and `drawn` says so. It is absent where the
+// ways on the edge disagree; no arrow is better there than a wrong one.
+function trailDirectionToday(edge) {
     const { oneway, sched_routes: scheduled } = edge.properties;
-    if (oneway !== "yes" && oneway !== "reversible") return undefined;
-    if ((scheduled || "").split(",").some((id) => reverseRoutesToday.has(id))) return -1;
-    return oneway === "reversible" ? 1 : undefined;
+    if ((oneway !== "yes" && oneway !== "reversible") || !edge.drawn) return 0;
+    const reversed = (scheduled || "").split(",").some((id) => reverseRoutesToday.has(id));
+    return reversed ? -edge.drawn : edge.drawn;
+}
+
+// The lanes plugin's question about one graph edge: does it show arrows,
+// and which way? The plugin keeps the answers, so whatever changes one
+// must call refreshLaneArrows.
+//
+// A lane's key is a route id or, for a rating lane, the rating. Only a
+// directed route has a ride; the edge's own direction for any other lane
+// is how its line happens to be drawn. An event map exists to show its
+// courses, so a route that is not featured does not silence their arrows.
+function stretchArrowsFor(edge) {
+    const routes = edge.routes.map((id) => ({
+        id,
+        ride: laneGraph.rides?.has(id) ? edge.direction.get(id) : null,
+        counts: !CONFIG.eventModeActive || !!CONFIG.routes[id]?.featured,
+    }));
+    // Compared with null: the unrated lanes' key is the empty string.
+    const lifted = liftedLaneKey();
+    return decideStretchArrows(
+        trailDirectionToday(edge), routes, lifted === null ? null : new Set([lifted]));
+}
+
+// Has the plugin ask about every edge again. A new graph needs no call:
+// the plugin asks about its edges anyway.
+function refreshLaneArrows() {
+    if (laneLayer) laneLayer.setArrowsFor(stretchArrowsFor);
 }
 
 // Whether one stretch of trail shows arrows, and which way. An arrow has
@@ -1971,12 +1991,12 @@ function decideStretchArrows(trail, routes, inView) {
     const considered = routes.filter((r) => (inView ? inView.has(r.id) : r.counts));
     if (!considered.length) return null;
     const lane = inView && considered.length === 1 ? considered[0].id : null;
-    if (lane && considered[0].ride === 0) return { direction: 0, route: lane };
+    if (lane !== null && considered[0].ride === 0) return { direction: 0, route: lane };
     // A route with no direction of its own goes the trail's way.
     const directions = new Set(considered.map((r) => r.ride ?? (trail || "both")));
     const [direction] = directions;
     if (directions.size > 1 || direction === "both" || direction === 0) return null;
-    return lane ? { direction, route: lane } : { direction };
+    return lane !== null ? { direction, route: lane } : { direction };
 }
 
 // ---- Glyph data-URLs ----
@@ -2347,14 +2367,13 @@ function todaysReverseRoutes() {
 let reverseRoutesToday = todaysReverseRoutes();
 
 // Run on a timer (setupFloatingChrome), for a map left open past
-// midnight. Handing the plugin the same function makes it ask again for
-// every lane.
+// midnight.
 function recheckReverseRoutes() {
     const next = todaysReverseRoutes();
     if (next.size === reverseRoutesToday.size
         && [...next].every((id) => reverseRoutesToday.has(id))) return;
     reverseRoutesToday = next;
-    if (laneLayer) laneLayer.setLaneDirection(laneDirectionFor);
+    refreshLaneArrows();
 }
 
 // ============================================================
@@ -8939,6 +8958,9 @@ const CLIP_ARROW_GLOW_BLUR = ["interpolate", ["linear"], ["zoom"], 10, 0.65, 12,
 // allow for.
 const CLIP_ARROW_EDGE = 0.2;
 
+// The lifted key the glow and the arrows were last refreshed for.
+let syncedLiftedKey = null;
+
 // Tell the lane layer which route or key is lifted and how hard to dim
 // the rest, from the highlight state and the wash state. Called
 // wherever either changes and when the layer first exists.
@@ -8946,10 +8968,12 @@ function syncLaneHighlight() {
     if (!laneLayer) return;
     const lifted = liftedLaneKey();
     // The on-trail glow stays off the stretches the lifted key runs
-    // on (refreshHereGlow), so it follows the key.
-    if (lifted !== hereGlowLiftedKey) {
-        hereGlowLiftedKey = lifted;
+    // on (refreshHereGlow), and the arrows narrow to that key, so both
+    // follow it. A change of wash or popup alone leaves them be.
+    if (lifted !== syncedLiftedKey) {
+        syncedLiftedKey = lifted;
         refreshHereGlow();
+        refreshLaneArrows();
     }
     if (lifted === null) {
         laneLayer.setHighlight(null);
@@ -9292,7 +9316,7 @@ function addLaneLayer() {
         sizes: laneStyleAt,
         casingColor: laneCasingColor(),
         arrows: laneArrowOptions(),
-        laneDirection: laneDirectionFor,
+        arrowsFor: stretchArrowsFor,
         onBuild: onLaneBuild,
         // The plugin keeps a mesh while the zoom moves in by up to half
         // a level and stretches its dashes to match, unevenly near
@@ -11339,7 +11363,6 @@ function foldAttributionForTrailChip(chip) {
 // outside a route's yellow halo was the look Steve passed over.
 let hereLift = null;
 let hereLiftToken = 0;
-let hereGlowLiftedKey = null;
 
 // Follows the chip, so it runs once per fix. The walk is over the one
 // name's edges, and the section is rebuilt only when the rider's edge

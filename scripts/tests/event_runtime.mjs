@@ -756,9 +756,12 @@ async function openRide(base, before = null) {
   await page.waitForFunction(() => laneLayer.laneFeatures().features.length > 0);
   return { context, page, logged };
 }
-const readLanes = (page) => page.evaluate(() => laneLayer.laneFeatures().features.map((f) => ({
-  route: f.properties.route, trail: f.properties.trail_name, pass: f.properties.pass ?? null,
-})));
+// Every lane of the graph, with how a directed route rides it: 1, -1, or
+// 0 for both ways, and null on any other lane.
+const readLanes = (page) => page.evaluate(() => laneGraph.edges.flatMap((e) => e.routes.map((id) => ({
+  route: id, trail: e.properties.trail_name,
+  ride: laneGraph.rides?.has(id) ? e.direction.get(id) : null,
+}))));
 
 scenario("riding order", async () => {
   const { context, page, logged } = await openRide(exampleUrl);
@@ -822,9 +825,11 @@ const COURSES_VIEW = [[-83.0875, 43.6075], 15];
 // Tags a trail for alternating travel, which the example has none of.
 const makeReversible = (page, trail) => page.evaluate((name) => {
   for (const e of laneGraph.edges) {
-    if (e.properties.trail_name === name) e.properties.oneway = "reversible";
+    if (e.properties.trail_name !== name) continue;
+    e.properties.oneway = "reversible";
+    e.drawn = 1;  // which the plugin sets on such an edge as it builds
   }
-  laneLayer.setLaneDirection(laneDirectionFor);
+  refreshLaneArrows();
 }, trail);
 
 scenario("course arrows", async () => {
@@ -837,45 +842,74 @@ scenario("course arrows", async () => {
   r.onAgain = await drawnArrows(page);
   await makeReversible(page, "Field Crossing");
   r.withReversible = await drawnArrows(page);
-  // Close in on the Short Cut, with only the Long Course's arrows drawn.
-  r.climb = { arrows: await arrowsAt(page, [-83.086526, 43.608357], 18, "-101") };
-  r.climb.lanes = await page.evaluate(() => laneLayer.laneFeatures().features
-    .filter((f) => f.properties.route === "-101")
-    .map((f) => ({ trail: f.properties.trail_name, pass: f.properties.pass ?? null })));
   r.console = logged;
   await context.close();
   return { courseArrows: r };
 });
 
+scenario("course arrow answers", async () => {
+  const { context, page, logged } = await openRide(exampleUrl);
+  // Each edge's trail and lanes, with the answer the plugin gets.
+  // `rode` is how the first course on it rides it, read from the ride and
+  // not from the edge, which is where the answer comes from.
+  const r = await page.evaluate(() => {
+    const answers = () => laneGraph.edges.map((e) => {
+      const step = laneGraph.rides.get(e.routes[0])?.find((s) => s.edge === e.id);
+      return {
+        trail: e.properties.trail_name, lanes: e.routes,
+        rode: step ? (step.forward ? 1 : -1) : null, answer: stretchArrowsFor(e),
+      };
+    });
+    const seen = { rest: answers() };
+    highlightRoute("-101");
+    seen.long = answers();
+    highlightRoute("-103");
+    seen.undirected = answers();
+    clearHighlight();
+    // The Long Course as a route with no set direction, featured and not.
+    const ride = laneGraph.rides.get("-101");
+    laneGraph.rides.delete("-101");
+    seen.ordinaryCompany = answers();
+    CONFIG.routes["-101"].featured = false;
+    seen.contextCompany = answers();
+    CONFIG.routes["-101"].featured = true;
+    laneGraph.rides.set("-101", ride);
+    return seen;
+  });
+  // The arrows themselves around the Short Cut, with the Long Course lifted.
+  r.climb = {
+    arrows: await arrowsAt(page, [-83.086526, 43.608357], 18, "-101"),
+    edges: await page.evaluate(() => laneLayer.getArrows().map(
+      (a) => ({ trail: laneGraph.edges[a.edge].properties.trail_name, route: a.route }))),
+  };
+  r.console = logged;
+  await context.close();
+  return { courseAnswers: r };
+});
+
 scenario("reversible ways head to head", async () => {
   const { context, page, logged } = await openRide(reversibleUrl);
   await arrowsAt(page, [-87.6, 46.502], 16);
+  // The latitudes each edge's arrows run from and to. The graph may hold
+  // an edge's coordinates (one flat list, x before y) against its way, so
+  // the bare answer would not say which way they point on the map.
   const answers = (reversed) => page.evaluate((ids) => {
     reverseRoutesToday = new Set(ids);
-    return laneGraph.edges.map((e) => laneDirectionFor(e, "-101", 0));
+    return laneGraph.edges.map((e) => {
+      const c = e.coords;
+      const ends = [0, c.length - 2].map(
+        (i) => Number(window.maplibreLanes.mercatorToLngLat(c[i], c[i + 1])[1].toFixed(5)));
+      const { direction } = stretchArrowsFor(e);
+      return direction === 1 ? ends : direction === -1 ? ends.reverse() : null;
+    });
   }, reversed);
   const r = {
     tags: await page.evaluate(() => laneGraph.edges.map((e) => e.properties.oneway)),
-    // The latitudes each edge's way is drawn from and to, which is what
-    // an answer of 1 runs along. The graph may hold an edge's coordinates
-    // (one flat list, x before y) the other way round; the plugin then
-    // turns the answer by the edge's direction for the route, as here.
-    runs: await page.evaluate(() => laneGraph.edges.map(({ coords: c, direction }) => {
-      const ends = [0, c.length - 2].map(
-        (i) => Number(window.maplibreLanes.mercatorToLngLat(c[i], c[i + 1])[1].toFixed(5)));
-      const drawn = direction.get("-101");
-      return drawn === 1 ? ends : drawn === -1 ? ends.reverse() : null;
-    })),
     reversed: await answers(["-101"]),
     ordinary: await answers([]),
-    arrows: [],
+    arrowEdges: await page.evaluate(
+      () => [...new Set(laneLayer.getArrows().map((a) => a.edge))].sort()),
   };
-  // Each edge's own arrows, with the other's answer withheld.
-  for (let i = 0; i < r.tags.length; i++) {
-    await page.evaluate((only) => laneLayer.setLaneDirection((edge, route, direction) =>
-      (edge === laneGraph.edges[only] ? laneDirectionFor(edge, route, direction) : 0)), i);
-    r.arrows.push(await drawnArrows(page));
-  }
   r.console = logged;
   await context.close();
   return { headToHead: r };
@@ -895,6 +929,10 @@ scenario("arrows on rating lanes", async () => {
     return drawnArrows(page);
   };
   r.rating = await lit("rating", "");
+  // One-way trails under a lifted rating, here the unrated lanes, whose
+  // key is the empty string: the trail's direction, on that lane.
+  r.ratingAnswers = await page.evaluate(() => laneGraph.edges.map((e) => ({
+    trail: e.properties.trail_name, rated: e.routes.includes(""), answer: stretchArrowsFor(e) })));
   r.course = await lit("route", "-101");
   r.undirected = await lit("route", "-103");
   await page.evaluate(() => clearHighlight());

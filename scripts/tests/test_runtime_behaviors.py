@@ -331,6 +331,8 @@ def test_arrows_follow_the_direction_arrows_option(seen):
     assert g["row"] == {"shown": True, "on": True, "help": "Shown on one-way trails."}, shown
     assert g["on"] > 0 and g["off"] == 0 and g["onAgain"] == g["on"], shown
     assert g["offUnsaved"] == 0, shown
+    # Off means off under a highlight too.
+    assert g["highlightedOff"] == {"options": None, "arrows": 0}, shown
     # Forced on, the arrows have no row.
     assert not _group(seen, "arrowState")[0]["row"]["shown"]
 
@@ -371,32 +373,41 @@ def test_arrows_come_back_after_the_lane_layer_is_rebuilt(seen):
 def test_arrow_colors_follow_the_color_scheme(seen):
     g, shown = _group(seen, "arrowState")
     assert g["errors"] == [], shown
-    assert g["light"]["path"] == {"color": "#000000", "haloColor": "rgba(255,255,255,0.9)"}, shown
-    assert g["dark"]["path"] == {"color": "#ffffff", "haloColor": "rgba(0,0,0,0.7)"}, shown
-    for scheme in ("light", "dark"):
-        options = g[scheme]
-        # A course's arrow is the color of its lane, with the scheme's halo.
-        assert options["route"] == {"color": "lane", "haloColor": options["path"]["haloColor"]}, shown
-        assert options["spacing"] == 80, shown
+    # One look for every arrow, and nothing else the plugin could vary.
+    assert g["light"] == {
+        "color": "#000000", "haloColor": "rgba(255,255,255,0.9)", "spacing": 80}, shown
+    assert g["dark"] == {
+        "color": "#ffffff", "haloColor": "rgba(0,0,0,0.7)", "spacing": 80}, shown
     assert g["handedOver"] == g["dark"], shown
 
 
 def test_a_reversed_day_turns_the_arrows(seen):
     g, shown = _group(seen, "arrowState")
-    # None keeps the direction the way is tagged with. A reversible way
-    # has none of its own, so it is given one every day.
+    along, back = {"direction": 1}, {"direction": -1}
+    # "against" is an edge held against its way's drawing direction, and
+    # "disagreeing" one whose ways are drawn both ways, so it has none.
     assert g["ordinary"] == {
-        "yes": None, "reversible": 1, "none": None, "no": None,
-        "second": None, "other": 1, "unscheduled": None}, shown
+        "yes": along, "reversible": along, "none": None, "no": None,
+        "second": along, "other": along, "unscheduled": along,
+        "against": back, "disagreeing": None}, shown
     assert g["reversed"] == {
-        "yes": -1, "reversible": -1, "none": None, "no": None,
-        "second": -1, "other": 1, "unscheduled": None}, shown
+        "yes": back, "reversible": back, "none": None, "no": None,
+        "second": back, "other": along, "unscheduled": along,
+        "against": along, "disagreeing": None}, shown
     # The plugin asks again when the day changes, and only then.
     assert g["tick"] == {"handed": [True], "today": ["7"], "withoutLanes": []}, shown
     # On a real one-way trail the arrows turn; none is lost or added.
     real = g["realDay"]
-    assert real["ordinary"] is None and real["reversed"] == -1, shown
+    assert set(real["along"]) == {1, -1}, shown
+    assert real["ordinary"] == [{"direction": d} for d in real["along"]], shown
+    assert real["reversed"] == [{"direction": -d} for d in real["along"]], shown
     assert real["after"] == real["before"] > 0, shown
+
+
+def test_the_plugin_is_asked_again_when_the_selection_changes(seen):
+    g, shown = _group(seen, "arrowState")
+    assert g["selection"] == {
+        "lifted": [True], "sameAgain": [], "other": [True], "cleared": [True]}, shown
 
 
 def test_decide_stretch_arrows(seen):
@@ -419,6 +430,8 @@ def test_decide_stretch_arrows(seen):
         "directed against a one-way trail, selected": {"direction": -1, "route": "a"},
         "one selected, out and back": {"direction": 0, "route": "a"},
         "one selected, one way, with opposing company": {"direction": 1, "route": "a"},
+        "selected, does not count at rest": {"direction": 1, "route": "a"},
+        "unrated lanes selected, one-way trail": {"direction": 1, "route": ""},
         "ordinary selected, two-way trail": None,
         "ordinary selected, one-way trail": {"direction": 1, "route": "a"},
         "selection not on this stretch": None,

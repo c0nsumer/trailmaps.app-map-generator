@@ -43,12 +43,7 @@ export async function arrowsAt(page, center, zoom, route = null) {
   return drawnArrows(page);
 }
 
-// The plugin counts arrows as it draws them, so a change shows in the
-// count one frame later.
-export const drawnArrows = (page) => page.evaluate(() => new Promise((resolve) => {
-  map.once("render", () => resolve(laneLayer.getArrowCount()));
-  map.triggerRepaint();
-}));
+export const drawnArrows = (page) => page.evaluate(() => laneLayer.getArrows().length);
 
 export const arrowsRow = (page) => page.evaluate(() => {
   const row = document.getElementById("toggle-direction-arrows");
