@@ -269,6 +269,19 @@ def diff_snapshots(prev, cur):
                     "old": old,
                     "new": new,
                 })
+        # A route that starts or stops being drawn with course direction is
+        # recut and gains or loses its arrows and second lanes, yet none of
+        # the fields above move. The flag is written only when true, so it
+        # reads as yes / no here and never as an empty value.
+        was, now = bool(ra[rid].get("directed")), bool(rb[rid].get("directed"))
+        if was != now:
+            route_changes.append({
+                "id": rid,
+                "name": rb[rid].get("name") or "",
+                "field": "directed",
+                "old": "yes" if was else "no",
+                "new": "yes" if now else "no",
+            })
 
     # A relation that appears or vanishes moves every way it carries, which
     # would swamp the handful of ways that genuinely changed relation. Those

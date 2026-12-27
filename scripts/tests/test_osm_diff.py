@@ -198,6 +198,26 @@ def test_route_metadata_changes():
                       ("seasonal", "", "winter")}
 
 
+def test_a_route_becoming_directed_is_a_route_change():
+    plain = {"1": {"name": "Course", "colour": "orange", "ref": "", "seasonal": ""}}
+    directed = {"1": {**plain["1"], "directed": True}}
+    before = _snap([_feature([10], _LEG_A)], routes=plain)
+    after = _snap([_feature([10], _LEG_A)], routes=directed)
+    diff = diff_snapshots(before, after)
+    assert diff["changed"]
+    assert [(c["field"], c["old"], c["new"]) for c in diff["route_changes"]] == [
+        ("directed", "no", "yes")]
+    assert "directed: `no` → `yes`" in format_report(diff, "course")
+    back = diff_snapshots(after, before)
+    assert [(c["old"], c["new"]) for c in back["route_changes"]] == [("yes", "no")]
+
+
+def test_routes_that_were_never_directed_report_no_change():
+    plain = {"1": {"name": "Course", "colour": "orange", "ref": "", "seasonal": ""}}
+    snap = _snap([_feature([10], _LEG_A)], routes=plain)
+    assert not diff_snapshots(snap, snap)["route_changes"]
+
+
 def test_shared_geometry_counted_once_in_total_length():
     """A run carried by two routes is emitted per route; length must not
     double-count it, or every shared trail would inflate the total."""
