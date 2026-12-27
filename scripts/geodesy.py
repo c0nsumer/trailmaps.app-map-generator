@@ -1,7 +1,8 @@
 """Shared geodesy + geometry-key primitives for the build pipeline.
 
-The Earth-radius constant, the great-circle distance formula and the
-numeric-aware sort key (natural_key).
+The Earth-radius constant, the shipped coordinate precision, the
+great-circle distance formula and the numeric-aware sort key
+(natural_key).
 
 The runtime (templates/app.js) carries its own haversine. It uses the
 WGS84 equatorial radius (6378137 m) where this module uses the mean
@@ -19,6 +20,20 @@ EARTH_R_M = 6371000.0
 # latitude, and per degree of longitude at the equator (times cos(lat)).
 M_PER_DEG_LAT = 110540.0
 M_PER_DEG_LNG_EQUATOR = 111320.0
+
+# Coordinate decimals in the rendered trails.geojson. Here so that build.py,
+# which rounds, and fetch_trails.py, which judges what rounding leaves of a
+# way, share it.
+#
+# 6 decimal places is ~11 cm at these latitudes - far finer than the
+# underlying OSM geometry's real accuracy or anything visible on screen,
+# yet it strips trailing float noise (custom-route and clipping math emits
+# up to 15 dp) that both bloats the file and, being high-entropy, resists
+# gzip. trails.geojson is the largest text asset every visitor fetches and
+# JSON-parses on load. Only the render output is rounded;
+# trails.src.geojson keeps full precision so the next build enriches from
+# clean geometry.
+COORD_PRECISION = 6
 
 
 def haversine_m(lng1, lat1, lng2, lat2):

@@ -85,6 +85,7 @@ from fetch_basemap import EXTRACT_PAD_DEG, fetch_basemap
 from fetch_pois import POI_SHOW_FLAGS, fetch_pois
 from fetch_terrain import fetch_terrain
 from fetch_trails import fetch_trails
+from geodesy import COORD_PRECISION
 from osm_diff import report_refresh_diff, stash_previous_snapshot
 from pmtiles_util import BASEMAP_MAXZOOM, EXTRACT_MINZOOM, TERRAIN_MAXZOOM
 from tagging_report import report_tagging_quality
@@ -98,19 +99,6 @@ from vendor_libs import (
     VENDOR_PATCHES,
     VENDOR_SHA256,
 )
-
-# ---------------------------------------------------------------------------
-# Coordinate precision for the rendered trails.geojson
-# ---------------------------------------------------------------------------
-# 6 decimal places is ~11 cm at these latitudes - far finer than the
-# underlying OSM geometry's real accuracy or anything visible on screen,
-# yet it strips trailing float noise (custom-route and clipping math emits
-# up to 15 dp) that both bloats the file and, being high-entropy, resists
-# gzip. trails.geojson is the largest text asset every visitor fetches and
-# JSON-parses on load. Only the render output is rounded;
-# trails.src.geojson keeps full precision so the next build enriches from
-# clean geometry.
-COORD_PRECISION = 6
 
 
 def _round_coords(node, ndigits):

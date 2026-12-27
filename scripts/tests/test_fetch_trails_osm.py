@@ -338,12 +338,18 @@ def test_a_directed_route_in_difficulty_mode_is_not_directed(tmp_path, color):
             "drawn without course direction") in log
 
 
-def test_a_zero_length_way_drops_course_direction(tmp_path):
-    # Two nodes at one place: the walk connects through it, but nothing can
-    # be drawn along it, so the route would be directed only in part.
+@pytest.mark.parametrize("lat", [
+    "46.504",
+    # About 1 cm away: two positions in OSM, one in the shipped file
+    "46.5040001",
+], ids=["same place", "1 cm"])
+def test_a_zero_length_way_drops_course_direction(tmp_path, lat):
+    # The walk connects through it, but the plugin drops a pass over a line
+    # of no length. The riding order would have a hole there, where the lane
+    # would end and restart.
     osm = tmp_path / "zero.osm"
-    osm.write_text(Path(DIRECTED_OSM).read_text(encoding="utf-8").replace("</osm>", """
-      <node id='-10' lat='46.504' lon='-87.600' />
+    osm.write_text(Path(DIRECTED_OSM).read_text(encoding="utf-8").replace("</osm>", f"""
+      <node id='-10' lat='{lat}' lon='-87.600' />
       <way id='-24'>
         <nd ref='-4' />
         <nd ref='-10' />

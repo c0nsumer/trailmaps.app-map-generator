@@ -28,6 +28,7 @@ from compute_route_stats import repeat_meters
 from config_io import load_config_for_fetch
 from enrichment import resolve_color_modes
 from event_relation import resolve_into_config
+from geodesy import COORD_PRECISION
 from osm_parser import (
     extract_relations,
     extract_ways,
@@ -884,10 +885,12 @@ def _resolve_rides(relations, clipped_relations, all_ways, member_way_ids, modes
             for way_id, way in ways.items():
                 if way_id not in members:
                     raise WalkError(f"way {way_id} is not among its members")
-                # The walk passes through a way whose nodes share one place,
-                # but no direction can be drawn along it, which would leave
-                # the route directed only in part.
-                if len({tuple(c) for c in way["coords"]}) < 2:
+                # The walk passes through a way of no length, but the plugin
+                # drops a pass over one. The riding order would have a hole
+                # there, where the lane would end and restart. Judged as
+                # shipped: rounding can put close nodes in one place.
+                if len({tuple(round(v, COORD_PRECISION) for v in c)
+                        for c in way["coords"]}) < 2:
                     raise WalkError(f"way {way_id} has no length")
             rides[rel_id] = rides_by_way(walk_members(members, ways))
         except WalkError as error:

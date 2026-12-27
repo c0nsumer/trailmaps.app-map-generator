@@ -166,7 +166,7 @@ EXPOSURE_LEVEL_NAMES = {
 }
 
 # Trail vertices are matched at this many decimals. trails.geojson is written
-# at COORD_PRECISION (6) in build.py while Overpass nodes carry 7, so exact
+# at COORD_PRECISION (6, geodesy.py) while Overpass nodes carry 7, so exact
 # float equality never holds on the render output; rounding both sides to 6
 # (~0.1 m) matches the node to its own vertex, and only that one.
 _VERTEX_KEY_DECIMALS = 6
