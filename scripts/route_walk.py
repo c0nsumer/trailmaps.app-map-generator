@@ -22,11 +22,22 @@ def walk(member_way_ids: list[int], ways: dict[int, dict]) -> list[tuple[int, in
     if not member_way_ids:
         return []
 
+    failure = None
+    for first_direction in _first_directions(member_way_ids, ways):
+        try:
+            return _follow(member_way_ids, ways, first_direction)
+        except WalkError as error:
+            failure = failure or error
+    raise failure
+
+
+def _follow(member_way_ids, ways, first_direction):
+    """The passes when the first member is ridden in ``first_direction``."""
     first = member_way_ids[0]
-    passes = [(first, _first_direction(member_way_ids, ways))]
+    passes = [(first, first_direction)]
     # Ends are compared as the fuse step compares them
     coords = ways[first]["coords"]
-    here = tuple(coords[-1] if passes[0][1] == 1 else coords[0])
+    here = tuple(coords[-1] if first_direction == 1 else coords[0])
 
     for way_id in member_way_ids[1:]:
         coords = ways[way_id]["coords"]
@@ -44,25 +55,28 @@ def walk(member_way_ids: list[int], ways: dict[int, dict]) -> list[tuple[int, in
     return passes
 
 
-def _first_direction(member_way_ids, ways):
-    """Direction of the first member, which only the second member can tell.
+def _first_directions(member_way_ids, ways):
+    """Directions to try for the first member, which the second one decides.
 
-    A closed way is ridden along its coordinates, as is a first way whose
-    ends both meet the second: nothing picks one direction over the other.
+    When both its ends meet the second (a ring, or an out-and-back) only the
+    rest of the course can tell, so both are tried, along its coordinates
+    first. No later member gets a second try.
     """
     if len(member_way_ids) == 1:
-        return 1
+        return (1,)
     coords = ways[member_way_ids[0]]["coords"]
     start, end = tuple(coords[0]), tuple(coords[-1])
     after = [tuple(c) for c in ways[member_way_ids[1]]["coords"]]
     # Toward an end of the second way; failing that, toward any node of it,
     # so that a closed way entered midway is reported as that
     for nodes in ({after[0], after[-1]}, set(after)):
+        if start in nodes and end in nodes:
+            return (1, -1)
         if end in nodes:
-            return 1
+            return (1,)
         if start in nodes:
-            return -1
-    return 1
+            return (-1,)
+    return (1,)
 
 
 def rides(passes: list[tuple[int, int]]) -> dict[int, list[tuple[int, int]]]:

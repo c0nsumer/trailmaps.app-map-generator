@@ -32,6 +32,30 @@ def test_an_out_and_back_is_two_passes_of_the_same_way():
     assert walk([1, 2, 2, 1], WAYS) == [(1, 1), (2, -1), (2, 1), (1, -1)]
 
 
+def test_a_course_can_open_with_an_out_and_back():
+    # Way 2 leaves from B, so way 1 has to be ridden to A first and back
+    ways = {1: _w(A, B), 2: _w(B, (1, 1))}
+    assert walk([1, 1, 2], ways) == [(1, -1), (1, 1), (2, 1)]
+
+
+def test_a_two_way_ring_start_takes_the_direction_that_completes():
+    ways = {1: _w(A, B), 2: _w(B, (1, 1), A), 3: _w(B, (1, -1))}
+    assert walk([1, 2, 3], ways) == [(1, -1), (2, -1), (3, 1)]
+
+
+def test_an_ambiguous_start_that_works_both_ways_follows_its_coordinates():
+    ring = {1: _w(A, B), 2: _w(B, (1, 1), A)}
+    assert walk([1, 2], ring) == [(1, 1), (2, 1)]
+    assert walk([1, 1], ring) == [(1, 1), (1, -1)]
+
+
+def test_a_start_that_works_neither_way_reports_the_break_along_its_coordinates():
+    # Along way 1 the walk reaches way 4; against it, it stops at way 3
+    ways = {1: _w(A, B), 2: _w(B, (1, 1), A), 3: _w(A, (0, 1)), 4: _w(D, C)}
+    with pytest.raises(WalkError, match=r"way 3 does not connect to way 4"):
+        walk([1, 2, 3, 4], ways)
+
+
 def test_a_lap_rides_the_same_way_twice_in_one_direction():
     assert walk([1, 2, 3, 4, 1], WAYS) == [(1, 1), (2, -1), (3, 1), (4, 1), (1, 1)]
 
