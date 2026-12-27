@@ -321,9 +321,52 @@ def test_same_named_points_are_both_findable(seen):
     assert sorted(seen["alphaHighlighted"]) == sorted(seen["alphaUids"])
 
 
-def test_same_name_different_kinds_shows_the_flag(seen):
-    main = next(r for r in seen["awkwardRows"] if r["name"] == "Main")
-    assert main["glyph"] == FLAG
+def test_same_named_points_of_two_kinds_get_a_row_each(seen):
+    mains = [r for r in seen["awkwardRows"] if r["name"] == "Main"]
+    assert sorted(r["glyph"] for r in mains) == sorted(
+        [seen["kinds"]["water"], seen["kinds"]["toilet"]])
+    twins = [r for r in seen["families"]["all"] if r["name"] == "Twin"]
+    assert sorted((r["meta"], r["members"]) for r in twins) == [
+        ("course marker", [["Twin", "lap"]]), ("event marker", [["Twin", "info"]])]
+    assert len({r["uid"] for r in twins}) == 2
+
+
+@pytest.mark.parametrize(("name", "meta"), [
+    ("Start", "course marker"), ("Coin", "course marker"),
+    ("Feed", "event marker"), ("Odd", "event marker"),
+])
+def test_the_type_line_names_the_family(seen, name, meta):
+    assert [r["meta"] for r in seen["families"]["all"] if r["name"] == name] == [meta]
+
+
+COURSE = {"start", "finish", "lap", "split", "merge", "token"}
+
+
+@pytest.mark.parametrize(("search", "course"), [("course", True), ("event", False)])
+def test_a_family_label_finds_that_family_only(seen, search, course):
+    rows = seen["families"][search]
+    kinds = [kind for r in rows for _, kind in r["members"]]
+    assert kinds and all((kind in COURSE) is course for kind in kinds)
+    assert {r["meta"].split(" (")[0] for r in rows} == {f"{search} marker"}
+    every = {tuple(m) for r in seen["families"]["all"]
+             if r["meta"].split(" (")[0] in ("course marker", "event marker")
+             for m in r["members"]}
+    assert {tuple(m) for r in rows for m in r["members"]} == {
+        m for m in every if (m[1] in COURSE) is course}
+    # The row for the whole family leads the list.
+    assert rows[0]["name"] == f"{search.title()} Markers"
+
+
+def test_the_course_markers_row_highlights_them_and_survives_its_link(seen):
+    picked = seen["families"]["pickedCourse"]
+    assert picked["names"] == ["Coin", "Start", "Twin"]
+    assert "Course Markers (\u00d7 3)" in picked["chip"]
+    assert seen["families"]["reopenedCourse"] == picked
+
+
+def test_an_old_all_event_points_link_still_resolves(seen):
+    found, every = seen["families"]["oldCategory"]
+    assert found == every > 0
 
 
 def test_a_nameless_point_goes_by_its_kind(seen):

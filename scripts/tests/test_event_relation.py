@@ -595,6 +595,15 @@ def test_runtime_kinds_match_the_schema():
     assert tuple(re.findall(r"^\s{4}(\w+):", block, re.M)) == EVENT_KINDS
 
 
+def test_every_runtime_kind_has_a_family():
+    src = (REPO_ROOT / "templates" / "app.js").read_text(encoding="utf-8")
+    block = re.search(r"const EVENT_KINDS = \{(.*?)\n\};", src, re.S).group(1)
+    families = dict(re.findall(r"^\s{4}(\w+): \{ course: (true|false),", block, re.M))
+    assert tuple(families) == EVENT_KINDS
+    assert {kind for kind, course in families.items() if course == "true"} == {
+        "start", "finish", "lap", "split", "merge", "token"}
+
+
 @pytest.mark.parametrize(("kind", "label", "icon"), [
     ("medical", "Medical", "hospital"),
     ("token", "Token", "ticket"),
@@ -606,7 +615,8 @@ def test_runtime_kinds_match_the_schema():
 def test_runtime_kind_has_its_name_and_glyph(kind, label, icon):
     src = (REPO_ROOT / "templates" / "app.js").read_text(encoding="utf-8")
     assert re.search(
-        rf'// mdi:{icon}\n {{4}}{kind}: {{ label: "{label}", path: "M[^"]+" }},', src)
+        rf'// mdi:{icon}\n {{4}}{kind}: {{ course: (true|false), label: "{label}", '
+        r'path: "M[^"]+" },', src)
 
 
 EXAMPLE = Path(__file__).parents[2] / "configs" / "example" / "example-event.osm"

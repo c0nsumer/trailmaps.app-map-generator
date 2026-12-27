@@ -301,6 +301,50 @@ scenario("awkward names", async () => {
   return r;
 });
 
+// Course markers and event markers: the type line, the two type-label
+// searches, the row for each family, and same-named points of two kinds.
+scenario("marker families", async () => {
+  const { context, page } = await open({ addPoints: [
+    point(-83.1825, 42.8018, { name: "Coin", kind: "token" }),
+    point(-83.1826, 42.8019, { name: "Feed", kind: "aid" }),
+    point(-83.1827, 42.8020, { name: "Odd", kind: "banana" }),
+    point(-83.1828, 42.8021, { name: "Twin", kind: "lap" }),
+    point(-83.1829, 42.8022, { name: "Twin", kind: "info" }),
+  ] });
+  const rows = async (text) => {
+    await search(page, text);
+    return page.evaluate(() => [...document.querySelectorAll(".finder-row-poi")].map((row) => ({
+      name: row.querySelector(".finder-row-name").textContent,
+      meta: row.querySelector(".finder-row-meta").textContent,
+      uid: row.dataset.poiUid,
+      members: row.dataset.poiUid.startsWith("poi:")
+        ? poiIndex.filter((p) => p.uid === row.dataset.poiUid).map((p) => [p.name, p.kind])
+        : poiRefMembers(row.dataset.poiUid).map((p) => [p.name, p.kind]),
+    })));
+  };
+  const r = { all: await rows(""), course: await rows("course marker"),
+    event: await rows("event marker") };
+  // The course row, picked and then opened again from its own link.
+  await rows("course marker");
+  await page.locator(".finder-row-poi-group").first().click();
+  await page.waitForFunction(() => _highlightedPois.length > 0);
+  const picked = () => page.evaluate(() => ({
+    names: _highlightedPois.map((p) => p.name).sort(),
+    chip: document.getElementById("highlight-chip").textContent,
+  }));
+  r.pickedCourse = await picked();
+  const ref = await page.evaluate(() => _poiHighlightRef);
+  await page.evaluate(() => clearPoiHighlight());
+  await page.evaluate((h) => highlightPoiByRef(h), ref);
+  r.reopenedCourse = await picked();
+  // A link made when every event point was one category.
+  r.oldCategory = await page.evaluate(() => [
+    poiRefMembers("category:event").length,
+    poiIndex.filter((p) => p.type === "event").length]);
+  await context.close();
+  return { families: r };
+});
+
 const zone = (west, south, east, north, props) => ({
   type: "Feature",
   geometry: { type: "Polygon", coordinates: [[

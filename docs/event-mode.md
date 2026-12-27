@@ -222,26 +222,31 @@ point's `colour=` follows the same rule as a zone's or line's
 [`colour=`](#zones-and-lines). Points listed in `event_mode.pois` have no color
 of their own.
 
-The fifteen kinds. The name is what Search knows the kind by. The icon is the
+The fifteen kinds are in two families. A course marker stands for the course as
+it is laid out at the event. Every other kind is an event marker. So is a point
+with an unknown kind, or no kind. The family changes only what Search calls the
+point, not how it draws.
+
+In the table below, the name is what Search knows the kind by. The icon is the
 kind's glyph, from [Material Design Icons](https://pictogrammers.com/library/mdi/):
 
-| Kind | Draws as | Name | Icon |
-|---|---|---|---|
-| `start` | icon chip | "Start" | `flag-variant` |
-| `finish` | icon chip | "Finish" | `flag-checkered` |
-| `aid` | icon chip | "Aid Station" | `food-apple` |
-| `water` | icon chip | "Water" | `water` |
-| `toilet` | icon chip | "Toilets" | `human-male-female` |
-| `medical` | icon chip | "Medical" | `hospital` |
-| `parking` | icon chip | "Parking" | `parking` |
-| `location` | name label | "Location" | `map-marker` |
-| `token` | icon chip | "Token" | `ticket` |
-| `food` | icon chip | "Food" | `food` |
-| `info` | icon chip | "Info" | `information` |
-| `lap` | icon chip | "Lap" | `repeat-variant` |
-| `neutral_support` | icon chip | "Neutral Support" | `tools` |
-| `split` | icon chip | "Course Split" | `call-split` |
-| `merge` | icon chip | "Course Merge" | `call-merge` |
+| Kind | Family | Draws as | Name | Icon |
+|---|---|---|---|---|
+| `start` | course marker | icon chip | "Start" | `flag-variant` |
+| `finish` | course marker | icon chip | "Finish" | `flag-checkered` |
+| `aid` | event marker | icon chip | "Aid Station" | `food-apple` |
+| `water` | event marker | icon chip | "Water" | `water` |
+| `toilet` | event marker | icon chip | "Toilets" | `human-male-female` |
+| `medical` | event marker | icon chip | "Medical" | `hospital` |
+| `parking` | event marker | icon chip | "Parking" | `parking` |
+| `location` | event marker | name label | "Location" | `map-marker` |
+| `token` | course marker | icon chip | "Token" | `ticket` |
+| `food` | event marker | icon chip | "Food" | `food` |
+| `info` | event marker | icon chip | "Info" | `information` |
+| `lap` | course marker | icon chip | "Lap" | `repeat-variant` |
+| `neutral_support` | event marker | icon chip | "Neutral Support" | `tools` |
+| `split` | course marker | icon chip | "Course Split" | `call-split` |
+| `merge` | course marker | icon chip | "Course Merge" | `call-merge` |
 
 A point with an unknown kind, or no kind, gets `flag`. `water` and `toilet` share
 their glyphs with the map's drinking water and toilet markers. A `location` has
@@ -259,9 +264,15 @@ Points from the relation behave as [event POIs](#event-pois) do. A point with a
 has none. `directions=yes` adds the "Get Directions" link.
 Points show however far they are from a trail.
 
-Search finds a point by its name, its group's name, or its kind's name. So
-"marshals" finds every point in the Marshals group, and "aid" finds every aid
-station.
+Search finds a point by its name, its group's name, its kind's name, or its
+family's name. So "marshals" finds every point in the Marshals group, and "aid"
+finds every aid station. "course marker" finds every course marker, and "event
+marker" finds every event marker.
+
+A point's Search result states its family under its name. Points with the same
+name and the same kind share one result, with a count. "Course Markers" and
+"Event Markers" results can also stand for a whole family. Picking one highlights
+all of its points.
 
 ## Zones and lines
 

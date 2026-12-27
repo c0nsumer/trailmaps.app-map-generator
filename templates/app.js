@@ -3878,6 +3878,9 @@ const _poiTypeColumn = (field) => Object.fromEntries(
 const POI_MARKER_ARRAYS = _poiTypeColumn("markers");
 const POI_TYPE_FALLBACK_NAME = Object.freeze(_poiTypeColumn("fallbackName"));
 const POI_TYPE_META_LABEL = Object.freeze(_poiTypeColumn("metaLabel"));
+const COURSE_MARKER_LABEL = "course marker";
+const COURSE_CATEGORY = `${POI.EVENT}:course`;
+const EVENT_CATEGORY = `${POI.EVENT}:event`;
 let userLocation = null; // [lng, lat] from geolocate control
 let userAccuracy = null; // meters, of the fix userLocation came from
 // MapLibre GeolocateControl handle; assigned in init(). Hoisted to module
@@ -4232,7 +4235,7 @@ function applyPendingShareHighlight() {
                 highlightRating(h.key);
             }
         } else if (h.kind === "poi") {
-            // h.key is a Finder row descriptor (poi:/group:/refgroup:/category:).
+            // h.key is a Finder row descriptor (poi:/group:/refgroup:/kindgroup:/category:).
             // highlightPoiByRef resolves it against the live POI index and
             // re-creates the single / group / category highlight, or no-ops
             // if nothing matches.
@@ -4597,7 +4600,7 @@ function buildShareTitle() {
         const parsed = _parsePoiRef(_poiHighlightRef);
         const groupName = parsed
             ? (parsed.mode === "category"
-                ? (POI_TYPE_FALLBACK_NAME[parsed.type] || parsed.type)
+                ? poiCategoryName(parsed.category)
                 : parsed.name)
             : "";
         if (groupName) return `${baseTitle}: ${groupName} (× ${n})`;
@@ -10404,11 +10407,12 @@ function highlightPoiGroup(group) {
 //   { mode: "group",    type, name }: all POIs of a (type, name)
 //   { mode: "group",    type, name, chip }: trail markers of a name whose
 //                       map chip reads `chip` (a named post with a ref)
-//   { mode: "category", type }: all POIs of a type
+//   { mode: "group",    type, name, kind }: event points of a name and kind
+//   { mode: "category", category }: all POIs of a category (poiCategory)
 // or null if the ref is malformed. The `group:` form splits on the FIRST
 // colon after the prefix only, so a POI name containing ":" survives.
-// `refgroup:` percent-encodes the chip text, so its first colon is
-// always the separator before the name.
+// `refgroup:` percent-encodes the chip text, and `kindgroup:` the kind,
+// so their first colon is always the separator before the name.
 function _parsePoiRef(ref) {
     if (typeof ref !== "string" || !ref) return null;
     if (ref.startsWith("poi:")) {
@@ -10426,6 +10430,18 @@ function _parsePoiRef(ref) {
         }
         return { mode: "group", type: POI.TRAIL_MARKER, name: rest.slice(sep + 1), chip };
     }
+    if (ref.startsWith("kindgroup:")) {
+        const rest = ref.slice("kindgroup:".length);
+        const sep = rest.indexOf(":");
+        if (sep < 0) return null;
+        let kind;
+        try {
+            kind = decodeURIComponent(rest.slice(0, sep));
+        } catch (_) {
+            return null;
+        }
+        return { mode: "group", type: POI.EVENT, name: rest.slice(sep + 1), kind };
+    }
     if (ref.startsWith("group:")) {
         const rest = ref.slice("group:".length);
         const sep = rest.indexOf(":");
@@ -10433,9 +10449,9 @@ function _parsePoiRef(ref) {
         return { mode: "group", type: rest.slice(0, sep), name: rest.slice(sep + 1) };
     }
     if (ref.startsWith("category:")) {
-        const type = ref.slice("category:".length);
-        if (!type) return null;
-        return { mode: "category", type };
+        const category = ref.slice("category:".length);
+        if (!category) return null;
+        return { mode: "category", category };
     }
     return null;
 }
@@ -10452,9 +10468,13 @@ function poiRefMembers(ref) {
         members = poiIndex.filter((p) => p.uid === parsed.uid);
     } else if (parsed.mode === "group") {
         members = poiIndex.filter((p) => p.type === parsed.type && p.name === parsed.name
-            && (parsed.chip === undefined || trailMarkerIdentity(p) === parsed.chip));
+            && (parsed.chip === undefined || trailMarkerIdentity(p) === parsed.chip)
+            && (parsed.kind === undefined || p.kind === parsed.kind));
     } else { // category
-        members = poiIndex.filter((p) => p.type === parsed.type);
+        // A bare type still names all of it: links made before event
+        // points split into two categories say "category:event".
+        members = poiIndex.filter((p) => p.type === parsed.category
+            || poiCategory(p) === parsed.category);
     }
     return members.filter(_isPoiInSearchScope);
 }
@@ -10474,7 +10494,7 @@ function highlightPoiByRef(ref) {
     }
     const name = parsed.mode === "group"
         ? parsed.name
-        : POI_TYPE_FALLBACK_NAME[parsed.type] || parsed.type;
+        : poiCategoryName(parsed.category);
     if (members.length === 1) {
         // The set collapsed to one (data changed since the link was made,
         // or the category now has a lone member), highlight it as a
@@ -10485,7 +10505,7 @@ function highlightPoiByRef(ref) {
     highlightPoiGroup({
         isGroup: true,
         uid: ref,
-        type: parsed.type,
+        type: members[0].type,
         name,
         count: members.length,
         members,
@@ -10537,8 +10557,8 @@ let _highlightedPois = [];                       // module-scope state
 // Serializable descriptor of the *current* POI highlight, mirroring the
 // Finder row the rider tapped: a single POI's `poi:<type>:<lng>,<lat>`
 // uid, a name-group's `group:<type>:<name>` uid (`refgroup:<ref>:<name>`
-// for same-named trail markers that share a different ref), or a category row's
-// `category:<type>` uid. buildShareUrl() serializes this so a POI
+// for same-named trail markers that share a different ref, `kindgroup:<kind>:<name>`
+// for event points), or a category row's `category:<category>` uid. buildShareUrl() serializes this so a POI
 // highlight round-trips through a share link the way a route or rating does
 // via `highlight`. Set by highlightPoi / highlightPoiGroup, nulled by
 // clearPoiHighlight. The single-highlight invariant keeps this and `highlight` mutually exclusive: at most one is non-null.
@@ -12684,36 +12704,39 @@ function glyphSvg(path, attrs) {
 // What an event point is, from its `kind`: its glyph (an mdi icon, as in
 // POI_GLYPHS), and the label Search matches and a nameless point goes
 // by. The names and their order are validate_config.EVENT_KINDS (a test
-// holds the two together).
+// holds the two together). `course` marks the kinds that are the course
+// as it is laid out on the day, which Search lists apart from the rest.
+// A field, not a list of names elsewhere, so a new kind has to say which
+// it is.
 const EVENT_KINDS = {
     // mdi:flag-variant
-    start: { label: "Start", path: "M6,3A1,1 0 0,1 7,4V4.88C8.06,4.44 9.5,4 11,4C14,4 14,6 16,6C19,6 20,4 20,4V12C20,12 19,14 16,14C13,14 13,12 11,12C8,12 7,14 7,14V21H5V4A1,1 0 0,1 6,3Z" },
+    start: { course: true, label: "Start", path: "M6,3A1,1 0 0,1 7,4V4.88C8.06,4.44 9.5,4 11,4C14,4 14,6 16,6C19,6 20,4 20,4V12C20,12 19,14 16,14C13,14 13,12 11,12C8,12 7,14 7,14V21H5V4A1,1 0 0,1 6,3Z" },
     // mdi:flag-checkered
-    finish: { label: "Finish", path: "M14.4,6H20V16H13L12.6,14H7V21H5V4H14L14.4,6M14,14H16V12H18V10H16V8H14V10L13,8V6H11V8H9V6H7V8H9V10H7V12H9V10H11V12H13V10L14,12V14M11,10V8H13V10H11M14,10H16V12H14V10Z" },
+    finish: { course: true, label: "Finish", path: "M14.4,6H20V16H13L12.6,14H7V21H5V4H14L14.4,6M14,14H16V12H18V10H16V8H14V10L13,8V6H11V8H9V6H7V8H9V10H7V12H9V10H11V12H13V10L14,12V14M11,10V8H13V10H11M14,10H16V12H14V10Z" },
     // mdi:food-apple
-    aid: { label: "Aid Station", path: "M20,10C22,13 17,22 15,22C13,22 13,21 12,21C11,21 11,22 9,22C7,22 2,13 4,10C6,7 9,7 11,8V5C5.38,8.07 4.11,3.78 4.11,3.78C4.11,3.78 6.77,0.19 11,5V3H13V8C15,7 18,7 20,10Z" },
-    water: { label: "Water", path: POI_GLYPHS[POI.DRINKING_WATER].path },
-    toilet: { label: "Toilets", path: POI_GLYPHS[POI.TOILET].path },
+    aid: { course: false, label: "Aid Station", path: "M20,10C22,13 17,22 15,22C13,22 13,21 12,21C11,21 11,22 9,22C7,22 2,13 4,10C6,7 9,7 11,8V5C5.38,8.07 4.11,3.78 4.11,3.78C4.11,3.78 6.77,0.19 11,5V3H13V8C15,7 18,7 20,10Z" },
+    water: { course: false, label: "Water", path: POI_GLYPHS[POI.DRINKING_WATER].path },
+    toilet: { course: false, label: "Toilets", path: POI_GLYPHS[POI.TOILET].path },
     // mdi:hospital
-    medical: { label: "Medical", path: "M18 14H14V18H10V14H6V10H10V6H14V10H18" },
+    medical: { course: false, label: "Medical", path: "M18 14H14V18H10V14H6V10H10V6H14V10H18" },
     // mdi:parking
-    parking: { label: "Parking", path: "M13.2,11H10V7H13.2A2,2 0 0,1 15.2,9A2,2 0 0,1 13.2,11M13,3H6V21H10V15H13A6,6 0 0,0 19,9C19,5.68 16.31,3 13,3Z" },
+    parking: { course: false, label: "Parking", path: "M13.2,11H10V7H13.2A2,2 0 0,1 15.2,9A2,2 0 0,1 13.2,11M13,3H6V21H10V15H13A6,6 0 0,0 19,9C19,5.68 16.31,3 13,3Z" },
     // mdi:map-marker
-    location: { label: "Location", path: "M12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5M12,2A7,7 0 0,0 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9A7,7 0 0,0 12,2Z" },
+    location: { course: false, label: "Location", path: "M12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5M12,2A7,7 0 0,0 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9A7,7 0 0,0 12,2Z" },
     // mdi:ticket
-    token: { label: "Token", path: "M15.58,16.8L12,14.5L8.42,16.8L9.5,12.68L6.21,10L10.46,9.74L12,5.8L13.54,9.74L17.79,10L14.5,12.68M20,12C20,10.89 20.9,10 22,10V6C22,4.89 21.1,4 20,4H4A2,2 0 0,0 2,6V10C3.11,10 4,10.9 4,12A2,2 0 0,1 2,14V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V14A2,2 0 0,1 20,12Z" },
+    token: { course: true, label: "Token", path: "M15.58,16.8L12,14.5L8.42,16.8L9.5,12.68L6.21,10L10.46,9.74L12,5.8L13.54,9.74L17.79,10L14.5,12.68M20,12C20,10.89 20.9,10 22,10V6C22,4.89 21.1,4 20,4H4A2,2 0 0,0 2,6V10C3.11,10 4,10.9 4,12A2,2 0 0,1 2,14V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V14A2,2 0 0,1 20,12Z" },
     // mdi:food
-    food: { label: "Food", path: "M18.06 23H19.72C20.56 23 21.25 22.35 21.35 21.53L23 5.05H18V1H16.03V5.05H11.06L11.36 7.39C13.07 7.86 14.67 8.71 15.63 9.65C17.07 11.07 18.06 12.54 18.06 14.94V23M1 22V21H16.03V22C16.03 22.54 15.58 23 15 23H2C1.45 23 1 22.54 1 22M16.03 15C16.03 7 1 7 1 15H16.03M1 17H16V19H1V17Z" },
+    food: { course: false, label: "Food", path: "M18.06 23H19.72C20.56 23 21.25 22.35 21.35 21.53L23 5.05H18V1H16.03V5.05H11.06L11.36 7.39C13.07 7.86 14.67 8.71 15.63 9.65C17.07 11.07 18.06 12.54 18.06 14.94V23M1 22V21H16.03V22C16.03 22.54 15.58 23 15 23H2C1.45 23 1 22.54 1 22M16.03 15C16.03 7 1 7 1 15H16.03M1 17H16V19H1V17Z" },
     // mdi:information
-    info: { label: "Info", path: "M13,9H11V7H13M13,17H11V11H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z" },
+    info: { course: false, label: "Info", path: "M13,9H11V7H13M13,17H11V11H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z" },
     // mdi:repeat-variant
-    lap: { label: "Lap", path: "M6,5.75L10.25,10H7V16H13.5L15.5,18H7A2,2 0 0,1 5,16V10H1.75L6,5.75M18,18.25L13.75,14H17V8H10.5L8.5,6H17A2,2 0 0,1 19,8V14H22.25L18,18.25Z" },
+    lap: { course: true, label: "Lap", path: "M6,5.75L10.25,10H7V16H13.5L15.5,18H7A2,2 0 0,1 5,16V10H1.75L6,5.75M18,18.25L13.75,14H17V8H10.5L8.5,6H17A2,2 0 0,1 19,8V14H22.25L18,18.25Z" },
     // mdi:tools
-    neutral_support: { label: "Neutral Support", path: "M21.71 20.29L20.29 21.71A1 1 0 0 1 18.88 21.71L7 9.85A3.81 3.81 0 0 1 6 10A4 4 0 0 1 2.22 4.7L4.76 7.24L5.29 6.71L6.71 5.29L7.24 4.76L4.7 2.22A4 4 0 0 1 10 6A3.81 3.81 0 0 1 9.85 7L21.71 18.88A1 1 0 0 1 21.71 20.29M2.29 18.88A1 1 0 0 0 2.29 20.29L3.71 21.71A1 1 0 0 0 5.12 21.71L10.59 16.25L7.76 13.42M20 2L16 4V6L13.83 8.17L15.83 10.17L18 8H20L22 4Z" },
+    neutral_support: { course: false, label: "Neutral Support", path: "M21.71 20.29L20.29 21.71A1 1 0 0 1 18.88 21.71L7 9.85A3.81 3.81 0 0 1 6 10A4 4 0 0 1 2.22 4.7L4.76 7.24L5.29 6.71L6.71 5.29L7.24 4.76L4.7 2.22A4 4 0 0 1 10 6A3.81 3.81 0 0 1 9.85 7L21.71 18.88A1 1 0 0 1 21.71 20.29M2.29 18.88A1 1 0 0 0 2.29 20.29L3.71 21.71A1 1 0 0 0 5.12 21.71L10.59 16.25L7.76 13.42M20 2L16 4V6L13.83 8.17L15.83 10.17L18 8H20L22 4Z" },
     // mdi:call-split
-    split: { label: "Course Split", path: "M14,4L16.29,6.29L13.41,9.17L14.83,10.59L17.71,7.71L20,10V4M10,4H4V10L6.29,7.71L11,12.41V20H13V11.59L7.71,6.29" },
+    split: { course: true, label: "Course Split", path: "M14,4L16.29,6.29L13.41,9.17L14.83,10.59L17.71,7.71L20,10V4M10,4H4V10L6.29,7.71L11,12.41V20H13V11.59L7.71,6.29" },
     // mdi:call-merge
-    merge: { label: "Course Merge", path: "M17,20.41L18.41,19L15,15.59L13.59,17M7.5,8H11V13.59L5.59,19L7,20.41L13,14.41V8H16.5L12,3.5" },
+    merge: { course: true, label: "Course Merge", path: "M17,20.41L18.41,19L15,15.59L13.59,17M7.5,8H11V13.59L5.59,19L7,20.41L13,14.41V8H16.5L12,3.5" },
 };
 
 // The kind's entry, or null. Own keys only: a kind is text from a file,
@@ -12725,6 +12748,27 @@ function eventKind(kind) {
 // The kind's glyph, or the event flag for a point with no known kind.
 function eventKindGlyphSvg(kind, attrs) {
     return glyphSvg((eventKind(kind) || POI_GLYPHS[POI.EVENT]).path, attrs);
+}
+
+// The type a Search row states, and the one a typed type label matches.
+// Event points say which family they are; a point with no known kind is
+// an event marker.
+function poiMetaLabel(p) {
+    if (p.type === POI.EVENT && eventKind(p.kind)?.course) return COURSE_MARKER_LABEL;
+    return POI_TYPE_META_LABEL[p.type] || p.type;
+}
+
+// What a whole-category row stands for: a POI type, except that event
+// points are two categories, "event:course" and "event:event".
+function poiCategory(p) {
+    if (p.type !== POI.EVENT) return p.type;
+    return eventKind(p.kind)?.course ? COURSE_CATEGORY : EVENT_CATEGORY;
+}
+
+function poiCategoryName(category) {
+    if (category === COURSE_CATEGORY) return "Course Markers";
+    const type = category === EVENT_CATEGORY ? POI.EVENT : category;
+    return POI_TYPE_FALLBACK_NAME[type] || type;
 }
 
 // "" when the point has neither a name nor a kind; each surface then
@@ -14662,7 +14706,7 @@ function buildFinderList() {
     const inScopePois = finderPoisInScope();
     const matchedPois = !includePois ? []
         : (q ? inScopePois.filter((p) => {
-            const typeLabel = foldSearchText(POI_TYPE_META_LABEL[p.type]);
+            const typeLabel = foldSearchText(poiMetaLabel(p));
             // ref matches too: a named guidepost keeps its ref as the
             // on-map bubble label, so riders search by either. Known
             // cosmetic gap: a ref-matched row still displays only the
@@ -14764,9 +14808,11 @@ function groupPoisByName(pois) {
         // first): posts that share a name but carry different refs
         // ("Junction" A and B) are different signs on the ground, so
         // they stay separate rows. Only posts identical in both collapse.
+        // Event points also key on their kind, so a row's glyph and type
+        // line are true of every member.
         const key = JSON.stringify(p.type === POI.TRAIL_MARKER
             ? [p.type, p.name, trailMarkerIdentity(p)]
-            : [p.type, p.name]);
+            : [p.type, p.name, p.kind || ""]);
         if (!buckets.has(key)) buckets.set(key, []);
         buckets.get(key).push(p);
     }
@@ -14784,9 +14830,16 @@ function groupPoisByName(pois) {
             // reopen every same-named post (see _parsePoiRef).
             const identity = first.type === POI.TRAIL_MARKER && !first.synthesized
                 ? trailMarkerIdentity(first) : first.name;
-            const uid = identity === first.name
-                ? `group:${first.type}:${first.name}`
-                : `refgroup:${encodeURIComponent(identity)}:${first.name}`;
+            // An event point's set is named by kind and name, as the
+            // key above splits it.
+            let uid;
+            if (first.type === POI.EVENT) {
+                uid = `kindgroup:${encodeURIComponent(first.kind)}:${first.name}`;
+            } else if (identity === first.name) {
+                uid = `group:${first.type}:${first.name}`;
+            } else {
+                uid = `refgroup:${encodeURIComponent(identity)}:${first.name}`;
+            }
             out.push({
                 isGroup: true,
                 uid,
@@ -14829,26 +14882,25 @@ function groupPoisByName(pois) {
 function groupPoisForFinder(matchedPois, query) {
     const q = foldSearchText((query || "").trim());
 
-    const queryMatchesType = (type) => {
+    const queryMatchesType = (p) => {
         // No query means the rider just opened the search overlay
         // surface every type as its own category section so they
         // can highlight an entire type with one tap, no typing.
         if (!q) return true;
-        return foldSearchText(POI_TYPE_META_LABEL[type]).includes(q);
+        return foldSearchText(poiMetaLabel(p)).includes(q);
     };
 
     // Partition matched POIs by whether their type's label matches
     // the query. Type-matched POIs get the category-section
     // treatment below; everything else falls through to plain
     // name-based grouping at the end.
-    const categoryGroupTypes = new Set();
-    const byType = new Map();
+    const byCategory = new Map();
     const remaining = [];
     for (const p of matchedPois) {
-        if (queryMatchesType(p.type)) {
-            categoryGroupTypes.add(p.type);
-            if (!byType.has(p.type)) byType.set(p.type, []);
-            byType.get(p.type).push(p);
+        if (queryMatchesType(p)) {
+            const category = poiCategory(p);
+            if (!byCategory.has(category)) byCategory.set(category, []);
+            byCategory.get(category).push(p);
         } else {
             remaining.push(p);
         }
@@ -14857,16 +14909,12 @@ function groupPoisForFinder(matchedPois, query) {
     // Sort the type-matched categories by display name so result
     // order is stable across queries (Parking before Trailhead,
     // etc.).
-    const sortedTypes = Array.from(categoryGroupTypes).sort((a, b) => {
-        const na = POI_TYPE_FALLBACK_NAME[a] || a;
-        const nb = POI_TYPE_FALLBACK_NAME[b] || b;
-        return na.localeCompare(nb);
-    });
+    const sortedCategories = Array.from(byCategory.keys())
+        .sort((a, b) => poiCategoryName(a).localeCompare(poiCategoryName(b)));
 
     const out = [];
-    for (const type of sortedTypes) {
-        const members = byType.get(type);
-        if (!members || members.length === 0) continue;
+    for (const category of sortedCategories) {
+        const members = byCategory.get(category);
         // Build the per-(type, name) groups for this type using the
         // existing helper so duplicate names collapse normally.
         const namedGroups = groupPoisByName(members);
@@ -14885,12 +14933,11 @@ function groupPoisForFinder(matchedPois, query) {
             // "(× N)" row first, then the individual name-grouped
             // rows below it. The category row's count reads as
             // "all of them" to the rider.
-            const baseName = POI_TYPE_FALLBACK_NAME[type] || type;
             out.push({
                 isGroup: true,
-                uid: `category:${type}`,
-                type,
-                name: baseName,
+                uid: `category:${category}`,
+                type: members[0].type,
+                name: poiCategoryName(category),
                 count: members.length,
                 members,
             });
@@ -15249,7 +15296,7 @@ function makePoiRow(p) {
     // IS the aggregate signal.
     const meta = document.createElement("span");
     meta.className = "finder-row-meta";
-    const typeLabel = POI_TYPE_META_LABEL[p.type] || p.type;
+    const typeLabel = poiMetaLabel(members[0]);
     meta.textContent = p.isGroup
         ? `${typeLabel} (× ${p.count})`
         : typeLabel;
