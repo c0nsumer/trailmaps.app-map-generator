@@ -188,19 +188,26 @@ A point's `kind` picks how it draws. Every kind uses the event color
 the point's name, with its left edge on the point. Every other kind draws as an
 icon chip with the name under it, and each kind has its own glyph.
 
-The eleven kinds, each with the name Search knows it by:
+The eleven kinds. The name is what Search knows the kind by. The icon is the
+kind's glyph, from [Material Design Icons](https://pictogrammers.com/library/mdi/):
 
-- `start`: icon chip, "Start"
-- `finish`: icon chip, "Finish"
-- `aid`: icon chip, "Aid Station"
-- `water`: icon chip, "Water"
-- `toilet`: icon chip, "Toilets"
-- `first_aid`: icon chip, "First Aid"
-- `parking`: icon chip, "Parking"
-- `location`: name label, "Location"
-- `token`: icon chip, "Token"
-- `food`: icon chip, "Food"
-- `info`: icon chip, "Info"
+| Kind | Draws as | Name | Icon |
+|---|---|---|---|
+| `start` | icon chip | "Start" | `flag-variant` |
+| `finish` | icon chip | "Finish" | `flag-checkered` |
+| `aid` | icon chip | "Aid Station" | `food-apple` |
+| `water` | icon chip | "Water" | `water` |
+| `toilet` | icon chip | "Toilets" | `human-male-female` |
+| `first_aid` | icon chip | "First Aid" | `medical-bag` |
+| `parking` | icon chip | "Parking" | `parking` |
+| `location` | name label | "Location" | `map-marker` |
+| `token` | icon chip | "Token" | `ticket-confirmation` |
+| `food` | icon chip | "Food" | `food` |
+| `info` | icon chip | "Info" | `information` |
+
+A point with an unknown kind, or no kind, gets `flag`. `water` and `toilet` share
+their glyphs with the map's drinking water and toilet markers. A `location` has
+no chip on the map, so its glyph shows only in Search.
 
 `location` is a named spot and nothing more. The group's name says what it is for
 (eg: `kind=location` with `group=Marshals`). There is no config key for adding or
