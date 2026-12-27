@@ -1,7 +1,8 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <!-- Hand-made. Course -101 is a lollipop: the stem -21 out, the two-way loop
-     -22 and -23, the stem back. Way -22 is also named Stem, so only the way
-     the course is ridden keeps it from fusing with -21, on -102 as well.
+     -22 and -23, the stem back. Its node member is no part of the ride.
+     Way -22 is also named Stem, so only the way the course is ridden keeps
+     it from fusing with -21, on -102 as well.
      Course -103 has a gap between its two ways. -->
 <osm version='0.6' generator='JOSM' upload='never'>
   <node id='-1' lat='46.500' lon='-87.600' />
@@ -46,6 +47,7 @@
     <tag k='name' v='Gap North' />
   </way>
   <relation id='-101'>
+    <member type='node' ref='-1' role='start' />
     <member type='way' ref='-21' role='' />
     <member type='way' ref='-22' role='' />
     <member type='way' ref='-23' role='' />

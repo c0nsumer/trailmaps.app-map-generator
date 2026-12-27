@@ -473,6 +473,12 @@ def _rides(rel_id, member_ids, ways):
     return {rel_id: rides(walk(member_ids, ways))}
 
 
+def _cuts(segs):
+    """Each segment's ways, coords and rides: a direction means nothing
+    without the coords it is relative to."""
+    return [(s["way_ids"], s["coords"], s["rides"]) for s in segs]
+
+
 def test_no_rides_leaves_the_fusion_as_it_was():
     ways = {1: _way((0, 0), (1, 0), name="T"), 2: _way((1, 0), (2, 0), name="T")}
     lookup = {1: {7}, 2: {7}}
@@ -484,17 +490,20 @@ def test_a_run_ridden_once_fuses_and_says_how():
     ways = {1: _way((0, 0), (1, 0), name="T"), 2: _way((1, 0), (2, 0), name="T")}
     [seg] = merge_consecutive_ways(ways, {1: {7}, 2: {7}}, rides=_rides(7, [1, 2], ways))
     assert seg["way_ids"] == [1, 2] and seg["rides"] == {7: [[0, 1, 1]]}
+    assert seg["coords"] == [[0, 0], [1, 0], [2, 0]]
 
 
 def test_a_run_ridden_backward_says_so():
     ways = {1: _way((0, 0), (1, 0), name="T"), 2: _way((1, 0), (2, 0), name="T")}
     [seg] = merge_consecutive_ways(ways, {1: {7}, 2: {7}}, rides=_rides(7, [2, 1], ways))
+    assert seg["coords"] == [[0, 0], [1, 0], [2, 0]]
     assert seg["rides"] == {7: [[0, 1, -1]]}
 
 
 def test_an_out_and_back_run_lists_both_passes():
     ways = {1: _way((0, 0), (1, 0), name="T"), 2: _way((1, 0), (2, 0), name="T")}
     [seg] = merge_consecutive_ways(ways, {1: {7}, 2: {7}}, rides=_rides(7, [1, 2, 2, 1], ways))
+    assert seg["coords"] == [[0, 0], [1, 0], [2, 0]]
     assert seg["rides"] == {7: [[0, 1, 1], [2, 3, -1]]}
 
 
@@ -505,17 +514,37 @@ def test_a_stem_ridden_twice_does_not_fuse_with_a_loop_ridden_once():
             3: _way((2, 1), (1, 0), name="T")}
     segs = merge_consecutive_ways(
         ways, {w: {7} for w in ways}, rides=_rides(7, [1, 2, 3, 1], ways))
-    by_ways = {tuple(s["way_ids"]): s["rides"][7] for s in segs}
-    assert by_ways == {(1,): [[0, 0, 1], [3, 3, -1]], (2, 3): [[1, 2, 1]]}
+    assert _cuts(segs) == [
+        ([1], [[0, 0], [1, 0]], {7: [[0, 0, 1], [3, 3, -1]]}),
+        ([2, 3], [[1, 0], [2, 1], [1, 0]], {7: [[1, 2, 1]]})]
 
 
-def test_ways_not_ridden_consecutively_on_every_pass_stay_apart():
+def test_ways_with_unequal_passes_stay_apart():
     # Pass 1 rides 1 then 2. The second pass rides 2 and leaves by way 3.
     ways = {1: _way((0, 0), (1, 0), name="T"), 2: _way((1, 0), (2, 0), name="T"),
             3: _way((1, 0), (1, 1), name="U"), 4: _way((2, 0), (1, 1), name="U")}
     segs = merge_consecutive_ways(
         ways, {w: {7} for w in ways}, rides=_rides(7, [1, 2, 4, 3, 2], ways))
-    assert [1, 2] not in [s["way_ids"] for s in segs]
+    assert _cuts(segs) == [
+        ([1], [[0, 0], [1, 0]], {7: [[0, 0, 1]]}),
+        ([2], [[1, 0], [2, 0]], {7: [[1, 1, 1], [4, 4, 1]]}),
+        ([3, 4], [[1, 0], [1, 1], [2, 0]], {7: [[2, 3, -1]]})]
+
+
+def test_ways_not_ridden_consecutively_on_every_pass_stay_apart():
+    # Ways 1 and 2 are a ring, 3 a bypass between its two nodes. Both ring
+    # ways have two passes, all along their coords, but the bypass comes
+    # between them the second time: 1, 2, then 3, 2, 1. Only the positions
+    # tell them apart.
+    ways = {1: _way((0, 0), (1, 1), (2, 0), name="T"),
+            2: _way((2, 0), (1, -1), (0, 0), name="T"),
+            3: _way((0, 0), (2, 0), name="U")}
+    segs = merge_consecutive_ways(
+        ways, {w: {7} for w in ways}, rides=_rides(7, [1, 2, 3, 2, 1], ways))
+    assert _cuts(segs) == [
+        ([1], [[0, 0], [1, 1], [2, 0]], {7: [[0, 0, 1], [4, 4, 1]]}),
+        ([2], [[2, 0], [1, -1], [0, 0]], {7: [[1, 1, 1], [3, 3, 1]]}),
+        ([3], [[0, 0], [2, 0]], {7: [[2, 2, 1]]})]
 
 
 def test_a_sharing_route_is_cut_where_the_directed_route_is():
@@ -524,21 +553,52 @@ def test_a_sharing_route_is_cut_where_the_directed_route_is():
     lookup = {1: {7, 8}, 2: {7, 8}, 3: {7}, 4: {7}}
     rides = _rides(7, [1, 2, 4, 3, 2], ways)
     mine = merge_consecutive_ways({1: ways[1], 2: ways[2]}, lookup, rides=rides)
-    assert sorted(s["way_ids"] for s in mine) == [[1], [2]]
-    assert all(8 not in s.get("rides", {}) for s in mine)
+    # Route 8 has no entry: it is not directed
+    assert _cuts(mine) == [
+        ([1], [[0, 0], [1, 0]], {7: [[0, 0, 1]]}),
+        ([2], [[1, 0], [2, 0]], {7: [[1, 1, 1], [4, 4, 1]]})]
 
 
 def test_two_directed_routes_riding_a_way_opposite_ways_each_say_so():
     ways = {1: _way((0, 0), (1, 0), name="T")}
     rides = {**_rides(7, [1], ways), 8: {1: [(0, -1)]}}
     [seg] = merge_consecutive_ways(ways, {1: {7, 8}}, rides=rides)
+    assert seg["coords"] == [[0, 0], [1, 0]]
     assert seg["rides"] == {7: [[0, 0, 1]], 8: [[0, 0, -1]]}
+
+
+def test_two_directed_routes_fuse_and_cut_the_shared_ways_alike():
+    # Route 7 rides 1, 2, 3 straight through; way 2 is drawn against it. Route
+    # 8 rides 2 and 1 the other way, then returns over 4 to ride 3. So 1 and 2
+    # fuse for both, and only route 8 cuts between 2 and 3.
+    ways = {1: _way((0, 0), (1, 0), name="T"), 2: _way((2, 0), (1, 0), name="T"),
+            3: _way((2, 0), (3, 0), name="T"), 4: _way((0, 0), (1, 1), (2, 0), name="T")}
+    by_route = {7: {w: ways[w] for w in (1, 2, 3)}, 8: ways}
+    lookup = {1: {7, 8}, 2: {7, 8}, 3: {7, 8}, 4: {8}}
+    rides = {**_rides(7, [1, 2, 3], ways), **_rides(8, [2, 1, 4, 3], ways)}
+
+    fused = ([1, 2], [[0, 0], [1, 0], [2, 0]], {7: [[0, 1, 1]], 8: [[0, 1, -1]]})
+    third = ([3], [[2, 0], [3, 0]], {7: [[2, 2, 1]], 8: [[3, 3, 1]]})
+    bypass = ([4], [[0, 0], [1, 1], [2, 0]], {8: [[2, 2, 1]]})
+    assert _cuts(merge_consecutive_ways(by_route[7], lookup, rides=rides)) == [fused, third]
+    assert _cuts(merge_consecutive_ways(ways, lookup, rides=rides)) == [fused, third, bypass]
+
+    rels = {7: {"name": "A", "colour": None}, 8: {"name": "B", "colour": None}}
+    out = build_geojson(rels, by_route, lookup, rides=rides)
+    # Each route's features carry its own ride, over the same coords
+    assert [(f["properties"]["route_id"], f["properties"]["way_ids"],
+             f["geometry"]["coordinates"], f["properties"]["ride"])
+            for f in out["features"]] == [
+        (rid, way_ids, coords, by_rel[rid])
+        for rid, segs in ((7, [fused, third]), (8, [fused, third, bypass]))
+        for way_ids, coords, by_rel in segs]
 
 
 def test_build_geojson_writes_ride_only_on_the_directed_route():
     ways = {1: _way((0, 0), (1, 0), name="T")}
     rels = {7: {"name": "Course", "colour": None}, 8: {"name": "Loop", "colour": None}}
     out = build_geojson(rels, {7: ways, 8: ways}, {1: {7, 8}}, rides=_rides(7, [1], ways))
+    assert [f["geometry"]["coordinates"] for f in out["features"]] == [[[0, 0], [1, 0]]] * 2
     by_route = {f["properties"]["route_id"]: f["properties"] for f in out["features"]}
     assert by_route[7]["ride"] == [[0, 0, 1]] and "ride" not in by_route[8]
 
@@ -565,6 +625,7 @@ def test_a_run_grown_backward_from_its_lowest_way_id_covers_every_member():
             3: _way((1, 0), (0, 0), name="T")}
     [seg] = merge_consecutive_ways(
         ways, {w: {7} for w in ways}, rides=_rides(7, [3, 2, 1, 1, 2, 3], ways))
+    assert seg["coords"] == [[0, 0], [1, 0], [2, 0], [3, 0]]
     assert seg["way_ids"] == [3, 2, 1] and seg["rides"] == {7: [[0, 2, 1], [3, 5, -1]]}
 
 
@@ -573,6 +634,7 @@ def test_a_ring_ridden_in_laps_is_one_run_opened_where_the_laps_start():
             2: _way((0, 2), (-1, 1), (0, 0), name="Ring")}
     [seg] = merge_consecutive_ways(
         ways, {1: {7}, 2: {7}}, rides=_rides(7, [2, 1, 2, 1], ways))
+    assert seg["coords"] == [[0, 2], [-1, 1], [0, 0], [1, 1], [0, 2]]
     assert seg["way_ids"] == [2, 1] and seg["rides"] == {7: [[0, 1, 1], [2, 3, 1]]}
 
 
@@ -582,11 +644,13 @@ def test_a_crossing_fuses_the_ways_ridden_in_turn_not_the_lowest_ids():
             3: _way((0, 0), (1, 0), name="T"), 4: _way((1, 0), (0, -1), (0, 0), name="T")}
     segs = merge_consecutive_ways(
         ways, {w: {7} for w in ways}, rides=_rides(7, [1, 3, 4, 2], ways))
-    assert [(s["way_ids"], s["rides"][7]) for s in segs] == [([1, 3, 4, 2], [[0, 3, 1]])]
+    assert _cuts(segs) == [
+        ([1, 3, 4, 2], [[-1, 0], [0, 0], [1, 0], [0, -1], [0, 0], [0, 1]], {7: [[0, 3, 1]]})]
 
 
 def test_a_ride_does_not_fuse_oneway_ways_that_disagree_on_direction():
     ways = {1: _way((0, 0), (1, 0), oneway="yes"), 2: _way((2, 0), (1, 0), oneway="yes")}
     segs = merge_consecutive_ways(ways, {1: {7}, 2: {7}}, rides=_rides(7, [1, 2], ways))
-    assert [(s["way_ids"], s["rides"][7]) for s in segs] == [
-        ([1], [[0, 0, 1]]), ([2], [[1, 1, -1]])]
+    assert _cuts(segs) == [
+        ([1], [[0, 0], [1, 0]], {7: [[0, 0, 1]]}),
+        ([2], [[2, 0], [1, 0]], {7: [[1, 1, -1]]})]

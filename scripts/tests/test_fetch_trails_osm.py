@@ -246,6 +246,27 @@ def _of(geojson, rid):
     return [f for f in geojson["features"] if f["properties"]["route_id"] == rid]
 
 
+def _rides(geojson, rid):
+    """``{way_ids: (coordinates, ride)}`` of a directed route's features.
+
+    Keyed on the ways, since two ways of the fixture share a name, and with
+    the coordinates, since a ride's direction is relative to them.
+    """
+    return {tuple(f["properties"]["way_ids"]):
+            (f["geometry"]["coordinates"], f["properties"]["ride"])
+            for f in _of(geojson, rid)}
+
+
+STEM = [[-87.6, 46.5], [-87.6, 46.502]]
+LOOP_OUT = [[-87.6, 46.502], [-87.598, 46.503], [-87.6, 46.504]]
+LOOP_BACK = [[-87.6, 46.504], [-87.602, 46.503], [-87.6, 46.502]]
+COURSE_RIDES = {
+    (-21,): (STEM, [[0, 0, 1], [3, 3, -1]]),
+    (-22,): (LOOP_OUT, [[1, 1, 1]]),
+    (-23,): (LOOP_BACK, [[2, 2, 1]]),
+}
+
+
 def _assert_not_directed(geojson, rid):
     features = _of(geojson, rid)
     assert features and all("ride" not in f["properties"] for f in features)
@@ -282,7 +303,8 @@ def _directed_overpass(drop_member=None):
             if f"relation({rid})" not in text:
                 continue
             elements.append({"type": "relation", "id": rid})
-            for wid in dict.fromkeys(m["ref"] for m in rel["members"]):
+            # Overpass answers with the ways by id, not in member order
+            for wid in sorted({m["ref"] for m in rel["members"] if m["type"] == "way"}):
                 elements.append({
                     "type": "way", "id": wid, "tags": ways[wid]["tags"],
                     "geometry": [{"lon": nodes[n][0], "lat": nodes[n][1]}
@@ -293,10 +315,8 @@ def _directed_overpass(drop_member=None):
 
 
 def test_a_directed_route_gets_ride_and_the_flag(directed):
-    course = _of(directed, -101)
-    assert all("ride" in f["properties"] for f in course)
-    stem = next(f for f in course if f["properties"]["trail_name"] == "Stem")
-    assert [r[2] for r in stem["properties"]["ride"]] == [1, -1]
+    # The relation's node member takes no position in the riding order
+    assert _rides(directed, -101) == COURSE_RIDES
     assert directed["metadata"]["routes"]["-101"]["directed"] is True
     # Build bookkeeping (the color modes) stays out of the shipped file
     assert set(directed["metadata"]) == {"routes", "super_relation_expansions", "data_timestamp"}
@@ -375,7 +395,12 @@ def test_overpass_directed_routes_match_the_file(tmp_path, monkeypatch, directed
 
     monkeypatch.setattr(module, "overpass_query", _directed_overpass())
     via_api, _log = _fetch_directed(tmp_path, osm_file=None)
-    assert via_api["features"] == directed["features"]
+
+    # Features follow the order the ways arrive in, which differs by source
+    def by_ways(geojson):
+        return sorted(geojson["features"], key=lambda f: (
+            f["properties"]["route_id"], f["properties"]["way_ids"]))
+    assert by_ways(via_api) == by_ways(directed)
     assert via_api["metadata"]["routes"] == directed["metadata"]["routes"]
 
 
@@ -402,8 +427,9 @@ def test_a_course_that_fits_both_directions_stays_directed_with_a_warning(tmp_pa
         <tag k='oneway' v='yes' />
       </relation></osm>"""), encoding="utf-8")
     geojson, log = _fetch_directed(tmp_path, relations=[-101, -104], osm_file=str(osm))
-    ring = _of(geojson, -104)
-    assert ring and all("ride" in f["properties"] for f in ring)
+    # Along way -23, as the warning says
+    assert _rides(geojson, -104) == {
+        (-23,): (LOOP_BACK, [[0, 0, 1]]), (-22,): (LOOP_OUT, [[1, 1, 1]])}
     assert geojson["metadata"]["routes"]["-104"]["directed"] is True
     assert ("Ring (-104) is tagged oneway=yes but its members fit both directions; "
             "it is drawn in the direction of way -23. "
@@ -430,12 +456,15 @@ def test_the_children_of_a_super_relation_are_directed_one_by_one(tmp_path):
     osm = _super_osm(tmp_path)
     geojson, _log = _fetch_directed(tmp_path, relations=[-200], osm_file=osm)
     assert geojson["metadata"]["routes"]["-101"]["directed"] is True
+    assert _rides(geojson, -101) == COURSE_RIDES
     _assert_not_directed(geojson, -102)
 
     # The parent's color mode reaches the child here as it does at injection
-    geojson, _log = _fetch_directed(tmp_path, relations=[-200], osm_file=osm,
-                                    color_by_difficulty=[-200])
+    geojson, log = _fetch_directed(tmp_path, relations=[-200], osm_file=osm,
+                                   color_by_difficulty=[-200])
     _assert_not_directed(geojson, -101)
+    assert ("Course (-101) is tagged oneway=yes but is drawn in difficulty mode; "
+            "drawn without course direction") in log
 
 
 def test_a_map_without_a_tagged_relation_writes_nothing_new(tmp_path):
