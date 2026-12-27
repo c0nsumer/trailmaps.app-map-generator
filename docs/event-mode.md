@@ -100,7 +100,7 @@ python scripts/serve.py build/example-event
 ```
 
 The `no_preride` dash is `pattern: [2, 1]`, `cap: butt`, and
-`colors: [black, red]`. The `no_preride` route keeps its direction arrows and
+`colors: [black, red]`. The `no_preride` route keeps direction arrows and
 trail labels, and its row in the [routes panel](#routes-panel-in-event-mode) shows the dash. To
 restyle it, set `event_mode.no_preride_style`. It takes `pattern`, `cap`, and
 `colors`, and any of the three you leave out keeps its default. A
@@ -108,9 +108,10 @@ restyle it, set `event_mode.no_preride_style`. It takes `pattern`, `cap`, and
 own colors, so a `colour=` tag on a `no_preride` route is not used.
 
 If a course is tagged `oneway=yes`, it is ridden in the order of its members, and
-arrows in the course's color show the direction on its lane. The same tag works
-on a `no_preride` route, but its arrows take the first dash color (black by
-default), so they look like a trail's one-way arrows. See
+selecting the course shows that direction with arrows on its lane. The same tag
+works on a `no_preride` route. With nothing selected, a stretch shows arrows only
+where the featured routes on it agree (see [Direction arrows](#direction-arrows)).
+See
 [Directed routes](osm-mapping.md#directed-routes) for how to order the members
 and what the build's warnings mean. In the example, both courses are directed,
 and the Long Course rides Short Cut down and back.
@@ -575,8 +576,9 @@ event_mode:
 Effect:
 
 - Every inline `event_mode.routes[i]` has its features stamped with
-  `oneway: "yes"`. The existing direction-arrow renderer then draws arrows
-  along the route in its digitized direction.
+  `oneway: "yes"`. This makes it a
+  [directed route](osm-mapping.md#directed-routes), ridden in its digitized
+  direction.
 - Unless the config sets `forced_visible`, `direction_arrows` is forced on by
   default. That hides the rider's arrow-toggle row, so riders can't disable
   event-route arrows. If `forced_visible` is set without `direction_arrows`,
@@ -599,9 +601,8 @@ arrows point the wrong way, reverse the coord array. A tool like geojson.io's
 
 For per-route control (eg: one inline route is one-way, another is two-way),
 set `oneway` on each one-way entry and leave `direction_arrows` out.
-`direction_arrows: true` gives arrows to every inline route that has no
-`oneway` of its own. Without it, one-way trails and
-[directed routes](osm-mapping.md#directed-routes) in the background network keep
+`direction_arrows: true` gives a direction to every inline route that has no
+`oneway` of its own. Without it, one-way trails in the background network keep
 their arrows. If `forced_visible` is set without `direction_arrows` (eg:
 `forced_visible: []`), the rider can also turn arrows off.
 
@@ -625,9 +626,16 @@ covers the IDs in `event_mode.featured` and an event relation's `course` and
 `no_preride` routes. Arrows render on ways tagged `oneway=yes` /
 `oneway=-1` / `oneway=reversible` per the standard rules, and `oneway:bicycle`
 wins over `oneway` where a way has both. A featured relation that is itself tagged
-`oneway=yes` also gets arrows in its own color, along the order it is ridden (see
-[Directed routes](osm-mapping.md#directed-routes)). `direction_arrows: true`
-doesn't add arrows to a relation or a way without these tags. On these maps it still does its other two
+`oneway=yes` is also directed, along the order it is ridden (see
+[Directed routes](osm-mapping.md#directed-routes)).
+
+An arrow means "ride this way", and all arrows look the same. With nothing
+selected, only featured routes count. A stretch shows arrows only where they
+agree on one direction. A tagged one-way way keeps its own arrows, whatever
+rides it. Selecting a route shows its direction on its own lane. On a directed
+route's out-and-back stretch, the arrows alternate both ways.
+
+`direction_arrows: true` doesn't add arrows to a relation or a way without these tags. On these maps it still does its other two
 jobs: it strips the arrows from the background routes, and it keeps the rider
 from turning arrows off.
 

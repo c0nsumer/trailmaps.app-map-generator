@@ -156,13 +156,17 @@ order of its way members. This works on any map, and for the `course` and
 when the route itself has a set direction (eg: a race course, or a loop signed
 for one direction).
 
-The map draws arrows in the route's color on that route's lane. They say how
-this route is ridden. They do not say that the trail is one-way, and the tap
+An arrow means "ride this way". With nothing selected, a stretch of trail shows
+arrows only where everything drawn there agrees on one direction. Selecting a
+route shows its direction on its own lane. See
+[Direction arrows](configuration.md#direction-arrows) for the full rules.
+
+A directed route's arrows say how this route is ridden. They do not say that the
+trail is one-way, and the tap
 popup shows "One-way" only where the way itself is tagged. If the trail is
 one-way for everyone, tag the way too (see
-[Direction (one-way trails)](#direction-one-way-trails)). Where a directed route
-follows a one-way trail in the trail's own direction, the trail's neutral arrows
-stand for both.
+[Direction (one-way trails)](#direction-one-way-trails)). A tagged one-way trail
+always shows its own arrows with nothing selected.
 
 To make a route directed:
 
@@ -172,7 +176,9 @@ To make a route directed:
    the way there.
 3. If the route rides a way more than once, list the way once for each time. For
    an out-and-back, that is once going out and once coming back. The route still
-   has one lane there, and its arrowheads alternate between the two directions.
+   has one lane there. With the route selected, its arrowheads there alternate
+   between the two directions. With nothing selected, a two-way trail shows no
+   arrows there.
 
 The direction each way was drawn in doesn't matter, because the build works out
 the riding direction from how the ways connect. Member roles (eg: `forward`) are

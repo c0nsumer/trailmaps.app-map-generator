@@ -273,7 +273,7 @@ See [Direction arrows](#direction-arrows) for the full model.
 
 The bottom-right routes panel (the map's key) has no config knob for its boot state. Set `route_key: false` to remove the key. See [Routes panel](#routes-panel) below.
 
-Routes that share a path are drawn as parallel lanes. This has no config key. Every map ships maplibre-gl-lanes. The browser orders and draws the lanes at load time, with crossing-minimized lane order and curved junctions. Route-name labels and the highlights ride the lanes. Direction arrows are drawn on the lanes. Where a trail is one-way, neighboring lanes share one row of neutral arrows, because one-way is a fact about the trail and not about one route. A [directed route](osm-mapping.md#directed-routes) has arrows in its own color on its own lane. The lanes need WebGL2, as MapLibre GL JS itself does. On a device without WebGL2, the page says that the map cannot start there. See [Troubleshooting](troubleshooting.md#the-page-says-the-map-has-not-started).
+Routes that share a path are drawn as parallel lanes. This has no config key. Every map ships maplibre-gl-lanes. The browser orders and draws the lanes at load time, with crossing-minimized lane order and curved junctions. Route-name labels and the highlights ride the lanes. Direction arrows are drawn on the lanes. With nothing selected, neighboring lanes share one row of arrows. A selected route has its arrows on its own lane. See [Direction arrows](#direction-arrows). The lanes need WebGL2, as MapLibre GL JS itself does. On a device without WebGL2, the page says that the map cannot start there. See [Troubleshooting](troubleshooting.md#the-page-says-the-map-has-not-started).
 
 ### Marker and accent colors
 
@@ -440,9 +440,16 @@ custom_routes:
   property here. Individual named segments of the custom route then show up
   in the trail finder. If omitted, features pass through with no per-segment
   trail name.
-- **`oneway`** is optional: `"yes"` renders direction arrows along the
-  GeoJSON's digitized direction and `"-1"` renders them reversed. Omit it for
-  a route with no directional arrows. Direction schedules attach to OSM
+- **`oneway`** is optional: `"yes"` directs the route along the
+  GeoJSON's digitized direction and `"-1"` reverses it. A custom route with
+  `oneway` is a [directed route](osm-mapping.md#directed-routes), so its
+  arrows show only where the [direction arrow rules](#direction-arrows) allow.
+  Omit it for a route with no set direction. If the route is
+  [drawn by rating](#color-modes), it has no lane of its own and gets no
+  route arrows. Its `oneway` then counts as a one-way tag on its line, so
+  arrows show where no mapped way runs under it. On an event map without
+  `event_mode.direction_arrows`, the same applies to a custom route that is
+  not featured. Direction schedules attach to OSM
   relation IDs, so custom routes cannot use `"reversible"`; the build fails if
   one does.
 
@@ -814,16 +821,29 @@ mode through a fan-out is not reported.
 The map draws direction-of-travel arrows for two reasons:
 
 - The trail is one-way: its way is tagged `oneway:bicycle=*` or `oneway=*` in
-  OpenStreetMap. These arrows are a neutral color.
-- The route has a set direction: its relation is tagged `oneway=yes`. These arrows
-  are in the route's own color, on that route's lane.
+  OpenStreetMap.
+- The route has a set direction: its relation is tagged `oneway=yes`.
+
+An arrow means "ride this way". All arrows look the same, so their color and
+outline carry no meaning.
+
+With nothing selected, a stretch of trail shows arrows only where everything
+drawn there agrees on one direction. A tagged one-way trail always shows its
+arrows. On a two-way trail, a stretch shows none where routes disagree, or where
+a directed route rides it both ways. A route with no set direction counts as
+going both ways there. On an event map, only featured routes count.
+
+Selecting a route shows that route's direction on its own lane. On a directed
+route's out-and-back stretch, the arrows point both ways, alternating. A route
+with no set direction shows arrows only on its one-way trails. Stretches that
+the selected route does not use show no arrows.
 
 A two-way way gets no arrows unless a directed route uses it.
 Arrows render as a row of small arrowheads repeating along the line itself at
 a constant on-screen spacing (roughly every 80 px at any zoom). Each arrowhead
 is rotated to follow the line's local bearing. Arrows are always on where the
-layer is visible. On a one-way trail rendered as parallel route lanes, neighboring
-lanes share one arrowhead row rather than repeating it per route. They're
+layer is visible. With nothing selected, a stretch with parallel route lanes has
+one arrowhead row, centered on the lanes, rather than one per route. They're
 sized to read as a subtle directional cue rather than compete with the trail
 casing. Trail or route name text always draws over them.
 
@@ -832,10 +852,9 @@ is read from individual ways.
 
 **Directed routes.** A route relation tagged `oneway=yes` is ridden in the order of
 its way members. Its arrows say how that route is ridden, not that the trail is
-one-way. Each directed route has its own arrowhead row. Where it rides a way in
-both directions (eg: an out-and-back), the arrowheads on its one lane alternate
-between the two. Where it follows a one-way trail in the trail's own direction,
-the neutral arrows stand for both. See
+one-way. If it rides a one-way trail against the tag, the trail's arrows show
+with nothing selected, and selecting the route shows the route's direction. A
+directed route [drawn by rating](#color-modes) gets no route arrows. See
 [Directed routes](osm-mapping.md#directed-routes) for how to map one, and for when
 the build draws a tagged route without its direction.
 
@@ -961,8 +980,8 @@ Rules:
   it has the same riding order on every day. If a `per_route` entry gives it
   reverse days, by its own ID or through a super-relation, the build warns that the
   entry is ignored. If only the system-wide `reverse_days:` reaches it, there is no
-  warning. On a one-way way that it shares with a scheduled route, the other
-  route's arrows still flip.
+  warning. On a one-way way that it shares with a scheduled route, the way's
+  one-way arrows still flip.
 - `reverse_days` lists day tokens. Tokens are case-insensitive and any prefix
   of three or more characters parses (`monday`, `Monday`, and `mon` are all
   accepted). Two parity tokens are also accepted: `even_days` matches even

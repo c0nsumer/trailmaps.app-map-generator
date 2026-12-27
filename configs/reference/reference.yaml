@@ -42,7 +42,7 @@ relations:
 #   routes: []                       # inline featured routes (custom_routes entry shape)
 #   featured: []                     # feature existing custom_routes ids / OSM relation ids
 #   background_style: {}             # how non-featured routes render (see docs/event-mode.md)
-#   direction_arrows: false          # always-on arrows along inline routes
+#   direction_arrows: false          # give inline routes a direction, for arrows
 #   pois: []                         # event POIs, always on unless in a group ({name, coordinates, description, directions, kind, group})
 #   poi_color: "#D32F2F"             # color of event POIs and points (a point's colour= wins)
 #   relation: auto                   # build from a type=event relation in osm_file: auto, or its ref= (quote one that is all digits)
@@ -140,6 +140,7 @@ relations:
 
 # Allow direction arrows, on oneway ways and along route relations tagged
 # oneway=yes. false suppresses them outright and overrides forced_visible.
+# With nothing selected, they show only where everything drawn there agrees.
 # show_direction_arrows: true
 
 # While Locate is on, name the trail the rider is on and give it a blue glow.
