@@ -191,6 +191,7 @@
   </node>
   <node id='-40' lat='43.610500' lon='-83.085100'>
     <tag k='kind' v='neutral_support' />
+    <tag k='colour' v='#2E6FD9' />
   </node>
   <node id='-41' lat='43.606671' lon='-83.085832'>
     <tag k='name' v='M1' />

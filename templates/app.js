@@ -10904,6 +10904,7 @@ function highlightPoiSet(pois, label) {
         // shares it; mixed labels keep the generic "#".
         markerLabel: sharedTrailMarkerLabel(pois),
         eventKind: sharedEventKind(pois),
+        eventColor: sharedEventColor(pois),
         stats: "",
     });
 }
@@ -11071,7 +11072,7 @@ function keyCardFlyOffset(pad) {
     return [(p.left - p.right) / 2, (p.top - p.bottom) / 2];
 }
 
-function showHighlightChip({ label, color, stats, line, glyph, glyphFreeride, poiType, markerLabel, eventKind }) {
+function showHighlightChip({ label, color, stats, line, glyph, glyphFreeride, poiType, markerLabel, eventKind, eventColor }) {
     const chip = document.getElementById("highlight-chip");
     if (!chip) return;
     const swatch = chip.querySelector(".highlight-chip-swatch");
@@ -11104,7 +11105,7 @@ function showHighlightChip({ label, color, stats, line, glyph, glyphFreeride, po
             next = document.createElement("span");
             next.className = "highlight-chip-swatch is-poi layer-swatch";
             next.setAttribute("aria-hidden", "true");
-            poiSwatchContent(next, poiType, markerLabel, eventKind);
+            poiSwatchContent(next, poiType, markerLabel, eventKind, eventColor);
         } else {
             next = document.createElement("span");
             next.className = "highlight-chip-swatch";
@@ -12052,7 +12053,10 @@ function buildPoiIndex() {
             lng: coords[0],
             lat: coords[1],
             ref: props.ref || "",
-            ...(isEvent && { kind: props.kind || "", group: props.group || "" }),
+            ...(isEvent && {
+                kind: props.kind || "", group: props.group || "",
+                color: props.color || "", text_color: props.text_color || "",
+            }),
         });
     }
     // {numeric:true} so synthesized names like "Marker 2" sort before
@@ -12415,7 +12419,7 @@ function poiMarkerAriaLabel(poiType, props) {
 }
 
 function createPoiMarkers({ poiType, className, labelFn, contentFn,
-                            popupHtmlFn, popupMaxWidth, popupClass,
+                            popupHtmlFn, popupMaxWidth, popupClass, popupOpenFn,
                             anchor = "center", anchorFn, offset = [0, 0],
                             addToMap, targetArray }) {
     const features = poisData.features.filter((f) => f.properties.poi_type === poiType);
@@ -12482,6 +12486,9 @@ function createPoiMarkers({ poiType, className, labelFn, contentFn,
                 if (!e.repeat) marker.togglePopup();
             });
             popup.on("open", () => { _openPoiCardMarker = marker; });
+            // For what one point's card needs beyond its type's class. On
+            // open, because the card's element does not exist before it.
+            if (popupOpenFn) popup.on("open", () => popupOpenFn(popup, props));
             popup.on("close", () => {
                 if (_openPoiCardMarker === marker) _openPoiCardMarker = null;
             });
@@ -12728,6 +12735,21 @@ function sharedEventKind(pois) {
     return kinds.size === 1 ? [...kinds][0] : "";
 }
 
+// A point's own colour=, set on one element so the --event-poi-color
+// rules pick it up there. The build leaves both unset on a point without
+// one, which keeps the event color.
+function applyEventPointColor(el, props) {
+    if (!props?.color) return;
+    el.style.setProperty("--event-poi-color", props.color);
+    el.style.setProperty("--event-poi-text-color", props.text_color);
+}
+
+// The entry whose color a set of POI index entries shares, or null (the
+// event color) when they differ, as sharedEventKind does for the glyph.
+function sharedEventColor(pois) {
+    return new Set(pois.map((p) => p.color || "")).size === 1 ? pois[0] : null;
+}
+
 function addParkingMarkers(addToMap) {
     createPoiMarkers({
         poiType: POI.PARKING,
@@ -12880,7 +12902,8 @@ function addBicycleRepairStationMarkers(addToMap) {
 // bananas, mechanic on site"). The point's kind picks the glyph (a flag
 // without one); one saturated red for every kind (configurable via
 // event_mode.poi_color → --event-poi-color)
-// signals "race fixture, not OSM POI" at a glance.
+// signals "race fixture, not OSM POI" at a glance. A relation point's
+// colour= overrides it for that point.
 function addEventPoiMarkers(addToMap) {
     createPoiMarkers({
         poiType: POI.EVENT,
@@ -12889,6 +12912,7 @@ function addEventPoiMarkers(addToMap) {
         anchorFn: (p) => (p.kind === "location" ? "left" : "center"),
         contentFn: (el, props) => {
             if (props.group) el.dataset.group = props.group;  // for applyEventGroups
+            applyEventPointColor(el, props);
             // A location (a volunteer post, say) is known by its name
             // alone, so the name is the whole marker.
             if (props.kind === "location") {
@@ -12897,11 +12921,13 @@ function addEventPoiMarkers(addToMap) {
                 return;
             }
             // White on the event-poi colored chip, like every other
-            // POI. The name label hangs below the chip via position:
+            // POI, unless the point's own color is too pale for it.
+            // The name label hangs below the chip via position:
             // absolute (see .event-poi-marker-label in style.css)
             // so it doesn't affect the chip's bounding box (the
             // marker still anchors at the coordinates correctly).
-            el.innerHTML = eventKindGlyphSvg(props.kind, 'fill="#fff"')
+            el.innerHTML = eventKindGlyphSvg(props.kind,
+                `fill="${escapeHtml(props.text_color || "#fff")}"`)
                 + `<span class="event-poi-marker-label">${escapeHtml(eventPointName(props))}</span>`;
         },
         popupHtmlFn: (p, coords) => {
@@ -12922,6 +12948,12 @@ function addEventPoiMarkers(addToMap) {
         },
         popupMaxWidth: "240px",
         popupClass: "popup-event-poi",
+        // Only a point with its own color marks its card with it.
+        popupOpenFn: (popup, p) => {
+            if (!p.color) return;
+            popup.addClassName("popup-event-colored");
+            applyEventPointColor(popup.getElement(), p);
+        },
         addToMap,
         targetArray: eventPoiMarkers,
     });
@@ -15200,8 +15232,9 @@ function makePoiRow(p) {
     const swatch = document.createElement("span");
     swatch.className = "layer-swatch finder-row-poi-swatch";
     swatch.setAttribute("aria-hidden", "true");
+    const members = p.isGroup ? p.members : [p];
     poiSwatchContent(swatch, p.type, trailMarkerSwatchLabel(p),
-        sharedEventKind(p.isGroup ? p.members : [p]));
+        sharedEventKind(members), sharedEventColor(members));
     row.appendChild(swatch);
 
     const name = document.createElement("span");
@@ -15242,7 +15275,8 @@ function makePoiRow(p) {
 // markers only) replaces the generic "#" with one marker's own text
 // (see trailMarkerSwatchLabel); omit it for the legend-style "#".
 // `eventKind` (event points only) picks the glyph; without it, the flag.
-function poiSwatchContent(el, type, markerLabel, eventKind) {
+// `eventColor` is the entry whose own color the swatch wears, if any.
+function poiSwatchContent(el, type, markerLabel, eventKind, eventColor) {
     switch (type) {
         case "parking":
             el.classList.add("parking-swatch");
@@ -15304,6 +15338,7 @@ function poiSwatchContent(el, type, markerLabel, eventKind) {
             // tap in the search results is the red flag I see on the
             // map." A location draws no glyph there; its row shows a pin.
             el.classList.add("event-swatch");
+            applyEventPointColor(el, eventColor);
             el.innerHTML = eventKindGlyphSvg(eventKind, 'width="14" height="14" fill="currentColor"');
             break;
     }

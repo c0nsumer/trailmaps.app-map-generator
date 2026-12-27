@@ -323,6 +323,60 @@ def test_a_color_the_map_cannot_draw_is_dropped_with_a_warning(tmp_path):
         assert colors(good) == (good, good, [])
 
 
+def _colored_point(tmp_path, value=None):
+    tag = "" if value is None else f"<tag k='colour' v='{value}'/>"
+    parsed = _parse(tmp_path, "<node id='-1' lat='42.8' lon='-83.18'>"
+                    f"<tag k='name' v='Tent'/><tag k='kind' v='info'/>{tag}</node>"
+                    + _rel(-20, _member("node", -1, "point"), type="event"))
+    return event_relation.parse_event(parsed, "auto")
+
+
+# The text color is colors._best_text_color's answer: white when white
+# contrasts at least as well as the near-black token, else the token.
+@pytest.mark.parametrize("value, text", [
+    ("#2E6FD9", "#FFFFFF"), ("rebeccapurple", "#FFFFFF"), ("#000", "#FFFFFF"),
+    ("yellow", "#14140F"), ("Yellow", "#14140F"), ("#FFFFFF", "#14140F"),
+    ("#fc0", "#14140F"),
+])
+def test_a_points_colour_comes_with_its_text_color(tmp_path, value, text):
+    event = _colored_point(tmp_path, value)
+    point = event["points"][0]
+    assert (point["color"], point["text_color"], event["warnings"]) == (value, text, [])
+    poi = event_relation.points_as_pois(event)[0]
+    assert (poi["color"], poi["text_color"]) == (value, text)
+
+
+def test_a_point_without_a_colour_takes_none(tmp_path):
+    event = _colored_point(tmp_path)
+    point = event["points"][0]
+    assert (point["color"], point["text_color"], event["warnings"]) == ("", "", [])
+    # Unset, so an uncolored map's pois.geojson is what it was.
+    assert not {"color", "text_color"} & set(event_relation.points_as_pois(event)[0])
+
+
+@pytest.mark.parametrize("bad", ["bogus", "transparent", "#11223344"])
+def test_a_points_bad_colour_is_dropped_with_a_warning(tmp_path, bad):
+    event = _colored_point(tmp_path, bad)
+    assert (event["points"][0]["color"], event["points"][0]["text_color"]) == ("", "")
+    assert event["warnings"] == [
+        f"point node -1 (Tent): colour={bad} is not a CSS color name or an opaque "
+        "hex color, ignored"]
+
+
+def test_a_points_colour_reaches_pois_geojson(tmp_path):
+    from fetch_pois import fetch_pois
+
+    # A YAML point has no color key, and gets none written for it.
+    config = _resolved(pois=[{"name": "Lot", "coordinates": [-83.18, 42.8]}])
+    config["bbox"] = [-83.2, 42.7, -83.1, 42.9]
+    features = fetch_pois(config, str(tmp_path / "pois.geojson"))["features"]
+    by = {f["properties"]["name"]: f["properties"] for f in features}
+    assert (by["Toilets"]["color"], by["Toilets"]["text_color"]) == ("yellow", "#14140F")
+    assert (by["BRAVO"]["color"], by["BRAVO"]["text_color"]) == ("#2E6FD9", "#FFFFFF")
+    for name in ("ALPHA", "Lot"):
+        assert not {"color", "text_color"} & set(by[name])
+
+
 def test_a_stale_event_geojson_is_removed(tmp_path):
     path = tmp_path / "event.geojson"
     config = {"_event": _event()}
@@ -569,6 +623,8 @@ def test_the_shipped_example_is_a_clean_event():
     kinds = {p["kind"] for p in event["points"]}
     assert kinds <= set(EVENT_KINDS)
     assert {"medical", "lap", "neutral_support"} <= kinds
+    assert {p["kind"]: p["color"] for p in event["points"] if p["color"]} == {
+        "neutral_support": "#2E6FD9"}
     assert event["groups"] == ["Infield", "Marshals"]
 
 

@@ -484,6 +484,10 @@ def build_pois_geojson(
         group = group_name(ep.get("group"))
         if group:
             properties["group"] = group
+        # A relation point's own colour=, already checked by event_relation.
+        if ep.get("color"):
+            properties["color"] = ep["color"]
+            properties["text_color"] = ep["text_color"]
         features.append(
             {
                 "type": "Feature",

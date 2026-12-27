@@ -35,6 +35,7 @@
   <node id='-32' lat='42.7991' lon='-83.1839'>
     <tag k='name' v='BRAVO' />
     <tag k='kind' v='location' />
+    <tag k='colour' v='#2E6FD9' />
     <tag k='group' v='Marshals' />
   </node>
   <node id='-33' lat='42.8006' lon='-83.1820'>
@@ -45,6 +46,7 @@
   <node id='-34' lat='42.8010' lon='-83.1820'>
     <tag k='name' v='Toilets' />
     <tag k='kind' v='toilet' />
+    <tag k='colour' v='yellow' />
     <tag k='group' v='Infield' />
     <tag k='amenity' v='toilets' />
   </node>

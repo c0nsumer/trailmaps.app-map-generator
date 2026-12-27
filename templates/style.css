@@ -1825,11 +1825,12 @@ button.highlight-chip::after {
 
 /* Event-mode POI swatch - matches the on-map .event-poi-marker
  * background (saturated red, configurable via event_mode.poi_color
- * → --event-poi-color). White kind glyph inside. Same border
+ * → --event-poi-color). White kind glyph inside, or dark on a point's
+ * own pale color (--event-poi-text-color). Same border
  * treatment as the other POI swatches. */
 .event-swatch {
     background: var(--event-poi-color, #d32f2f);
-    color: #fff;
+    color: var(--event-poi-text-color, #fff);
     border: var(--poi-marker-border) solid #fff;
 }
 
@@ -2884,7 +2885,8 @@ button.highlight-chip::after {
  * Popup.addClassName() - that's why the selectors below pair the
  * wrapper class with a descendant .maplibregl-popup-content. */
 .maplibregl-popup.popup-parking .maplibregl-popup-content::before,
-.maplibregl-popup.popup-trailhead .maplibregl-popup-content::before {
+.maplibregl-popup.popup-trailhead .maplibregl-popup-content::before,
+.maplibregl-popup.popup-event-colored .maplibregl-popup-content::before {
     content: "";
     position: absolute;
     top: 0;
@@ -2901,11 +2903,18 @@ button.highlight-chip::after {
     background: var(--trailhead-color, #27ae60);
 }
 
+/* An event point with a colour= of its own; app.js sets the variable on
+ * that card. A card in the event color has no strip. */
+.maplibregl-popup.popup-event-colored .maplibregl-popup-content::before {
+    background: var(--event-poi-color);
+}
+
 /* Bump left padding by the strip's width so text doesn't sit on
  * top of the colored bar. Only applies to popups that actually
  * have a strip; default popups keep their original 14 px padding. */
 .maplibregl-popup.popup-parking .maplibregl-popup-content,
-.maplibregl-popup.popup-trailhead .maplibregl-popup-content {
+.maplibregl-popup.popup-trailhead .maplibregl-popup-content,
+.maplibregl-popup.popup-event-colored .maplibregl-popup-content {
     padding-left: 18px;
 }
 

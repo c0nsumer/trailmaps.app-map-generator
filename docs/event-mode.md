@@ -67,8 +67,8 @@ The roles are:
   is. Its color comes from its own `colour=` tag.
 - `no_preride`: a route relation for a segment ridden on race day only. It is
   featured like a course, and drawn by default with a black and red dash.
-- `point`: a node. It reads `name`, `kind`, `description`, `directions=yes`, and
-  `group`.
+- `point`: a node. It reads `name`, `kind`, `colour`, `description`,
+  `directions=yes`, and `group`.
 - `zone`: a closed way, drawn as a filled area. It reads `name`, `colour`,
   `description`, and `group`.
 - `line`: a way, drawn as a plain event line (eg: a start lane or a chute). It
@@ -203,10 +203,22 @@ The automatic map bounds cover the courses and every point, zone, and line.
 
 ## Points and kinds
 
-A point's `kind` picks how it draws. Every kind uses the event color
-(`event_mode.poi_color`, a deep red by default). The `location` kind draws as a bordered label holding
+A point's `kind` picks how it draws. The `location` kind draws as a bordered label holding
 the point's name, with its left edge on the point. Every other kind draws as an
 icon chip with the name under it, and each kind has its own glyph.
+
+A point's color comes from the first of these that is set:
+
+1. The point's `colour=` tag.
+2. `event_mode.poi_color`.
+3. The built-in deep red.
+
+The color fills the chip, or borders a `location` label. The label's text and
+background don't change. If a point's `colour=` is pale, its glyph is dark
+instead of white. A point's `colour=` also shows in its Search result and on an
+edge of its popup. It follows the same rule as a zone's or line's
+[`colour=`](#zones-and-lines). Points listed in `event_mode.pois` have no color
+of their own.
 
 The thirteen kinds. The name is what Search knows the kind by. The icon is the
 kind's glyph, from [Material Design Icons](https://pictogrammers.com/library/mdi/):
@@ -261,8 +273,8 @@ with no `colour` draws in a theme color: dark in light mode, and light in dark
 mode. A line never joins the parallel lanes and has no label on the map.
 Tapping a line shows its name.
 
-A zone's or line's `colour` is a CSS color name or an opaque hex color. If it is
-anything else, the build drops it, draws the default color, and warns:
+A zone's, line's, or point's `colour` is a CSS color name or an opaque hex color.
+If it is anything else, the build drops it, draws the default color, and warns:
 `zone <member>: colour=<value> is not a CSS color name or an opaque hex color, ignored`.
 
 Zones and lines are not in Search.
@@ -649,8 +661,10 @@ Event POIs differ from regular POIs in four ways:
    they are far from any visible trail (`poi_proximity_m`). Event POIs ignore
    that rule, so a finish-line tent 200 m off-trail still renders.
 3. **Distinct color and glyph.** Every kind draws in `event_mode.poi_color`
-   (default `#D32F2F`). Every kind but `location` is a chip in that color with
-   a white glyph for its kind, or the flag (MDI `flag`) with no kind.
+   (default `#D32F2F`), unless a relation point has its own `colour=`. Every
+   kind but `location` is a chip in that color with a glyph for its kind, or the
+   flag (MDI `flag`) with no kind. The glyph is white, or dark on a pale
+   `colour=`.
 4. **Always-visible name label.** The POI's `name` shows below each chip, as
    text with a thin halo. A `location` POI is the name label itself, with a
    border and no chip.
@@ -1004,7 +1018,7 @@ These warnings let the build carry on:
 - `zone <member>: fewer than 4 nodes, skipped`
 - `line <member>: fewer than 2 nodes, skipped`
 - `zone <member>: colour=<value> is not a CSS color name or an opaque hex color, ignored`
-  (also for `line`)
+  (also for `line` and `point`)
 - `tagged like event objects but in no event relation: <list of objects>` (a
   hand-drawn node or way with `kind=` or `group=`, eg: a zone you drew but didn't
   add to the relation)

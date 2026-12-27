@@ -19,6 +19,7 @@ import os
 import sys
 
 import console
+from colors import _best_text_color
 from geodesy import M_PER_DEG_LNG_EQUATOR
 from osm_parser import (
     detect_super_expansions,
@@ -26,6 +27,7 @@ from osm_parser import (
     plain_css_color,
     upload_policy,
 )
+from PIL import ImageColor
 from validate_config import EVENT_KINDS, _is_line_color
 
 _ROUTE_ROLES = ("course", "no_preride")
@@ -109,7 +111,7 @@ def group_name(value):
 
 
 def _color(label, tags, warnings):
-    """A zone's or line's colour= when the map can draw it, else "" for the
+    """A point's, zone's, or line's colour= when the map can draw it, else "" for the
     default look. plain_css_color alone lets any bare word through, and
     MapLibre can't parse one that names no color."""
     value = tags.get("colour", "")
@@ -127,12 +129,17 @@ def _point(ref, node, warnings):
         found = f"unknown kind={kind}" if kind else "no kind="
         warnings.append(f"{_label('node', ref, tags)}: {found}, drawn with the flag glyph")
         kind = ""
+    color = _color(f"point {_label('node', ref, tags)}", tags, warnings)
+    # Decided here by the accent color's rule, so the app holds no copy of it.
+    text_color = _best_text_color(ImageColor.getrgb(color)) if color else ""
     return {
         "id": ref,
         "lon": lon,
         "lat": lat,
         "name": tags.get("name", ""),
         "kind": kind,
+        "color": color,
+        "text_color": text_color,
         "description": tags.get("description", ""),
         "directions": tags.get("directions") == "yes",
         "group": group_name(tags.get("group")),
@@ -272,7 +279,9 @@ def points_as_pois(event):
     """The event's points, shaped like ``event_mode.pois`` entries."""
     return [
         {"coordinates": [p["lon"], p["lat"]],
-         **{k: p[k] for k in ("name", "description", "directions", "kind", "group")}}
+         **{k: p[k] for k in ("name", "description", "directions", "kind", "group")},
+         # Only when set: an event_mode.pois entry has no such keys.
+         **({k: p[k] for k in ("color", "text_color")} if p["color"] else {})}
         for p in event["points"]
     ]
 

@@ -44,7 +44,7 @@ relations:
 #   background_style: {}             # how non-featured routes render (see docs/event-mode.md)
 #   direction_arrows: false          # always-on arrows along inline routes
 #   pois: []                         # event POIs, always on unless in a group ({name, coordinates, description, directions, kind, group})
-#   poi_color: "#D32F2F"             # color of event POIs and points
+#   poi_color: "#D32F2F"             # color of event POIs and points (a point's colour= wins)
 #   relation: auto                   # build from a type=event relation in osm_file: auto, or its ref= (quote one that is all digits)
 #                                    # the relation is private: never upload it to OpenStreetMap
 #   no_preride_style: {}             # dash for no_preride routes ({pattern, cap, colors})

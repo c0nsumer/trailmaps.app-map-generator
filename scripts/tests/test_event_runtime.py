@@ -234,6 +234,51 @@ def test_callout_wears_the_event_color_in_both_schemes(seen):
     assert light["color"] != dark["color"]
 
 
+EVENT_RED, BLUE, YELLOW = "rgb(179, 38, 30)", "rgb(46, 111, 217)", "rgb(255, 255, 0)"
+WHITE, NEAR_BLACK = "rgb(255, 255, 255)", "rgb(20, 20, 15)"
+
+
+@pytest.mark.parametrize("key", ["markers", "markersDark"])
+def test_a_points_own_colour_fills_its_chip(seen, key):
+    pale, plain = _marker(seen, "Toilets", key), _marker(seen, "First Aid", key)
+    assert (pale["background"], pale["glyphFill"]) == (YELLOW, "#14140F")
+    assert (plain["background"], plain["glyphFill"]) == (EVENT_RED, "#fff")
+
+
+@pytest.mark.parametrize("key", ["markers", "markersDark"])
+def test_a_colored_location_changes_only_its_border(seen, key):
+    blue, plain = _marker(seen, "BRAVO", key), _marker(seen, "ALPHA", key)
+    assert (blue["borderColor"], plain["borderColor"]) == (BLUE, EVENT_RED)
+    assert (blue["background"], blue["color"]) == (plain["background"], plain["color"])
+
+
+def test_an_off_groups_colored_point_keeps_its_color_through_search(seen):
+    pale = seen["ownColor"]["pale"]
+    assert (pale["row"]["fill"], pale["row"]["ink"]) == (YELLOW, NEAR_BLACK)
+    assert (pale["chipFill"], pale["chipInk"]) == (YELLOW, NEAR_BLACK)
+    assert pale["strip"] == YELLOW
+    blue = seen["ownColor"]["location"]
+    assert (blue["row"]["fill"], blue["row"]["ink"]) == (BLUE, WHITE)
+    assert (blue["chipFill"], blue["strip"]) == (BLUE, BLUE)
+
+
+def test_a_point_without_a_colour_searches_as_before(seen):
+    plain = seen["ownColor"]["plain"]
+    assert (plain["row"]["fill"], plain["row"]["ink"]) == (EVENT_RED, WHITE)
+    assert (plain["chipFill"], plain["chipInk"]) == (EVENT_RED, WHITE)
+    assert (plain["strip"], plain["paddingLeft"]) == (None, "14px")
+
+
+def test_a_row_for_differently_colored_points_takes_the_event_color(seen):
+    assert seen["searchRowFills"]["Event Markers"] == EVENT_RED
+
+
+def test_the_example_shows_a_colored_point(seen):
+    fills = {m["name"]: m["background"] for m in seen["exampleMarkers"]}
+    assert fills["Neutral Support"] == BLUE
+    assert fills["Lap"] == fills["First Aid"] == "rgb(211, 47, 47)"
+
+
 def test_other_kinds_draw_a_glyph_chip_with_the_name_under(seen):
     aid = _marker(seen, "First Aid")
     assert "event-poi-marker" in aid["className"] and aid["hasSvg"]

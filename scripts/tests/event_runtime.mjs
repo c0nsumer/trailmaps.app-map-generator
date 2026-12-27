@@ -119,6 +119,7 @@ const readMarkers = () => eventPoiMarkers.map((m) => {
     html: el.innerHTML,
     text: el.textContent,
     hasSvg: !!el.querySelector("svg"),
+    glyphFill: el.querySelector("svg")?.getAttribute("fill") ?? null,
     glyphPath: el.querySelector("svg path")?.getAttribute("d") ?? null,
     label: label && label.textContent,
     popupTitle: popup.querySelector(".popup-title").textContent,
@@ -149,6 +150,8 @@ async function search(page, text) {
     name: row.querySelector(".finder-row-name").textContent,
     meta: row.querySelector(".finder-row-meta").textContent,
     glyph: row.querySelector("svg path")?.getAttribute("d") ?? null,
+    fill: getComputedStyle(row.querySelector(".layer-swatch")).backgroundColor,
+    ink: getComputedStyle(row.querySelector(".layer-swatch")).color,
   })));
 }
 const names = (rows) => rows.map((r) => r.name);
@@ -163,12 +166,56 @@ scenario("fixture as built", async () => {
     Object.entries(EVENT_KINDS).map(([kind, { path }]) => [kind, path])));
   r.searchMarshals = names(await search(page, "marshals"));
   r.searchAid = names(await search(page, "aid"));
-  r.searchRowGlyphs = Object.fromEntries(
-    (await search(page, "")).map((row) => [row.name, row.glyph]));
+  const allRows = await search(page, "");
+  r.searchRowGlyphs = Object.fromEntries(allRows.map((row) => [row.name, row.glyph]));
+  r.searchRowFills = Object.fromEntries(allRows.map((row) => [row.name, row.fill]));
   await search(page, "first aid");
   await page.locator(".finder-row-poi").first().click();
   r.chipGlyph = await page.locator("#highlight-chip .highlight-chip-swatch path")
     .first().getAttribute("d");
+  await context.close();
+  return r;
+});
+
+// Picks the Search row for `text` and reads what the pick shows of the
+// point's color: the row, the card with its edge strip, and the chip.
+async function pick(page, text) {
+  const [row] = await search(page, text);
+  await page.locator(".finder-row-poi").first().click();
+  // The card of this pick, not the one the last pick left closing.
+  await page.waitForFunction((name) => {
+    const titles = [...document.querySelectorAll(".popup-event-poi .popup-title")];
+    return titles.length === 1 && titles[0].textContent === name;
+  }, row.name);
+  return { row, ...await page.evaluate(() => {
+    const content = document.querySelector(".popup-event-poi .maplibregl-popup-content");
+    const strip = getComputedStyle(content, "::before");
+    const chip = getComputedStyle(
+      document.querySelector("#highlight-chip .highlight-chip-swatch"));
+    return {
+      strip: strip.content === "none" ? null : strip.backgroundColor,
+      paddingLeft: getComputedStyle(content).paddingLeft,
+      chipFill: chip.backgroundColor,
+      chipInk: chip.color,
+    };
+  }) };
+}
+
+// A colored point of each shape, its group off, then one without a color.
+scenario("a point's own color", async () => {
+  const { context, page } = await open({
+    colorScheme: "light", groups: { Infield: false, Marshals: false } });
+  const r = {};
+  for (const [key, text] of [["pale", "toilets"], ["location", "bravo"], ["plain", "alpha"]]) {
+    r[key] = await pick(page, text);
+  }
+  await context.close();
+  return { ownColor: r };
+});
+
+scenario("the example's colored point", async () => {
+  const { context, page } = await openRide(exampleUrl);
+  const r = { exampleMarkers: await page.evaluate(readMarkers) };
   await context.close();
   return r;
 });
