@@ -10,6 +10,7 @@ import json
 import os
 
 import console
+from enrichment import resolve_color_modes
 
 
 def _bbox_signature(bbox, maxzoom, minzoom=0):
@@ -79,7 +80,9 @@ def _clear_signature(output_path):
 #      way under every relation (2026-Nov-10)
 #  10: a clipped route's isolated piece, cut at both ends, is dropped
 #      when the route is drawn elsewhere on the map (2026-Dec-09)
-TRAILS_BASE_FORMAT = 10
+#  11: a directed route's features carry ride, and its metadata carries
+#      directed (2026-Dec-27)
+TRAILS_BASE_FORMAT = 11
 
 
 def _trails_fetch_fingerprint(config):
@@ -92,10 +95,15 @@ def _trails_fetch_fingerprint(config):
     re-derive (no OSM diff to report) from a config change by comparing
     each directly, whatever inputs a format bump adds or removes.
 
-    direction_schedule is NOT in the fingerprint: nothing in the fetch
-    reads it (template_inject and enrichment resolve it on every build),
-    so a scheduling edit must not re-derive the base or write an OSM
-    diff record over the last real refresh.
+    direction_schedule is NOT in the fingerprint: nothing the fetch
+    writes depends on it (template_inject and enrichment resolve it on
+    every build; the fetch only warns about an ignored entry), so a
+    scheduling edit must not re-derive the base or write an OSM diff
+    record over the last real refresh.
+
+    The color modes are NOT in it either, so a styling edit reuses the
+    base. They matter only to a relation tagged oneway=yes, which
+    _course_modes_changed checks on its own.
 
     custom_routes is intentionally NOT in the fingerprint:
     _enrich_trails_geojson runs idempotently on every build and folds
@@ -167,6 +175,27 @@ SIDECAR_MISSING = "fingerprint sidecar missing"
 BASE_FORMAT_CHANGED = "trails base format changed; re-deriving from the cached data"
 
 
+# The reason for a base whose oneway=yes relation has since moved between
+# route and difficulty mode. The data is the same and is read from the cache,
+# so this is not a refresh to report either.
+COURSE_MODE_CHANGED = (
+    "color mode of a oneway=yes relation changed; re-deriving from the cached data")
+
+
+def _course_modes_changed(trails_path, config):
+    """True when a relation tagged oneway=yes is no longer drawn in the color
+    mode the base was derived for. Only a base with such a relation records
+    any modes, so other maps never re-derive on a color edit."""
+    try:
+        with open(trails_path, encoding="utf-8") as f:
+            metadata = json.load(f).get("metadata") or {}
+    except (OSError, ValueError):
+        return False  # The build reports and refetches an unreadable base
+    stored = metadata.get("oneway_relation_modes")
+    return bool(stored) and stored != resolve_color_modes(
+        config, stored, metadata.get("super_relation_expansions"))
+
+
 def trails_sidecar(config, trails_path):
     """The sidecar text vouching for the trails base just written."""
     return (
@@ -181,7 +210,7 @@ def _trails_needs_refetch(trails_path, config):
     """True iff the cached trails.src.geojson must be refetched. Returns
     (needs_refetch, reason).
 
-    Two independent triggers:
+    Three independent triggers:
       1. Config inputs changed since the file was fetched (the sidecar's
          config-fingerprint line no longer matches the current config).
       2. The file's bytes no longer match the `trails-content` hash
@@ -189,8 +218,10 @@ def _trails_needs_refetch(trails_path, config):
          truncated, or reverted out from under us. This guard stops a
          reverted/partial build/site from being silently reused and
          shipped (the failure that dropped half of Addison's trails).
+      3. A relation tagged oneway=yes changed color mode, which decides
+         whether the base holds its course direction.
 
-    A missing sidecar leaves neither trigger checkable, so it refetches;
+    A missing sidecar leaves the first two uncheckable, so it refetches;
     the refetch rebuilds from the cached Overpass responses, offline. A
     sidecar without the content line is checked on its fingerprint alone.
     """
@@ -239,6 +270,8 @@ def _trails_needs_refetch(trails_path, config):
                 f"(content {stored_content[:12]}... vs {actual_content[:12]}...); "
                 f"refetching so a truncated or reverted file isn't reused"
             )
+    if _course_modes_changed(trails_path, config):
+        return True, COURSE_MODE_CHANGED
     return False, None
 
 

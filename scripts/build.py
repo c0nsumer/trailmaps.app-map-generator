@@ -63,6 +63,7 @@ import event_relation
 import stable_mtimes
 from cache_signatures import (
     BASE_FORMAT_CHANGED,
+    COURSE_MODE_CHANGED,
     SIDECAR_MISSING,
     _bbox_signature,
     _clear_signature,
@@ -1441,9 +1442,9 @@ def _fetch_and_snapshot(config, trails_path, trails_src_path, cache_dir, refresh
     # rewrites trails_path can't race it; returns None on a first build.
     #
     # diff=False for a refetch that only restores a lost sidecar or
-    # re-derives an older base format: it rebuilds the same data from the
-    # cache, and a "no change" report would replace the record of the
-    # last real refresh.
+    # re-derives an older base format or a changed course color mode: it
+    # rebuilds the same data from the cache, and a "no change" report would
+    # replace the record of the last real refresh.
     prev_snapshot = stash_previous_snapshot(
         trails_src_path, cache_dir, config["slug"]) if diff else None
     fetched = fetch_trails(config, trails_path, cache_dir, refresh=refresh_trails)
@@ -1489,7 +1490,8 @@ def _stage_trails(config, args, output_dir, cache_dir):
         trails_geojson = _fetch_and_snapshot(
             config, trails_path, trails_src_path, cache_dir, refresh_trails,
             diff=refresh_trails
-            or auto_refetch_reason not in (SIDECAR_MISSING, BASE_FORMAT_CHANGED))
+            or auto_refetch_reason not in (
+                SIDECAR_MISSING, BASE_FORMAT_CHANGED, COURSE_MODE_CHANGED))
     else:
         console.step(f"Trails: reusing base {trails_src_path}", detail=True)
         try:

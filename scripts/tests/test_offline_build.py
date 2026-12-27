@@ -112,3 +112,30 @@ def test_a_direction_schedule_edit_reuses_the_trails_base(tmp_path):
     assert after == before
     diff_after = sorted(p.name for p in diff_dir.rglob("*")) if diff_dir.exists() else []
     assert diff_after == diff_before
+
+
+def test_a_courses_color_mode_edit_re_derives_its_ride(tmp_path):
+    # The base is reused across styling edits, but a course has a direction
+    # in route mode only, so its mode decides what the base holds.
+    root = _map_dir(tmp_path)
+    osm = TINY_OSM.replace("<tag k='type' v='route' />",
+                           "<tag k='type' v='route' /><tag k='oneway' v='yes' />")
+    assert osm != TINY_OSM
+    (root / "tiny.osm").write_text(osm)
+    plain = (root / "tiny.yaml").read_text()
+
+    def directed():
+        trails = _build(root)
+        rides = {"ride" in f["properties"] for f in trails["features"]}
+        flag = trails["metadata"]["routes"]["-190"].get("directed", False)
+        assert rides == {flag}
+        return flag
+
+    assert directed() is True
+    assert directed() is True  # the reused base
+    (root / "tiny.yaml").write_text(plain + "color_by_difficulty: [-190]\n")
+    assert directed() is False
+    (root / "tiny.yaml").write_text(plain)
+    assert directed() is True
+    # Same data, so no record of a refresh
+    assert not list((root / "cache").rglob("last-refresh.md"))

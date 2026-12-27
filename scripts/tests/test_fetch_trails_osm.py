@@ -4,10 +4,14 @@ empty trails file and failing later on the bounding box. The usual
 cause is a JOSM save renumbering its negative ids."""
 
 
+import contextlib
+import io
 import json
+import os
 
 import pytest
 from fetch_trails import fetch_trails
+from osm_parser import parse_osm_file
 
 TINY_OSM = """<?xml version='1.0' encoding='UTF-8'?>
 <osm version='0.6' generator='JOSM'>
@@ -219,3 +223,170 @@ def test_winter_relations_reaches_the_children_of_a_listed_super(tmp_path):
     assert sorted(routes) == ["10", "20"]
     assert routes["20"]["seasonal"] == "winter"
     assert routes["10"]["seasonal"] != "winter"
+
+
+# --- Directed routes (relations tagged oneway=yes) ---------------------------
+
+DIRECTED_OSM = os.path.join(os.path.dirname(__file__), "directed_fixture.osm")
+
+
+def _fetch_directed(tmp_path, **config):
+    """(trails.geojson as written, console output) for the directed fixture."""
+    config = {"name": "D", "slug": "d", "relations": [-101, -102, -103],
+              "osm_file": DIRECTED_OSM, **config}
+    out = tmp_path / "trails.geojson"
+    log = io.StringIO()
+    with contextlib.redirect_stdout(log):
+        fetch_trails(config, str(out), cache_dir=str(tmp_path / "c"))
+    return json.loads(out.read_text(encoding="utf-8")), log.getvalue()
+
+
+def _of(geojson, rid):
+    return [f for f in geojson["features"] if f["properties"]["route_id"] == rid]
+
+
+def _assert_not_directed(geojson, rid):
+    features = _of(geojson, rid)
+    assert features and all("ride" not in f["properties"] for f in features)
+    assert "directed" not in geojson["metadata"]["routes"][str(rid)]
+
+
+@pytest.fixture
+def directed_fetch(tmp_path):
+    return _fetch_directed(tmp_path)
+
+
+@pytest.fixture
+def directed(directed_fetch):
+    return directed_fetch[0]
+
+
+@pytest.fixture
+def directed_log(directed_fetch):
+    return directed_fetch[1]
+
+
+def _directed_overpass(drop_member=None):
+    """An overpass_query stand-in that serves the directed fixture."""
+    nodes, ways, relations = parse_osm_file(DIRECTED_OSM)
+
+    def query(text, cache_dir, **kw):
+        if kw["label"] == "relations":
+            return {"elements": [
+                {"type": "relation", "id": rid, "tags": rel["tags"],
+                 "members": [m for m in rel["members"] if m["ref"] != drop_member]}
+                for rid, rel in relations.items()]}
+        elements = []
+        for rid, rel in relations.items():
+            if f"relation({rid})" not in text:
+                continue
+            elements.append({"type": "relation", "id": rid})
+            for wid in dict.fromkeys(m["ref"] for m in rel["members"]):
+                elements.append({
+                    "type": "way", "id": wid, "tags": ways[wid]["tags"],
+                    "geometry": [{"lon": nodes[n][0], "lat": nodes[n][1]}
+                                 for n in ways[wid]["nd_refs"]]})
+        return {"elements": elements}
+
+    return query
+
+
+def test_a_directed_route_gets_ride_and_the_flag(directed):
+    course = _of(directed, -101)
+    assert all("ride" in f["properties"] for f in course)
+    stem = next(f for f in course if f["properties"]["trail_name"] == "Stem")
+    assert [r[2] for r in stem["properties"]["ride"]] == [1, -1]
+    assert directed["metadata"]["routes"]["-101"]["directed"] is True
+
+
+def test_an_ordinary_route_gets_neither(directed):
+    _assert_not_directed(directed, -102)
+
+
+def test_the_sharing_route_is_cut_like_the_course(directed):
+    def cuts(rid):
+        return sorted(tuple(f["properties"]["way_ids"]) for f in _of(directed, rid)
+                      if f["properties"]["trail_name"] == "Stem")
+    assert cuts(-101) == cuts(-102) == [(-22,), (-21,)]
+
+
+def test_a_broken_order_falls_back_with_a_warning(directed, directed_log):
+    _assert_not_directed(directed, -103)
+    assert ("Broken (-103) is tagged oneway=yes but its ways do not connect in order: "
+            "way -31 does not connect to way -32; drawn without course direction"
+            ) in directed_log
+
+
+def test_a_clipped_directed_route_is_not_directed(tmp_path):
+    geojson, log = _fetch_directed(tmp_path, relations=[-102], clipped_relations=[-101])
+    _assert_not_directed(geojson, -101)
+    assert ("Course (-101) is tagged oneway=yes but is clipped at the map edge; "
+            "drawn without course direction") in log
+
+
+@pytest.mark.parametrize("color", [
+    {"color_by_difficulty": [-101]},
+    {"color_by": "difficulty"},
+])
+def test_a_directed_route_in_difficulty_mode_is_not_directed(tmp_path, color):
+    geojson, log = _fetch_directed(tmp_path, **color)
+    _assert_not_directed(geojson, -101)
+    assert ("Course (-101) is tagged oneway=yes but is drawn in difficulty mode; "
+            "drawn without course direction") in log
+
+
+def test_a_directed_route_ignores_its_schedule_with_a_warning(tmp_path):
+    geojson, log = _fetch_directed(
+        tmp_path, direction_schedule={"per_route": {-101: {"reverse_days": ["tuesday"]}}})
+    assert all("ride" in f["properties"] for f in _of(geojson, -101))
+    assert geojson["metadata"]["routes"]["-101"]["directed"] is True
+    assert ("Course (-101) is tagged oneway=yes, so its direction_schedule entry is ignored"
+            ) in log
+
+
+def test_overpass_directed_routes_match_the_file(tmp_path, monkeypatch, directed):
+    import fetch_trails as module
+
+    monkeypatch.setattr(module, "overpass_query", _directed_overpass())
+    via_api, _log = _fetch_directed(tmp_path, osm_file=None)
+    assert via_api["features"] == directed["features"]
+    assert via_api["metadata"]["routes"] == directed["metadata"]["routes"]
+
+
+def test_a_way_missing_from_the_member_list_is_a_failed_walk(tmp_path, monkeypatch):
+    # The two Overpass responses can come from different snapshots.
+    import fetch_trails as module
+
+    monkeypatch.setattr(module, "overpass_query", _directed_overpass(drop_member=-23))
+    geojson, log = _fetch_directed(tmp_path, osm_file=None)
+    _assert_not_directed(geojson, -101)
+    assert ("Course (-101) is tagged oneway=yes but its ways do not connect in order: "
+            "way -23 is not among its members; drawn without course direction") in log
+
+
+def test_the_children_of_a_super_relation_are_directed_one_by_one(tmp_path):
+    text = open(DIRECTED_OSM, encoding="utf-8").read()
+    osm = tmp_path / "super.osm"
+    osm.write_text(text.replace("</osm>", """
+      <relation id='-200'>
+        <member type='relation' ref='-101' role='' />
+        <member type='relation' ref='-102' role='' />
+        <tag k='name' v='System' />
+        <tag k='oneway' v='yes' />
+      </relation></osm>"""), encoding="utf-8")
+    geojson, _log = _fetch_directed(tmp_path, relations=[-200], osm_file=str(osm))
+    assert geojson["metadata"]["routes"]["-101"]["directed"] is True
+    _assert_not_directed(geojson, -102)
+
+    # The parent's color mode reaches the child here as it does at injection
+    geojson, _log = _fetch_directed(tmp_path, relations=[-200], osm_file=str(osm),
+                                    color_by_difficulty=[-200])
+    _assert_not_directed(geojson, -101)
+
+
+def test_a_map_without_a_tagged_relation_writes_nothing_new(tmp_path):
+    geojson, log = _fetch_directed(tmp_path, relations=[-102])
+    assert set(geojson["metadata"]) == {"routes", "super_relation_expansions", "data_timestamp"}
+    assert set(geojson["metadata"]["routes"]["-102"]) == {"name", "colour", "ref", "seasonal"}
+    assert [f["properties"]["way_ids"] for f in geojson["features"]] == [[-21, -22]]
+    assert "oneway" not in log

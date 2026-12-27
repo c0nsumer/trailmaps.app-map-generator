@@ -175,7 +175,7 @@ def plain_css_color(value):
 
 
 def relation_info(rel_id, tags):
-    """The standard five-field relation info dict every downstream stage
+    """The standard relation info dict every downstream stage
     consumes (merging, GeoJSON building, enrichment).
 
     Single source of truth for BOTH fetch paths: this module's
@@ -191,6 +191,9 @@ def relation_info(rel_id, tags):
         "colour": plain_css_color(tags.get("colour")),
         "ref": tags.get("ref", ""),
         "seasonal": tags.get("seasonal", ""),
+        # Only what the tag asks for; fetch_trails decides whether the route
+        # can be drawn that way.
+        "directed": tags.get("oneway") == "yes",
     }
 
 
@@ -322,8 +325,8 @@ def extract_source_relations(parsed, relation_ids):
     (fetch_trails) errors on the empty result.
 
     Returns (resolved, expansions) where:
-        resolved: {rel_id: {"id", "name", "colour", "ref", "seasonal"},
-                   ...} - leaf-route entries
+        resolved: {rel_id: {"id", "name", "colour", "ref", "seasonal",
+                  "directed"}, ...} - leaf-route entries
                   only (parents replaced by children)
         expansions: {parent_id: [child_id, ...]} for any input IDs
                     that were expanded as super-relations. Empty when

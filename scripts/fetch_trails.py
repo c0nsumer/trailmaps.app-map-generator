@@ -26,6 +26,7 @@ from compute_route_stats import repeat_meters
 # full path-resolution path lives in build.py for the standard
 # pipeline).
 from config_io import load_config_for_fetch
+from enrichment import resolve_color_modes
 from event_relation import resolve_into_config
 from osm_parser import (
     extract_relations,
@@ -36,6 +37,9 @@ from osm_parser import (
 )
 from overpass import describe_outcomes, drain_outcomes
 from overpass import query as overpass_query
+from route_walk import WalkError
+from route_walk import rides as rides_by_way
+from route_walk import walk as walk_members
 from validate_config import DIFFICULTY_OSM_KEYS, RATING_RANGES
 
 
@@ -54,7 +58,7 @@ def _expand_through_supers(relation_ids, expansions):
 def _parse_relations(data):
     """Parse relation elements from an Overpass response into a dict.
 
-    Entries are the shared five-field info dict (osm_parser.relation_info
+    Entries are the shared info dict (osm_parser.relation_info
     - same shape as the local-.osm path) plus `members`, preserved so
     super-relation expansion can identify type=relation member
     references. Members are present only when the query ends in
@@ -301,9 +305,11 @@ def merge_consecutive_ways(ways_dict, way_relation_ids, itrs=False, rides=None):
     - way_ids: the source OSM way IDs fused into the segment
 
     ``rides`` is ``{relation_id: {way_id: [(position, direction), ...]}}`` for
-    the map's directed relations (see route_walk.rides). With it, ways fuse
-    only where every directed parent rides them as consecutive members on
-    every pass, and each segment also carries:
+    the map's directed relations (see route_walk.rides). Each relation in it
+    must cover every way that ``way_relation_ids`` gives to that relation; a
+    missing way raises KeyError. With it, ways fuse only where every directed
+    parent rides them as consecutive members on every pass, and each segment
+    also carries:
     - rides: ``{relation_id: [[first, last, direction], ...]}`` for its
       directed parents, with direction relative to the segment's coords
     """
@@ -845,6 +851,54 @@ def gather_relation_ids(config):
     return relation_ids, clipped_ids
 
 
+def _scheduled_ids(config, super_expansions):
+    """The relation ids that direction_schedule.per_route names, with a
+    super-relation's entry reaching its children as it does at injection."""
+    per_route = (config.get("direction_schedule") or {}).get("per_route") or {}
+    return _expand_through_supers(per_route, super_expansions)
+
+
+def _resolve_rides(relations, clipped_relations, all_ways, member_way_ids, modes, scheduled_ids):
+    """Return ``{relation_id: {way_id: [(position, direction), ...]}}`` for
+    the relations that can be drawn with a course direction.
+
+    A relation tagged oneway=yes that cannot be gets one warning and is left
+    out, so it builds as an ordinary route. ``modes`` is
+    enrichment.resolve_color_modes' result.
+    """
+    rides = {}
+    for rel_id, info in relations.items():
+        ways = all_ways.get(rel_id)
+        # A relation without ways has nothing to ride, and has been warned about
+        if not info["directed"] or not ways:
+            continue
+        label = f"{info['name']} ({rel_id}) is tagged oneway=yes"
+        if rel_id in clipped_relations:
+            console.warn(f"{label} but is clipped at the map edge; "
+                         "drawn without course direction")
+            continue
+        if modes[str(rel_id)] == "difficulty":
+            console.warn(f"{label} but is drawn in difficulty mode; "
+                         "drawn without course direction")
+            continue
+        members = member_way_ids[rel_id]
+        try:
+            # Members and ways come from two Overpass responses, whose
+            # snapshots can differ. The walk sees a member without a way;
+            # only this sees a way without a member.
+            for way_id in ways:
+                if way_id not in members:
+                    raise WalkError(f"way {way_id} is not among its members")
+            rides[rel_id] = rides_by_way(walk_members(members, ways))
+        except WalkError as error:
+            console.warn(f"{label} but its ways do not connect in order: {error}; "
+                         "drawn without course direction")
+            continue
+        if rel_id in scheduled_ids:
+            console.warn(f"{label}, so its direction_schedule entry is ignored")
+    return rides
+
+
 def _has_custom_geometry(config):
     """True when the config supplies route geometry without OSM relations:
     top-level `custom_routes` or inline `event_mode.routes`. Lets a
@@ -1075,6 +1129,11 @@ def fetch_trails(config_or_path, output_path, cache_dir="cache", refresh=False):
         if rel_id in relations:
             relations[rel_id]["seasonal"] = "winter"
 
+    member_way_ids = {
+        rel_id: [m["ref"] for m in member_lists.get(rel_id, []) if m.get("type") == "way"]
+        for rel_id in relations
+    }
+
     # The ways dicts are keyed by way id, so a way a relation lists twice
     # (an out-and-back) survives only once; measure the extra passes now,
     # while the member list is at hand. Written only when nonzero, so a
@@ -1084,7 +1143,7 @@ def fetch_trails(config_or_path, output_path, cache_dir="cache", refresh=False):
     repeat_m = {}
     repeated_ways = {}
     for rel_id in relations:
-        way_refs = [m["ref"] for m in member_lists.get(rel_id, []) if m.get("type") == "way"]
+        way_refs = member_way_ids[rel_id]
         extra = round(repeat_meters(way_refs, all_ways.get(rel_id, {})))
         if extra > 0:
             repeat_m[rel_id] = extra
@@ -1097,11 +1156,23 @@ def fetch_trails(config_or_path, output_path, cache_dir="cache", refresh=False):
     shared_count = sum(1 for wids in way_relations.values() if len(wids) > 1)
     console.detail(f"{shared_count} ways are shared by multiple relations")
 
+    # String ids, as the metadata carries them and resolve_color_modes reads them
+    expansions_by_str = {
+        str(parent_id): [str(c) for c in child_ids]
+        for parent_id, child_ids in super_relation_expansions.items()
+    }
+    modes = resolve_color_modes(config, relations, expansions_by_str)
+    rides = _resolve_rides(relations, clipped_relations, all_ways, member_way_ids, modes,
+                           _scheduled_ids(config, super_relation_expansions))
+    oneway_modes = {str(rid): modes[str(rid)]
+                    for rid, info in relations.items() if info["directed"]}
+
     # Stage C: Merge ways and build GeoJSON
     console.step("Stage C: Merging ways and building GeoJSON...", detail=True)
     geojson = build_geojson(
         relations, all_ways, way_relations,
-        itrs=config.get("difficulty_scale", "imba") == "itrs")
+        itrs=config.get("difficulty_scale", "imba") == "itrs",
+        rides=rides)
 
     # Stage D: Clip features for clipped_relations to the core trail bbox.
     # Always initialize the endpoints accumulator so the writer below has a
@@ -1254,13 +1325,14 @@ def fetch_trails(config_or_path, output_path, cache_dir="cache", refresh=False):
                 **({"repeat_m": repeat_m[rel_id]} if rel_id in repeat_m else {}),
                 **({"repeated_ways": repeated_ways[rel_id]}
                    if rel_id in repeated_ways else {}),
+                **({"directed": True} if rel_id in rides else {}),
             }
             for rel_id, info in relations.items()
         },
-        "super_relation_expansions": {
-            str(parent_id): [str(c) for c in child_ids]
-            for parent_id, child_ids in super_relation_expansions.items()
-        },
+        "super_relation_expansions": expansions_by_str,
+        # The color mode decided whether each tagged relation is directed, so
+        # cache_signatures re-derives the base when one of them changes.
+        **({"oneway_relation_modes": oneway_modes} if oneway_modes else {}),
         # UTC "...Z" record of where the trail data is from in time (see
         # the assignment sites above). build.py derives dataDate from
         # this, NOT from file mtimes, so the About modal's "Trail data"

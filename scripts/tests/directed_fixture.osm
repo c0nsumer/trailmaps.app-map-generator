@@ -1,0 +1,73 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- Hand-made. Course -101 is a lollipop: the stem -21 out, the two-way loop
+     -22 and -23, the stem back. Way -22 is also named Stem, so only the way
+     the course is ridden keeps it from fusing with -21, on -102 as well.
+     Course -103 has a gap between its two ways. -->
+<osm version='0.6' generator='JOSM' upload='never'>
+  <node id='-1' lat='46.500' lon='-87.600' />
+  <node id='-2' lat='46.502' lon='-87.600' />
+  <node id='-3' lat='46.503' lon='-87.598' />
+  <node id='-4' lat='46.504' lon='-87.600' />
+  <node id='-5' lat='46.503' lon='-87.602' />
+  <node id='-6' lat='46.501' lon='-87.605' />
+  <node id='-7' lat='46.502' lon='-87.605' />
+  <node id='-8' lat='46.503' lon='-87.605' />
+  <node id='-9' lat='46.504' lon='-87.605' />
+  <way id='-21'>
+    <nd ref='-1' />
+    <nd ref='-2' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Stem' />
+  </way>
+  <way id='-22'>
+    <nd ref='-2' />
+    <nd ref='-3' />
+    <nd ref='-4' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Stem' />
+  </way>
+  <way id='-23'>
+    <nd ref='-4' />
+    <nd ref='-5' />
+    <nd ref='-2' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Loop' />
+  </way>
+  <way id='-31'>
+    <nd ref='-6' />
+    <nd ref='-7' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Gap South' />
+  </way>
+  <way id='-32'>
+    <nd ref='-8' />
+    <nd ref='-9' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Gap North' />
+  </way>
+  <relation id='-101'>
+    <member type='way' ref='-21' role='' />
+    <member type='way' ref='-22' role='' />
+    <member type='way' ref='-23' role='' />
+    <member type='way' ref='-21' role='' />
+    <tag k='type' v='route' />
+    <tag k='route' v='mtb' />
+    <tag k='name' v='Course' />
+    <tag k='oneway' v='yes' />
+  </relation>
+  <relation id='-102'>
+    <member type='way' ref='-21' role='' />
+    <member type='way' ref='-22' role='' />
+    <tag k='type' v='route' />
+    <tag k='route' v='mtb' />
+    <tag k='name' v='Plain' />
+  </relation>
+  <relation id='-103'>
+    <member type='way' ref='-31' role='' />
+    <member type='way' ref='-32' role='' />
+    <tag k='type' v='route' />
+    <tag k='route' v='mtb' />
+    <tag k='name' v='Broken' />
+    <tag k='oneway' v='yes' />
+  </relation>
+</osm>

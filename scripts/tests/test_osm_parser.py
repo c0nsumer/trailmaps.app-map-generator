@@ -97,6 +97,7 @@ def test_relation_info_defaults_the_name_and_leaves_colour_unset():
         "colour": None,
         "ref": "",
         "seasonal": "",
+        "directed": False,
     }
 
 

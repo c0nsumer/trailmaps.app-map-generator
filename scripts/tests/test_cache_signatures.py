@@ -8,6 +8,7 @@ direction_schedule edit never does, and a trails.geojson changed behind the buil
 import pytest
 from cache_signatures import (
     BASE_FORMAT_CHANGED,
+    COURSE_MODE_CHANGED,
     _pmtiles_needs_regen,
     _save_signature,
     _trails_content_hash,
@@ -135,6 +136,29 @@ def test_a_base_format_bump_refetches_an_existing_base(built, monkeypatch):
     monkeypatch.setattr(cache_signatures, "TRAILS_BASE_FORMAT",
                         cache_signatures.TRAILS_BASE_FORMAT + 1)
     assert _trails_needs_refetch(built, CONFIG) == (True, BASE_FORMAT_CHANGED)
+
+
+def test_a_base_from_before_directed_routes_is_stale(tmp_path):
+    # Format 10 bases carry no `ride`.
+    path = str(tmp_path / "trails.src.geojson")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("{}")
+    _save_signature(path, _trails_fetch_fingerprint(CONFIG) + "\ntrails-content="
+                    + _trails_content_hash(path) + "\ntrails-format=10")
+    assert _trails_needs_refetch(path, CONFIG) == (True, BASE_FORMAT_CHANGED)
+
+
+def test_a_color_mode_edit_is_stale_only_where_a_relation_is_tagged_oneway(built):
+    # A course is directed in route mode only, so its mode shapes the base.
+    difficulty = dict(CONFIG, color_by_difficulty=[1])
+    assert _trails_needs_refetch(built, difficulty) == (False, None)
+
+    with open(built, "w", encoding="utf-8") as f:
+        f.write('{"metadata": {"oneway_relation_modes": {"1": "route"}}}')
+    _save_signature(built, trails_sidecar(CONFIG, built))
+    assert _trails_needs_refetch(built, CONFIG) == (False, None)
+    assert _trails_needs_refetch(built, dict(CONFIG, color_by_difficulty=[2])) == (False, None)
+    assert _trails_needs_refetch(built, difficulty) == (True, COURSE_MODE_CHANGED)
 
 
 def test_a_format_bump_with_a_config_edit_is_a_real_change(built, monkeypatch):
