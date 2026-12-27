@@ -250,7 +250,33 @@ def _is_bike_only(tags):
             and tags.get("horse", "").strip().lower() not in _ALLOWS)
 
 
-def merge_consecutive_ways(ways_dict, way_relation_ids, itrs=False):
+def _extend_rides(run_rides, way_rides, turn, at_end):
+    """The run's rides once a way is glued on, or None if a pass breaks there.
+
+    ``run_rides`` is ``{relation_id: [[first, last, direction], ...]}`` against
+    the run's coordinates; ``way_rides`` is ``{relation_id: [(position,
+    direction), ...]}`` against the way's own. ``turn`` is -1 when the way is
+    glued on reversed. ``at_end`` says which end of the run it joins.
+    """
+    extended = {}
+    for rel_id, run_passes in run_rides.items():
+        way_passes = way_rides[rel_id]
+        if len(way_passes) != len(run_passes):
+            return None
+        extended[rel_id] = []
+        for (first, last, direction), (position, way_direction) in zip(
+                run_passes, way_passes, strict=True):
+            # A pass along the coords reaches the run's end last, and one
+            # against them reaches it first.
+            follows = (direction == 1) == at_end
+            if (way_direction * turn != direction
+                    or position != (last + 1 if follows else first - 1)):
+                return None
+            extended[rel_id].append([min(first, position), max(last, position), direction])
+    return extended
+
+
+def merge_consecutive_ways(ways_dict, way_relation_ids, itrs=False, rides=None):
     """Merge consecutive ways that share relations, name, difficulty, oneway, freeride.
 
     Given a dict of ways belonging to one relation and a mapping of
@@ -273,6 +299,13 @@ def merge_consecutive_ways(ways_dict, way_relation_ids, itrs=False):
     - freeride: True when the way's mtb:type list names freeride
     - oneway: the resolved oneway value (see _resolve_oneway)
     - way_ids: the source OSM way IDs fused into the segment
+
+    ``rides`` is ``{relation_id: {way_id: [(position, direction), ...]}}`` for
+    the map's directed relations (see route_walk.rides). With it, ways fuse
+    only where every directed parent rides them as consecutive members on
+    every pass, and each segment also carries:
+    - rides: ``{relation_id: [[first, last, direction], ...]}`` for its
+      directed parents, with direction relative to the segment's coords
     """
     if not ways_dict:
         return []
@@ -324,6 +357,12 @@ def merge_consecutive_ways(ways_dict, way_relation_ids, itrs=False):
     # (relations + name + difficulty + oneway + freeride + ITRS rating + bike-only)
     visited = set()
     merged_segments = []
+    if rides:
+        way_rides = {
+            wid: {rel_id: rides[rel_id][wid]
+                  for rel_id in way_relation_ids.get(wid, ()) if rel_id in rides}
+            for wid in ways_dict
+        }
 
     # Chains start from the lowest way id and take the lowest-id candidate at
     # each step, so the fusion depends only on the ways and their signatures,
@@ -331,6 +370,9 @@ def merge_consecutive_ways(ways_dict, way_relation_ids, itrs=False):
     # must fuse it identically, or the runtime (which keys a run by its way
     # ids and end points) counts the trail's ground once per distinct fusion.
     # Way ids are unique ints, so the order is total.
+    # Rides keep to that rule: every directed parent is asked, not only the
+    # relation being merged, so an undirected route sharing the ways is cut
+    # at the same nodes.
     for start_way_id in sorted(ways_dict):
         if start_way_id in visited:
             continue
@@ -348,6 +390,11 @@ def merge_consecutive_ways(ways_dict, way_relation_ids, itrs=False):
         # unscheduled oneway=reversible check in template_inject can point
         # users at specific OSM ways on a rebuild from the cached base.
         member_way_ids = [start_way_id]
+        if rides:
+            run_rides = {
+                rel_id: [[position, position, direction] for position, direction in passes]
+                for rel_id, passes in way_rides[start_way_id].items()
+            }
 
         # Extend forward from the end of the current chain
         while True:
@@ -357,6 +404,17 @@ def merge_consecutive_ways(ways_dict, way_relation_ids, itrs=False):
                 for wid in node_to_ways[end_node]
                 if wid not in visited and way_signatures.get(wid) == full_sig
             ]
+            if rides:
+                # Before the lowest id is taken: where a course crosses
+                # itself, the way it rides next need not be the lowest.
+                extended = {
+                    wid: _extend_rides(
+                        run_rides, way_rides[wid],
+                        1 if tuple(ways_dict[wid]["coords"][0]) == end_node else -1,
+                        at_end=True)
+                    for wid in candidates
+                }
+                candidates = [wid for wid in candidates if extended[wid] is not None]
             if not candidates:
                 break
             next_way_id = min(candidates)
@@ -377,6 +435,8 @@ def merge_consecutive_ways(ways_dict, way_relation_ids, itrs=False):
                 member_way_ids.append(next_way_id)
             else:
                 break
+            if rides:
+                run_rides = extended[next_way_id]
 
         # Extend backward from the start of the current chain
         while True:
@@ -386,6 +446,17 @@ def merge_consecutive_ways(ways_dict, way_relation_ids, itrs=False):
                 for wid in node_to_ways[start_node]
                 if wid not in visited and way_signatures.get(wid) == full_sig
             ]
+            if rides:
+                # Before the lowest id is taken: where a course crosses
+                # itself, the way it rides next need not be the lowest.
+                extended = {
+                    wid: _extend_rides(
+                        run_rides, way_rides[wid],
+                        1 if tuple(ways_dict[wid]["coords"][-1]) == start_node else -1,
+                        at_end=False)
+                    for wid in candidates
+                }
+                candidates = [wid for wid in candidates if extended[wid] is not None]
             if not candidates:
                 break
             prev_way_id = min(candidates)
@@ -404,6 +475,8 @@ def merge_consecutive_ways(ways_dict, way_relation_ids, itrs=False):
                 member_way_ids.insert(0, prev_way_id)
             else:
                 break
+            if rides:
+                run_rides = extended[prev_way_id]
 
         merged_segments.append(
             {
@@ -418,6 +491,8 @@ def merge_consecutive_ways(ways_dict, way_relation_ids, itrs=False):
                 "way_ids": member_way_ids,
             }
         )
+        if rides:
+            merged_segments[-1]["rides"] = run_rides
 
     # Emit in the order the relation lists its ways (first member of each
     # segment), as before, so unaffected maps keep their feature order.
@@ -643,11 +718,12 @@ def _compass_bearing(p1, p2):
     return bearing
 
 
-def build_geojson(relations, all_ways, way_relations, itrs=False):
+def build_geojson(relations, all_ways, way_relations, itrs=False, rides=None):
     """Build GeoJSON FeatureCollection from merged trail segments.
 
-    ``itrs`` says whether the ITRS properties are read (see
-    merge_consecutive_ways).
+    ``itrs`` says whether the ITRS properties are read, and ``rides`` how the
+    directed relations are ridden (see merge_consecutive_ways for both). Only
+    a directed relation's own features gain ``ride``.
     """
     features = []
 
@@ -660,7 +736,7 @@ def build_geojson(relations, all_ways, way_relations, itrs=False):
         # Build per-way relation membership lookup for this relation's ways
         way_rel_lookup = {way_id: way_relations.get(way_id, {rel_id}) for way_id in ways}
 
-        merged = merge_consecutive_ways(ways, way_rel_lookup, itrs=itrs)
+        merged = merge_consecutive_ways(ways, way_rel_lookup, itrs=itrs, rides=rides)
 
         for segment in merged:
             # Normalize oneway=-1 to oneway=yes with reversed coordinates so
@@ -670,9 +746,12 @@ def build_geojson(relations, all_ways, way_relations, itrs=False):
             # day-of-week schedule (direction_schedule) flips it.
             oneway = segment.get("oneway", "")
             coords = segment["coords"]
+            ride = segment.get("rides", {}).get(rel_id)
             if oneway == "-1":
                 coords = list(reversed(coords))
                 oneway = "yes"
+                if ride is not None:
+                    ride = [[first, last, -direction] for first, last, direction in ride]
 
             feature = {
                 "type": "Feature",
@@ -698,6 +777,8 @@ def build_geojson(relations, all_ways, way_relations, itrs=False):
                     "way_ids": segment.get("way_ids", []),
                 },
             }
+            if ride is not None:
+                feature["properties"]["ride"] = ride
             features.append(feature)
 
     return {
