@@ -1589,7 +1589,7 @@ def _validate_about(report, config):
 
 
 _BACKGROUND_STYLE_ALLOWED = {"color", "pattern", "cap"}
-_GROUP_LIST_KEYS = ("default_groups", "forced_groups")
+_GROUP_LIST_KEYS = ("hidden_groups", "forced_groups")
 
 
 def _is_name(value):
@@ -1597,7 +1597,7 @@ def _is_name(value):
 
 
 def _validate_group_lists(report, em):
-    """default_groups / forced_groups: group names as the .osm file spells
+    """hidden_groups / forced_groups: group names as the .osm file spells
     them. Whether a name exists is the build's check, not this one's."""
     names = {}
     for key in _GROUP_LIST_KEYS:
@@ -1609,11 +1609,11 @@ def _validate_group_lists(report, em):
             continue
         # Trimmed as the build trims them, so the overlap below is seen.
         names[key] = {v.strip() for v in value}
-    both = names.get("default_groups", set()) & names.get("forced_groups", set())
+    both = names.get("hidden_groups", set()) & names.get("forced_groups", set())
     if both:
         report.err(
             "event_mode.forced_groups",
-            f"{sorted(both)} also in default_groups; a forced group has no toggle, "
+            f"{sorted(both)} also in hidden_groups; a forced group has no toggle, "
             "so list it in one only",
         )
 
@@ -1641,7 +1641,7 @@ def _validate_event_mode(report, config):
         relation: auto           # "auto" or the ref= of a type=event
                                  # relation in osm_file.
         no_preride_style: {}     # dash dict (pattern, cap, colors).
-        default_groups: []       # group names on at first visit.
+        hidden_groups: []        # group names off at first visit.
         forced_groups: []        # group names on with no toggle.
 
     At least one of `routes`, `featured`, or `relation` must be given.

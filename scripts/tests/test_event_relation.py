@@ -398,7 +398,7 @@ def test_config_keys_follow_the_event():
     assert keys(_event={**_event(), "zones": [], "lines": []}, event_mode={})[:2] == (True, False)
     pois = [{"name": "Lot", "coordinates": [0, 0], "group": "Parking"}]
     assert keys(event_mode={"featured": [1], "pois": pois, "forced_groups": ["Parking"]}) == (
-        True, False, [{"name": "Parking", "on": False, "forced": True}])
+        True, False, [{"name": "Parking", "on": True, "forced": True}])
 
 
 def test_the_basemap_stage_leaves_out_event_ways(monkeypatch, tmp_path):
@@ -523,16 +523,16 @@ def test_a_bad_relation_stops_the_build(capsys):
 
 def test_unknown_group_name_stops_the_build(capsys):
     with pytest.raises(SystemExit):
-        _resolved(default_groups=["Infeild"])
+        _resolved(hidden_groups=["Infeild"])
     out = capsys.readouterr().out
     assert "Infeild" in out and "Infield" in out and "Marshals" in out
 
 
 def test_group_lists_are_stripped_like_the_groups():
-    em = _resolved(default_groups=["Infield "], forced_groups=[" Marshals"])["event_mode"]
+    em = _resolved(hidden_groups=["Infield "], forced_groups=[" Marshals"])["event_mode"]
     groups = inject_config({**MINIMAL_CONFIG, "_event": _event(), "event_mode": em})["eventGroups"]
-    assert groups == [{"name": "Infield", "on": True, "forced": False},
-                      {"name": "Marshals", "on": False, "forced": True}]
+    assert groups == [{"name": "Infield", "on": False, "forced": False},
+                      {"name": "Marshals", "on": True, "forced": True}]
 
 
 def test_groups_of_yaml_points_follow_the_relations():
@@ -545,7 +545,7 @@ def test_group_names_are_checked_without_a_relation(capsys):
     from build import _event_mode_prepass
 
     config = {"event_mode": {"featured": [1], "pois": [{"group": "Parking"}],
-                             "default_groups": ["Parking"]}}
+                             "hidden_groups": ["Parking"]}}
     _event_mode_prepass(config)
     config["event_mode"]["forced_groups"] = ["Praking"]
     with pytest.raises(SystemExit):

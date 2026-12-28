@@ -715,7 +715,7 @@ def inject_config_into_template(template_content, config, trails_geojson):
     config_obj["eventGroups"] = [
         {
             "name": name,
-            "on": name in listed_groups(em, "default_groups"),
+            "on": name not in listed_groups(em, "hidden_groups"),
             "forced": name in listed_groups(em, "forced_groups"),
         }
         for name in event_groups(config)

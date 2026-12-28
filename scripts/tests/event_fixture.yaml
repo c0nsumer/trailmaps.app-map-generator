@@ -5,4 +5,4 @@ event_mode:
   relation: auto
   direction_arrows: true
   poi_color: "#B3261E"
-  default_groups: [Infield]
+  hidden_groups: [Marshals]

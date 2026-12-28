@@ -229,7 +229,7 @@ event_mode:
   relation: auto                   # or the relation's ref= tag, eg: example-race
   # no_preride_style:              # restyle the no_preride dash and tape
   #   colors: [black, orange]
-  # default_groups: [Infield]      # groups on at first visit
+  # hidden_groups: [Marshals]      # groups off at first visit
   # forced_groups: []              # groups always on, with no Options row
 ```
 
@@ -358,14 +358,22 @@ A group is any distinct `group=` value among the points, zones, and lines. An
 Names are case-sensitive, and surrounding whitespace is trimmed, in the file and
 in the YAML.
 
-Each group gets one row in Options, under an "Event" heading. Rows follow the
-order in which the groups first appear in the relation. Groups used only by
+A group is for things only some people need (eg: marshal posts, volunteer
+parking). If every rider should see something, give it no group, or list its
+group in `forced_groups`.
+
+Each group gets one row in Options, at the top of Places. The row's swatch is the
+group's marker. If the group's points differ in kind, the swatch shows the event
+flag. If they differ in color, it takes the event color. A group with only zones
+or lines gets the flag in the event color. Rows follow the order in which the
+groups first appear in the relation. Groups used only by
 `event_mode.pois` come after them. Members with no group are always shown.
 
-Groups are off on a first visit. To turn a group on at first visit, list it in
-`event_mode.default_groups`. To keep a group always on, with no Options row,
-list it in `event_mode.forced_groups`. A group can be in only one of the two lists. Group
-names don't go in `default_visible` or `forced_visible`, which take the built-in
+Groups are on at a first visit. To start a group off, list it in
+`event_mode.hidden_groups`. That list is for a group most riders do not need,
+which a link (`#groups=Name`) can turn on. To keep a group always on, with no
+Options row, list it in `event_mode.forced_groups`. A group can be in only one
+of the two lists. Group names don't go in `default_visible` or `forced_visible`, which take the built-in
 layers. The rider's own choices are saved per map.
 
 If a point is in a group that is off, Search still finds it. Picking it shows its
@@ -380,8 +388,9 @@ https://example.com/map/#groups=Marshals
 Separate several names with commas. URL-encode each name (eg:
 `Food%20%26%20Drink` for `Food & Drink`). A link only adds groups, and never
 turns one off. The added groups are saved like the rider's own choices. A name
-the map doesn't have is ignored. **Share this map** puts the groups that are on
-into its link, except forced groups.
+the map doesn't have is ignored. **Share this map** puts a group into its
+link only if the group is on and listed in `hidden_groups`. The other groups
+start on anyway.
 
 ## Trails the event doesn't use
 
@@ -414,7 +423,7 @@ event_mode:
     pattern: [2, 1]
     cap: butt
     colors: [black, "#FFD400"]
-  default_groups: []               # optional; group names on at first visit
+  hidden_groups: []                # optional; group names off at first visit
   forced_groups: []                # optional; group names always on
 
   routes:                          # optional, list
@@ -466,7 +475,7 @@ event_mode:
 
 **Required**: set at least one of `relation`, `routes`, or `featured`. See
 [Pointing the config at it](#pointing-the-config-at-it) and [Groups](#groups)
-for `relation`, `no_preride_style`, `default_groups`, and `forced_groups`.
+for `relation`, `no_preride_style`, `hidden_groups`, and `forced_groups`.
 
 **`routes`**: inline-defined featured routes. Each entry is the same shape as a
 top-level [`custom_routes`](configuration.md#custom-routes-full-guide) entry.
@@ -846,13 +855,12 @@ title: "Example Event Map"
 osm_file: example-event.osm
 event_mode:
   relation: auto                   # the file's one type=event relation
-  default_groups: [Infield]        # on at a first visit; Marshals starts off
 ```
 
 The courses, the `no_preride` route, the points, the zones, and the line are all
 members of the event relation in `example-event.osm` (see
-[The event relation](#the-event-relation)). The `Infield` group starts on, and
-the `Marshals` group starts off. The `no_preride` route covers Orchard Flow,
+[The event relation](#the-event-relation)). The `Infield` and `Marshals`
+groups both start on. The `no_preride` route covers Orchard Flow,
 which the Long Course also rides, and Field Crossing, which no course rides.
 
 ### Multi-class race (two classes, different colors)
@@ -1095,7 +1103,7 @@ These errors stop the build:
 - `event relation "<ref>" has no course member and the config features no other route; event mode needs something to feature`
   (a `no_preride` member counts as a route here; a relation with no `ref` goes
   by its `name`)
-- `event_mode.default_groups names '<group>', but the map's groups are: <groups>`
+- `event_mode.hidden_groups names '<group>', but the map's groups are: <groups>`
   (also for `forced_groups`)
 
 These warnings let the build carry on:
@@ -1133,7 +1141,7 @@ The YAML checks report these against the key they name:
   `cap`, and `colors` get the same checks as in
   [Dash patterns](configuration.md#dash-patterns))
 - `must be a list of group names, got <value>`
-- `<groups> also in default_groups; a forced group has no toggle, so list it in one only`
+- `<groups> also in hidden_groups; a forced group has no toggle, so list it in one only`
 - `must be a group name, got <value>` (on `event_mode.pois`)
 - `unknown kind '<kind>', drawn with the flag glyph; built-in kinds: <kinds>`
   (a warning, on `event_mode.pois`)

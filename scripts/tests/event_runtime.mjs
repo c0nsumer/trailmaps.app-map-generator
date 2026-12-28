@@ -643,7 +643,8 @@ async function groupState(page) {
   return page.evaluate(() => {
     const drawn = (layer) => [...new Set(
       map.queryRenderedFeatures({ layers: [layer] }).map((f) => f.properties.name))].sort();
-    const section = document.getElementById("event-groups-section");
+    const groupRows = [...document.querySelectorAll('[id^="toggle-event-group-"]')];
+    const of = (selector) => groupRows.map((row) => row.querySelector(selector));
     return {
       mounted: eventPoiMarkers.map((m) => m.getElement())
         .filter((el) => el.isConnected).map((el) => el.getAttribute("aria-label")).sort(),
@@ -651,10 +652,22 @@ async function groupState(page) {
       outlinesRendered: drawn("event-zone-outline"),
       zoneLabels: drawn("event-zone-label"),
       linesRendered: drawn("event-line"),
-      sectionHidden: getComputedStyle(section).display === "none",
-      rows: [...section.querySelectorAll(".opt-toggle-row-label")].map((el) => el.textContent),
-      on: [...section.querySelectorAll(".opt-toggle-pill")].map((el) => el.getAttribute("aria-checked")),
-      pillLabels: [...section.querySelectorAll(".opt-toggle-pill")].map((el) => el.getAttribute("aria-label")),
+      sections: [...document.querySelectorAll("#options-overlay .opt-section-title")]
+        .map((el) => el.textContent),
+      placesRowIds: [...document.getElementById("toggle-markers").closest(".opt-section")
+        .querySelectorAll(".opt-row")].map((el) => el.id),
+      placesTitle: document.getElementById("toggle-markers").closest(".opt-section")
+        .querySelector(".opt-section-title").textContent,
+      rows: of(".opt-toggle-row-label").map((el) => el.textContent),
+      on: of(".opt-toggle-pill").map((el) => el.getAttribute("aria-checked")),
+      pillLabels: of(".opt-toggle-pill").map((el) => el.getAttribute("aria-label")),
+      swatches: of(".layer-swatch").map((el) => ({
+        first: el.parentElement.firstElementChild === el,
+        glyph: el.querySelector("svg path")?.getAttribute("d") ?? null,
+        fill: getComputedStyle(el).backgroundColor,
+        ink: getComputedStyle(el).color,
+        slash: getComputedStyle(el, "::after").content !== "none",
+      })),
       stored: Object.fromEntries(Object.entries(localStorage)
         .filter(([key]) => key.includes(".mtb.event."))),
       hash: location.hash,
@@ -670,7 +683,7 @@ const setOptions = (page, open) => page.evaluate((want) => {
     document.getElementById(want ? "toggle-options" : "options-close").click();
   }
 }, open);
-const groupRow = (page, name) => page.locator("#event-groups-section .opt-toggle-row")
+const groupRow = (page, name) => page.locator('[id^="toggle-event-group-"]')
   .filter({ has: page.getByText(name, { exact: true }) });
 
 // Flips a group the way a rider does: the row's own text, or the pill
@@ -700,6 +713,21 @@ scenario("groups: first visit, toggles", async () => {
   await flipGroup(page, "Infield", { keyboard: true });
   await reload(page);
   r.afterToggleAndReload = await groupState(page);
+  await context.close();
+  return r;
+});
+
+// Groups the fixture lacks: points of one kind and color, and a zone
+// with no point.
+scenario("groups: swatches", async () => {
+  const blue = { kind: "aid", group: "Aid", color: "#2E6FD9", text_color: "#FFFFFF" };
+  const { context, page } = await open({ groups: {},
+    addPoints: [point(-83.1826, 42.8014, blue), point(-83.1820, 42.8018, blue)],
+    addShapes: [zone(-83.1826, 42.8014, -83.1820, 42.8018, { name: "Tent", group: "Tents" })],
+    eventGroups: [...GROUPS, "Aid", "Tents"].map((name) => ({ name, on: true, forced: false })) });
+  const { rows, swatches } = await groupState(page);
+  const r = { groupSwatches: Object.fromEntries(rows.map((name, i) => [name, swatches[i]])) };
+  r.flagGlyph = await page.evaluate(() => POI_GLYPHS[POI.EVENT].path);
   await context.close();
   return r;
 });
@@ -828,7 +856,7 @@ scenario("groups: links", async () => {
 });
 
 // The receiving side of a link to one point of a group that is off
-// there: once on a first visit, with the sender's own groups in front,
+// there: once on a first visit, with another group named in front,
 // and once with the view alone, for a rider who turned the group off.
 scenario("groups: a shared pick", async () => {
   const sender = await open({ groups: {} });
@@ -854,32 +882,35 @@ scenario("groups: a shared pick", async () => {
     return { ...r, on, stored };
   };
   return { sharedPick: {
-    withGroups: await receive(hash, {}),
-    viewOnly: await receive(hash.replace(/^#groups=[^&]*&/, "#"), { Marshals: false }),
+    sent: hash,
+    withGroups: await receive(hash.replace("#", "#groups=Infield&"), {}),
+    viewOnly: await receive(hash, { Marshals: false }),
   } };
 });
 
-// A cached index.html from before the Event section, with this app.js.
-scenario("groups: an older page", async () => {
+// An index.html with no Places section for the rows, with this app.js.
+scenario("groups: no Places section", async () => {
   const { context, page } = await open({ groups: {}, before: (p) => p.route(
     (u) => u.pathname === "/", async (route) => {
       const response = await route.fetch();
       const src = await response.text();
-      const body = src.replace(/<section[^>]*id="event-groups-section"[\s\S]*?<\/section>/, "");
-      if (body === src) throw new Error("no event-groups-section in the built index.html");
+      const places = src.split(/(?=<section)/).find((s) => /id="?toggle-markers/.test(s));
+      if (!places) throw new Error("no Places section in the built index.html");
+      const body = src.replace(places.slice(0, places.indexOf("</section>") + 10), "");
       await route.fulfill({ response, body });
     }) });
-  const r = { olderPage: {
+  const r = { noPlaces: {
     mounted: await mountedNames(page),
     ...await page.evaluate(() => ({
-      section: !!document.getElementById("event-groups-section"),
+      places: !!document.getElementById("toggle-markers"),
+      rows: document.querySelectorAll('[id^="toggle-event-group-"]').length,
       // init() catches a throw at boot and shows this card instead.
       unavailable: !!document.getElementById("map-unavailable"),
     })),
   } };
   // Taps are wired after the rows are built.
   await lookAt(page, [-83.1825, 42.79975], 18);
-  r.olderPage.trailTap = (await tap(page, [-83.1825, 42.79975])).map((p) => p.title);
+  r.noPlaces.trailTap = (await tap(page, [-83.1825, 42.79975])).map((p) => p.title);
   await context.close();
   return r;
 });
@@ -892,7 +923,7 @@ scenario("groups: a hostile name", async () => {
   const before = await mountedNames(page);
   await flipGroup(page, name);
   const r = { hostileName: { before, ...await page.evaluate(() => {
-    const label = document.querySelectorAll("#event-groups-section .opt-toggle-row-label")[1];
+    const label = document.querySelector("#toggle-event-group-1 .opt-toggle-row-label");
     return { rowLabel: label.textContent, rowHasChildElements: label.childElementCount > 0,
       shareHash: new URL(buildShareUrl()).hash };
   }) } };
@@ -928,7 +959,7 @@ scenario("malformed shapes", async () => {
   await page.evaluate(() => showColorScheme("dark"));
   await lookAt(page, PARKING, 18);
   const r = { malformedShapes: { ...await shapeState(page), rows: await page.evaluate(
-    () => document.querySelectorAll("#event-groups-section .opt-toggle-row").length) } };
+    () => document.querySelectorAll('[id^="toggle-event-group-"]').length) } };
   await context.close();
   return r;
 });

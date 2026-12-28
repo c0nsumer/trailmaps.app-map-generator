@@ -405,7 +405,7 @@ def event_groups(config):
 
 
 def listed_groups(em, key):
-    """The names in ``default_groups`` or ``forced_groups``, spelled as
+    """The names in ``hidden_groups`` or ``forced_groups``, spelled as
     event_groups spells them."""
     return [group_name(name) for name in em.get(key) or []]
 
@@ -428,13 +428,13 @@ def _exit_with(message):
 
 
 def check_group_lists(config):
-    """Stop the build when default_groups or forced_groups names a group
+    """Stop the build when hidden_groups or forced_groups names a group
     the map doesn't have. The validator can't tell: it never opens the
     .osm file."""
     em = config.get("event_mode") or {}
     groups = event_groups(config)
     problems = []
-    for key in ("default_groups", "forced_groups"):
+    for key in ("hidden_groups", "forced_groups"):
         unknown = [name for name in listed_groups(em, key) if name not in groups]
         if unknown:
             problems.append(f"event_mode.{key} names {', '.join(map(repr, unknown))}")

@@ -54,8 +54,9 @@ for (const c of src.cases) {
             (c.winter && q.includes("season-field"))
             || (c.emergency && q.includes('toggle-emergency-routes') && q.includes('data-on="true"'))
                 ? {} : null) },
-        // [name, on, forced] per group; most maps have none.
-        CONFIG: { eventGroups: (c.groups || []).map(([name, on, forced]) => ({ name, on, forced })) },
+        // [name, on, forced, startsOn] per group; most maps have none.
+        CONFIG: { eventGroups: (c.groups || []).map(([name, , forced, startsOn]) => (
+            { name, on: !!startsOn, forced })) },
         eventGroupOn: (name) => c.groups.some(([n, on, forced]) => n === name && (on || forced)),
         turnedOn: [],
         setEventGroup: (name, on) => { if (on) ctx.turnedOn.push(name); },
@@ -236,6 +237,16 @@ def test_groups_that_are_on_travel_ahead_of_the_view():
     assert on["turnedOn"] == HOSTILE
     assert on["handedOn"] == "#share=14.5/45.67891/-87.12345/r/12345"
     assert on["view"]["highlight"] == {"kind": "route", "key": "12345"} and on["stripped"]
+
+
+def test_a_link_leaves_out_groups_that_start_on():
+    base = {"lng": -87.12345, "lat": 45.67891, "zoom": 14.5}
+    ordinary, with_hidden = _run([
+        {**base, "groups": [["Infield", True, False, True], ["Marshals", False, False, False]]},
+        {**base, "groups": [["Infield", True, False, True], ["Marshals", True, False, False]]},
+    ])
+    assert ordinary["hash"] == "#share=14.5/45.67891/-87.12345"
+    assert with_hidden["hash"] == "#groups=Marshals&share=14.5/45.67891/-87.12345"
 
 
 def test_a_groups_link_keeps_its_view_where_history_is_off_limits():

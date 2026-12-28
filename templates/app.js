@@ -4527,8 +4527,10 @@ function buildShareUrl() {
         const key = h.kind === "rating" && h.key === "" ? "unrated" : encodeURIComponent(h.key);
         path += `/${code}/${key}`;
     }
+    // Only the groups that start off (hidden_groups): the rest are on
+    // for the receiver anyway, so an ordinary link names none.
     const groups = CONFIG.eventGroups
-        .filter((g) => !g.forced && eventGroupOn(g.name))
+        .filter((g) => !g.forced && !g.on && eventGroupOn(g.name))
         .map((g) => encodeURIComponent(g.name));
     if (groups.length) path = `groups=${groups.join(",")}&${path}`;
     const url = new URL(shareBaseUrl());
@@ -12595,9 +12597,9 @@ function openEventShapePopup(props, lngLat) {
 // Event groups
 // ============================================================
 // Parts of the event a rider turns on and off by name (Options, under
-// Event): the points, zones and lines tagged group=. CONFIG.eventGroups
-// lists them, empty on a map without any. A forced group is always on
-// and has no row. Names are the only handle: a saved choice or a link
+// Places): the points, zones and lines tagged group=. CONFIG.eventGroups
+// lists them, empty on a map without any. `on` is a group's first-visit
+// state. A forced group is always on and has no row. Names are the only handle: a saved choice or a link
 // for a name the map no longer has does nothing.
 //
 // Choices made on this page, over the stored ones, so a row still works
@@ -14491,26 +14493,33 @@ function setupFloatingChrome() {
             _onPoiToggleChange(type);
         }, t.defaultVisibleName, !!t.proximity);
     }
-    // Event groups: one row each, in the build's order. Names come from
-    // the event's file, so they are only ever set as text. A cached
-    // index.html from before the section has nowhere to put the rows; the
-    // map does without them rather than failing to boot.
-    const groupSection = document.getElementById("event-groups-section");
-    const rowGroups = groupSection ? CONFIG.eventGroups.filter((g) => !g.forced) : [];
+    // Event groups: one row each, in the build's order, at the top of
+    // Places: on race day they matter more than the park's own points.
+    // Names come from the event's file, so they are only ever set as
+    // text. Places is found by its first built-in row, which a cached
+    // older index.html has too. Without it the map does without the rows
+    // rather than failing to boot.
+    const firstPlaceRow = document.getElementById("toggle-markers");
+    const rowGroups = firstPlaceRow ? CONFIG.eventGroups.filter((g) => !g.forced) : [];
     rowGroups.forEach(({ name }, i) => {
         const row = document.createElement("div");
         row.className = "opt-row opt-toggle-row";
         row.id = `toggle-event-group-${i}`;
-        row.innerHTML = '<span class="opt-toggle-row-label"></span>'
+        row.innerHTML = '<span class="layer-swatch" aria-hidden="true"></span>'
+            + '<span class="opt-toggle-row-label"></span>'
             + '<button type="button" class="opt-toggle-pill" role="switch">'
             + '<span class="opt-toggle-pill-opt">On</span>'
             + '<span class="opt-toggle-pill-opt">Off</span></button>';
         row.querySelector(".opt-toggle-row-label").textContent = name;
         row.querySelector(".opt-toggle-pill").setAttribute("aria-label", name);
-        groupSection.querySelector(".opt-section-body").append(row);
+        // The marker its points share. A group of zones and lines alone
+        // has no point to match, so it gets the event's flag and color.
+        const points = poiIndex.filter((p) => p.type === POI.EVENT && p.group === name);
+        poiSwatchContent(row.querySelector(".layer-swatch"), POI.EVENT, undefined,
+            sharedEventKind(points), sharedEventColor(points));
+        firstPlaceRow.before(row);
         wirePeekToggle(row.id, eventGroupKey(name), eventGroupOn(name),
             (on) => setEventGroup(name, on));
-        groupSection.classList.remove("hidden");
     });
     // Built whenever the map can show exposure points, whatever the
     // row's state right now: the row's hidden and Off states hide the

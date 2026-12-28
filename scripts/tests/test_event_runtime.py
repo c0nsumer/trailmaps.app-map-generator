@@ -587,10 +587,36 @@ def _draws_nothing(state):
         "zonesRendered", "outlinesRendered", "zoneLabels", "linesRendered")] == [[], [], [], []]
 
 
-def test_first_visit_shows_default_groups_only(seen):
+def test_group_rows_lead_the_places_section(seen):
+    v = seen["firstVisit"]
+    assert v["sections"] == ["Trails", "Places", "Preferences"]
+    assert v["placesTitle"] == "Places"
+    assert v["placesRowIds"][:3] == [
+        "toggle-event-group-0", "toggle-event-group-1", "toggle-markers"]
+
+
+def test_a_group_row_wears_its_points_marker(seen):
+    s, flag = seen["groupSwatches"], seen["flagGlyph"]
+    event_color = "rgb(179, 38, 30)"
+    assert all(swatch["first"] for swatch in s.values())
+    assert {name: (swatch["glyph"], swatch["fill"]) for name, swatch in s.items()} == {
+        "Infield": (flag, event_color),  # two kinds, two colors
+        "Marshals": (seen["kinds"]["location"], event_color),  # one kind, two colors
+        "Aid": (seen["kinds"]["aid"], "rgb(46, 111, 217)"),
+        "Tents": (flag, event_color)}  # a zone alone
+    assert not any(swatch["slash"] for swatch in s.values())
+
+
+def test_an_off_groups_swatch_is_dimmed(seen):
+    infield, marshals = seen["firstVisit"]["swatches"]
+    assert not infield["slash"] and infield["ink"] == "rgb(255, 255, 255)"
+    assert marshals["slash"] and marshals["fill"] == "rgba(0, 0, 0, 0)"
+    assert marshals["ink"] != infield["ink"]
+
+
+def test_first_visit_shows_every_group_but_the_hidden(seen):
     v = seen["firstVisit"]
     assert v["rows"] == v["pillLabels"] == ["Infield", "Marshals"]
-    assert v["sectionHidden"] is False
     assert v["on"] == ["true", "false"]
     assert v["mounted"] == WITHOUT_MARSHALS  # Start and Mystery have no group
     assert v["zonesRendered"] == ["Closed Parking", "Team Tents"]
@@ -643,11 +669,13 @@ def test_a_search_pick_shows_an_off_group_until_cleared(seen):
         ["escape", "anotherPoint", "route"], WITHOUT_MARSHALS)
     assert s["storedAfter"] == {}
     # Nor does the pick claim the group is on in a link.
-    assert s["shareHash"].startswith("#groups=Infield&share=")
+    assert s["shareHash"].startswith("#share=")
 
 
 def test_a_shared_pick_shows_its_off_group_until_cleared(seen):
     first, returning = seen["sharedPick"]["withGroups"], seen["sharedPick"]["viewOnly"]
+    # An ordinary link names no group that starts on.
+    assert seen["sharedPick"]["sent"].startswith("#share=")
     assert first["path"].startswith("#groups=Infield&share=")
     assert returning["path"].startswith("#share=")
     for s in (first, returning):
@@ -687,9 +715,9 @@ def test_a_groups_link_can_carry_a_share_view(seen):
     assert g["center"] == pytest.approx([-83.18, 42.8], abs=0.001)
 
 
-def test_share_carries_the_groups_that_are_on(seen):
+def test_share_carries_only_the_hidden_groups_that_are_on(seen):
     assert seen["shareUrlWithMarshalsOn"].split("#")[1].startswith(
-        "groups=Infield,Marshals&share=")
+        "groups=Marshals&share=")
 
 
 def test_an_unknown_group_in_a_link_or_in_storage_is_ignored(seen):
@@ -704,23 +732,23 @@ def test_a_hostile_group_name_round_trips(seen):
     assert h["rowLabel"] == "Food & Drink, 50% <b>" and h["rowHasChildElements"] is False
     assert "ALPHA" not in h["before"] and "ALPHA" in h["mountedAfterReload"]
     assert h["shareHash"].startswith(
-        "#groups=Infield,Food%20%26%20Drink%2C%2050%25%20%3Cb%3E&share=")
+        "#groups=Food%20%26%20Drink%2C%2050%25%20%3Cb%3E&share=")
     assert h["mountedFromItsOwnShareLink"] is True
 
 
-def test_no_groups_means_no_event_section(seen):
+def test_no_groups_means_no_group_rows(seen):
     plain, forced = seen["noGroups"], seen["onlyForced"]
     for state in (plain, forced):
-        assert state["sectionHidden"] is True and state["rows"] == []
+        assert state["rows"] == [] and state["placesRowIds"][0] == "toggle-markers"
         assert state["mounted"] == EVERY_POINT
         assert state["zonesRendered"] == ["Closed Parking", "Team Tents"]
         assert state["shareHash"].startswith("#share=")
     assert forced["allMounted"] is True
 
 
-def test_an_older_page_without_the_section_still_boots(seen):
-    page = seen["olderPage"]
-    assert page["section"] is False
+def test_a_page_without_the_places_section_still_boots(seen):
+    page = seen["noPlaces"]
+    assert page["places"] is False and page["rows"] == 0
     assert page["mounted"] == WITHOUT_MARSHALS
     assert page["unavailable"] is False
     assert page["trailTap"] == ["Ridge Run"]

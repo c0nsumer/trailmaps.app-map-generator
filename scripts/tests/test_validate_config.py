@@ -409,16 +409,20 @@ def test_no_preride_style_takes_the_dash_shape():
 
 
 def test_group_lists_are_lists_of_names():
-    assert _event_errors(default_groups=["Infield"], forced_groups=["Parking"]) == []
-    for key in ("default_groups", "forced_groups"):
+    assert _event_errors(hidden_groups=["Infield"], forced_groups=["Parking"]) == []
+    for key in ("hidden_groups", "forced_groups"):
         for bad in ("Infield", ["Infield", ""], [5]):
             errors = _event_errors(**{key: bad})
             assert any(f"event_mode.{key}" in e for e in errors), (key, bad, errors)
-    errors = _event_errors(default_groups=["Infield"], forced_groups=["Infield"])
+    errors = _event_errors(hidden_groups=["Infield"], forced_groups=["Infield"])
     assert len(errors) == 1, errors
     assert "event_mode.forced_groups" in errors[0] and "Infield" in errors[0]
     # The same group, whitespace aside.
-    assert len(_event_errors(default_groups=["Infield "], forced_groups=["Infield"])) == 1
+    assert len(_event_errors(hidden_groups=["Infield "], forced_groups=["Infield"])) == 1
+    # The key hidden_groups replaced: ignoring it would silently show
+    # groups the curator meant to keep off.
+    errors = _event_errors(default_groups=["Infield"])
+    assert len(errors) == 1 and "default_groups" in errors[0], errors
 
 
 def test_poi_kind_and_group():

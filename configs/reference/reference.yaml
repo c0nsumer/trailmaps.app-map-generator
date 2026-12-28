@@ -48,7 +48,7 @@ relations:
 #   relation: auto                   # build from a type=event relation in osm_file: auto, or its ref= (quote one that is all digits)
 #                                    # the relation is private: never upload it to OpenStreetMap
 #   no_preride_style: {}             # dash for no_preride routes ({pattern, cap, colors}); colors also sets the tape
-#   default_groups: []               # event groups (group= in the file, or on pois) on at first visit
+#   hidden_groups: []                # event groups (group= in the file, or on pois) off at first visit; the rest start on
 #   forced_groups: []                # event groups always on, with no Options row
 #   gpx:                             # downloadable GPX files (FAB + download sheet)
 #     routes:
