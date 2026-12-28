@@ -458,21 +458,10 @@ def validator_kinds():
 
 def validator_colours():
     usable = "/^(?i)(" + HEX + "|" + "|".join(sorted(CSS_COLORS)) + ")$/"
-    return "\n\n".join(
-        [
-            _warning(
-                f"relation[type=event] >[role=~/^(point|zone|line)$/] *[colour][colour!~{usable}]",
-                "throwWarning",
-                "colour= that the map cannot use (it takes a CSS color name, or a 3 or 6 digit hex color; "
-                "the default is drawn)",
-            ),
-            # The build lets more through for a course than for the others.
-            _warning(
-                f"relation[type=event] >[role=course] relation[colour][colour!~{usable}]",
-                "throwWarning",
-                "colour= on a course that JOSM cannot show (use a CSS color name, or a 3 or 6 digit hex color)",
-            ),
-        ]
+    return _warning(
+        f"relation[type=event] >[role=~/^(course|point|zone|line)$/] *[colour][colour!~{usable}]",
+        "throwWarning",
+        "colour= that the map cannot use (it takes a CSS color name, or a 3 or 6 digit hex color; the default is drawn)",
     )
 
 

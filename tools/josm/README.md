@@ -195,10 +195,7 @@ Warnings, which the build drops, ignores, or warns about:
 - A point, zone, or line that is one of the park's own objects (it has eg:
   `highway=` or `amenity=`). It would be gone from the park's data.
 - A point with no `kind=`, or an unknown one (it draws as a flag).
-- A `colour=` the map can't use, on a point, zone, or line.
-- A `colour=` on a course that isn't a CSS color name or a 3 or 6 digit hex
-  color. (The build lets more through for a course, eg: `#RRGGBBAA`, but JOSM
-  can't show it, and the documented form is the same as for the others.)
+- A `colour=` the map can't use, on a course, point, zone, or line.
 - A `group=` on a course.
 - A `oneway=` on a course or race-day-only route, or a `directions=` on a point,
   with any value but `yes`. (The build reads only `yes`.)
