@@ -25,12 +25,12 @@
     </chunk>
 
     <chunk id="colour">
-        <text key="colour" text="Colour (optional; a CSS color name, or hex like #2E6FD9)" />
+        <text key="colour" text="Colour (optional; a CSS color name, or hex like #2E6FD9; with none, a zone is gray, and a line is dark on a light map and light on a dark map)" />
     </chunk>
 
     <!-- The kind= values of a point, from kinds.py. -->
     <chunk id="kinds">
-        <!-- BEGIN GENERATED: kinds (by make.py from kinds.py; do not edit) -->
+        <!-- BEGIN GENERATED: kinds (by make.py; do not edit) -->
         <list_entry value="start" display_value="Start" icon="icons/start.svg" />
         <list_entry value="finish" display_value="Finish" icon="icons/finish.svg" />
         <list_entry value="aid" display_value="Aid Station" icon="icons/aid.svg" />
@@ -54,8 +54,8 @@
         <item name="Event" icon="icons/event.svg" type="relation" preset_name_label="true">
             <reference ref="private" />
             <key key="type" value="event" />
-            <text key="name" text="Name (required)" />
-            <text key="ref" text="Ref (required; a short id like example-race, which the map's config finds the event by)" />
+            <text key="name" text="Name (the event's name)" />
+            <text key="ref" text="Ref (a short id like example-race; needed when the file holds more than one event, as the map's config finds the event by it)" />
             <space />
             <label text="Add each course, point, zone, and line as a member, with its role:" />
             <label text="course, no_preride (route relations), point (a node), zone (a closed way), line (a way)." />
@@ -77,8 +77,8 @@
             <key key="type" value="route" />
             <key key="route" value="mtb" />
             <text key="name" text="Name (required; shown in the map's routes panel)" />
-            <text key="colour" text="Colour (a CSS color name, or hex like #7A1F5C; gray with none)" />
-            <check key="oneway" text="Set direction (ridden in the order of its members)" value_on="yes" value_off="no" disable_off="true" default="off" />
+            <text key="colour" text="Colour (optional; a CSS color name, or hex like #7A1F5C; gray with none)" />
+            <check key="oneway" text="Set direction (ridden in the order of its members)" value_on="yes" disable_off="true" />
             <space />
             <label text="Add the ways in riding order, and a way once for each time it is ridden." />
             <label text="With a set direction, each way must share an end node with the one before it." />
@@ -91,10 +91,11 @@
             <key key="type" value="route" />
             <key key="route" value="mtb" />
             <text key="name" text="Name (required; shown in the map's routes panel)" />
-            <check key="oneway" text="Set direction (ridden in the order of its members)" value_on="yes" value_off="no" disable_off="true" default="off" />
+            <check key="oneway" text="Set direction (ridden in the order of its members)" value_on="yes" disable_off="true" />
             <space />
             <label text="A stretch ridden on race day only. It draws as yellow and black hazard tape." />
             <label text="A colour= tag here is not used." />
+            <label text="Leave Set direction off where this covers a one-way trail that the course rides in reverse." />
             <label text="Then add this relation to the event with the role 'no_preride'." />
         </item>
 
@@ -103,12 +104,12 @@
         <item name="Event Point" icon="icons/flag.svg" type="node" preset_name_label="true">
             <reference ref="private" />
             <text key="name" text="Name (optional; with none, the point goes by its kind's name)" />
-            <combo key="kind" text="Kind (picks the icon; with none, a flag)" editable="false" values_searchable="true" values_sort="false" match="key">
+            <combo key="kind" text="Kind (picks the icon; with none, a flag and a build warning)" editable="false" values_searchable="true" values_sort="false" match="key">
                 <reference ref="kinds" />
             </combo>
             <text key="colour" text="Colour (optional; a CSS color name, or hex like #2E6FD9; with none, the event's red)" />
             <text key="description" text="Description (optional; shown in the popup)" />
-            <check key="directions" text="Add a Get Directions link to the popup" value_on="yes" value_off="no" disable_off="true" default="off" />
+            <check key="directions" text="Add a Get Directions link to the popup" value_on="yes" disable_off="true" />
             <reference ref="group" />
             <space />
             <label text="Draw a new node. Don't reuse one of the park's own nodes." />

@@ -33,6 +33,11 @@ relation[type=event][!name] {
     group: tr("trailmaps.app Event");
 }
 
+relation[type=event][count_roles("course", "no_preride") == 0] {
+    throwWarning: tr("event with no course and no race-day-only route (the build stops, unless the map''s config adds a route of its own)");
+    group: tr("trailmaps.app Event");
+}
+
 /* ------------------------------------------------------------------ */
 /* Roles. A member under a role the map does not know is dropped, and  */
 /* is gone from the park''s own data too.                               */
@@ -82,18 +87,21 @@ relation[type=event] >[role=~/^(point|zone|line)$/] *[/^(highway|amenity|tourism
 /* ------------------------------------------------------------------ */
 
 relation[type=event] >[role=point] node[!kind] {
-    throwOther: tr("event point without kind= (it draws as a flag)");
+    throwWarning: tr("event point without kind= (it draws as a flag)");
     group: tr("trailmaps.app Event");
 }
 
-/* BEGIN GENERATED: kinds (by make.py from kinds.py; do not edit) */
+/* BEGIN GENERATED: kinds (by make.py; do not edit) */
 relation[type=event] >[role=point] node[kind][kind!~/^(start|finish|aid|water|toilet|medical|parking|location|token|food|info|lap|neutral_support|split|merge)$/] {
     throwWarning: tr("event point with an unknown kind= (it draws as a flag)");
     group: tr("trailmaps.app Event");
 }
 
-node[kind=~/^(start|finish|aid|water|toilet|medical|parking|location|token|food|info|lap|neutral_support|split|merge)$/][!JOSM_search("child type=event")] {
-    throwOther: tr("node with an event kind= that is in no event relation (add it to the event with the role point)");
+node:new[kind][!JOSM_search("child type=event")],
+node:new[group][!JOSM_search("child type=event")],
+way:new[kind][!JOSM_search("child type=event")],
+way:new[group][!JOSM_search("child type=event")] {
+    throwOther: tr("new node or way with kind= or group= that is in no event relation (add it to the event)");
     group: tr("trailmaps.app Event");
 }
 /* END GENERATED: kinds */
@@ -102,15 +110,40 @@ node[kind=~/^(start|finish|aid|water|toilet|medical|parking|location|token|food|
 /* Colours and groups                                                  */
 /* ------------------------------------------------------------------ */
 
-/* BEGIN GENERATED: colours (by make.py from kinds.py; do not edit) */
-relation[type=event] > *[colour][colour!~/^(?i)(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$/] {
+/* BEGIN GENERATED: colours (by make.py; do not edit) */
+relation[type=event] >[role=~/^(point|zone|line)$/] *[colour][colour!~/^(?i)(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$/] {
     throwWarning: tr("colour= that the map cannot use (it takes a CSS color name, or a 3 or 6 digit hex color; the default is drawn)");
+    group: tr("trailmaps.app Event");
+}
+
+relation[type=event] >[role=course] relation[colour][colour!~/^(?i)(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$/] {
+    throwWarning: tr("colour= on a course that JOSM cannot show (use a CSS color name, or a 3 or 6 digit hex color)");
     group: tr("trailmaps.app Event");
 }
 /* END GENERATED: colours */
 
 relation[type=event] >[role=no_preride] relation[colour] {
     throwOther: tr("colour= on a race-day-only route (it is not used: the route draws as yellow and black hazard tape)");
+    group: tr("trailmaps.app Event");
+}
+
+relation[type=event] >[role=~/^(course|no_preride)$/] relation[!name] {
+    throwOther: tr("event route without name= (the map calls it Route and its id)");
+    group: tr("trailmaps.app Event");
+}
+
+relation[type=event] >[role=~/^(course|no_preride)$/] relation[type!=route] {
+    throwOther: tr("event route that is not tagged type=route (the build takes it, but the paint style and the preset expect a route relation)");
+    group: tr("trailmaps.app Event");
+}
+
+relation[type=event] >[role=~/^(course|no_preride)$/] relation[oneway][oneway!=yes] {
+    throwWarning: tr("oneway= on an event route with a value other than yes (the build reads only yes: the route gets no direction)");
+    group: tr("trailmaps.app Event");
+}
+
+relation[type=event] >[role=point] node[directions][directions!=yes] {
+    throwWarning: tr("directions= on an event point with a value other than yes (the build reads only yes: the popup gets no link)");
     group: tr("trailmaps.app Event");
 }
 

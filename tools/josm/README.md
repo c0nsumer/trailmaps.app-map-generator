@@ -58,8 +58,11 @@ And for the paint style:
 3. In URL / File pick `tools/josm/trailmaps-event-josm.zip`, and click OK
    twice.
 
-The style is added on top of a base style, so leave one on above it in the
-list: JOSM's default style, or Potlatch 2.
+The style is added on top of a base style, so leave one on: JOSM's default
+style, or Potlatch 2. In the Active styles list the event style has to be below
+the base style, as a style lower in the list wins. If you add or turn on
+Potlatch 2 after this style, move this style back down below it (the arrow
+buttons beside the list do that).
 
 And for the validator rules:
 
@@ -76,10 +79,11 @@ To see it all working, open
 
 After changing anything here, run `python3 tools/josm/make.py` from the repo
 root, which writes the zip again, and restart JOSM. (A style alone reloads from
-the Map Paint Styles panel: right click it and pick Reload from file.) The zip
-is the same byte for byte each time it's made from the same files, so it only
-shows up in `git status` when something in it changed. Commit it with the
-change.
+the Map Paint Styles panel: right click it and pick Reload from file.) `make.py`
+writes the zip only when what's in it changed, so it only shows up in
+`git status` then. Commit it with the change. (Made twice on one machine, the
+zip is the same byte for byte. Another machine's zlib can pack the same files to
+different bytes, which is why `make.py` compares what's in the zip.)
 
 The paint style also loads unzipped, straight from `trailmaps-event.mapcss`,
 as it finds `icons/` beside itself. The preset loads unzipped too, but without
@@ -100,8 +104,7 @@ There are six items, under Presets -> trailmaps.app Event:
 - Event Zone: a closed way, with `name`, `colour`, `description`, and `group`.
 - Event Line: a way, with `name`, `colour`, and `group`.
 
-Each field says whether it's required or optional, and what the map does without
-it.
+Each field says whether it's optional, and what the map does without it.
 
 A preset sets tags, and nothing else. What makes a node a point (or a way a
 zone) is its role in the event relation, so each member still has to be added
@@ -156,6 +159,8 @@ Mistakes draw in magenta, so they're hard to miss:
 - A way under any role but `zone` or `line`, or a node under any role but
   `point`: a magenta dash or ring, and "event role?". (The build drops these,
   and they're gone from the park's own data too.)
+- The ways of a relation under any role but `course` or `no_preride` (eg: a
+  multipolygon as a zone, or a route under `courses`): the same magenta dash.
 
 The style has four settings, in the Map Paint Styles panel's right-click menu:
 
@@ -183,29 +188,40 @@ Errors, which stop the build:
 - A zone that isn't a closed way.
 - A `course` or `no_preride` member that isn't a relation.
 
-Warnings, which the build drops or ignores:
+Warnings, which the build drops, ignores, or warns about:
 
 - A member under a role that isn't one of the five.
 - A point that isn't a node, or a zone or line that isn't a way.
 - A point, zone, or line that is one of the park's own objects (it has eg:
   `highway=` or `amenity=`). It would be gone from the park's data.
-- A point with an unknown `kind=` (it draws as a flag).
-- A `colour=` the map can't use, on a point, zone, line, or course.
+- A point with no `kind=`, or an unknown one (it draws as a flag).
+- A `colour=` the map can't use, on a point, zone, or line.
+- A `colour=` on a course that isn't a CSS color name or a 3 or 6 digit hex
+  color. (The build lets more through for a course, eg: `#RRGGBBAA`, but JOSM
+  can't show it, and the documented form is the same as for the others.)
 - A `group=` on a course.
+- A `oneway=` on a course or race-day-only route, or a `directions=` on a point,
+  with any value but `yes`. (The build reads only `yes`.)
+- An event with no course and no race-day-only route. (The build stops, unless
+  the map's config adds a route of its own.)
 
 Informational, which are allowed but worth a look:
 
-- A point with no `kind=`.
 - An event with no `ref=`, or no `name=`. (The `ref` matters when a file holds
   more than one event.)
+- A course or race-day-only route with no `name=`, or that isn't tagged
+  `type=route`.
 - A `colour=` on a race-day-only route, where it isn't used.
-- A node with one of the event kinds that is in no event relation.
+- A new node or way with a `kind=` or a `group=` that is in no event relation.
+  (New means never uploaded, which is every object you draw in an event file.)
 
 JOSM hides the informational level by default. To see those, turn on Edit ->
 Preferences -> Data validator -> Tests -> Show informational level.
 
-The rules can't see two things the build checks: whether the file has
-`upload='never'`, and whether a directed course's ways connect in order.
+The rules don't cover everything the build checks. Among what they can't see:
+whether the file has `upload='never'`, whether a directed course's ways connect
+in order, whether a course rides a one-way trail in reverse, and whether two
+events share a `ref=`.
 
 ## Where JOSM differs from the map
 
@@ -222,19 +238,25 @@ The rules can't see two things the build checks: whether the file has
   the courses in the event, and two courses in one color show as one band.
 - The style looks at the first six `colour=` values, and the first six names,
   among all the relations a way is in. A way in more relations than that can
-  miss a band or a name.
-- A route label is left off when the way looks too short for it. The style
-  works that out from the way's length and the zoom, without the latitude, so
-  near the equator JOSM can still draw a label that doesn't fit in a corner of
+  miss a name, or show a course's band in gray. It always has a band if it's in
+  a course.
+- A file with two events draws both at once: the style can't tell one event's
+  routes from the other's.
+- A course that is a super-relation (a relation of route relations) isn't drawn.
+  The build takes one, but the style only looks at the ways of the course
+  relation itself.
+- A route label is left off when the way looks too short for it, and at any zoom
+  below 15. The style works the way's length in pixels out from its length and
+  the zoom, and guesses the label's width at 6 px a character. If JOSM's font is
+  wider than that, a label that doesn't quite fit can be drawn in a corner of
   the map view.
 - Course direction isn't drawn. A paint style can't see the order of a route's
   members, so there are no arrows. JOSM's relation editor shows whether the
   members connect in order.
-- A course or `no_preride` member that isn't a route relation isn't marked by
-  the paint style. The validator rules cover this one.
 - A tagged point, zone, or line that was never added to the event looks like any
-  other node or way. (The validator rules find such a point by its `kind=`, at
-  the informational level. A zone or line has no tag to find it by.)
+  other node or way. (The validator rules find one by its `kind=` or `group=`,
+  at the informational level. A zone or line with no `group=` has no tag to find
+  it by.)
 
 ## Adding a kind
 
@@ -286,17 +308,23 @@ JDK and `xmllint`) and downloads JOSM's tested jar into `dist/`. It then:
 - renders both with JOSM's renderer to `dist/check-example.png` and
   `dist/check-mistakes.png`.
 
-It fails on a parse error, an icon that doesn't load, a color JOSM can't read, a
-point in `check/mistakes.osm` that draws in the wrong fill or glyph color, a way
-there with the wrong course bands or route label, or
-any warning in JOSM's log. It also fails if the validator rules flag anything in
-the example event, or flag anything but the marked objects in
-`check/mistakes.osm` (or miss one of them). The two images are there to look at:
-the check can't judge them.
+It fails on a parse error, an icon that doesn't load (the kinds' icons in the
+preset's list included), a color JOSM can't read, a CSS color name JOSM doesn't
+know (but `rebeccapurple`, which the style handles itself), or any warning in
+JOSM's log. In `check/mistakes.osm` it fails on a point that draws in the wrong
+fill or glyph color, a way with the wrong course bands, hazard tape, or route
+label, and a route label that isn't left off when zoomed out. It also fails if
+the validator rules flag anything in the example event, or flag an object of
+`check/mistakes.osm` at any level but the one the object names (or flag one that
+names none). The two images are there to look at: the check can't judge them.
+
+The check runs the style with its settings as they come, and only at the two
+zooms above. It prints each setting's label as JOSM shows it.
 
 `check/mistakes.osm` holds one point of every kind, points and zones in each
 sort of `colour=`, ways in one, two, and three courses and in one of the park's
-own routes, and each mistake the style or the rules mark. Its `check:`
+own routes, a way in more relations than the style looks at, and each mistake
+the style or the rules mark. Its `check:`
 tags say what the check expects of an object. It isn't an example of a good
 event file.
 

@@ -6,10 +6,8 @@
 import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.openstreetmap.josm.data.osm.DataSet;
 import org.openstreetmap.josm.data.osm.OsmPrimitive;
@@ -24,8 +22,13 @@ import org.openstreetmap.josm.data.validation.tests.MapCSSTagChecker;
 import org.openstreetmap.josm.gui.mappaint.Cascade;
 import org.openstreetmap.josm.gui.mappaint.MapPaintStyles;
 import org.openstreetmap.josm.gui.mappaint.MultiCascade;
+import org.openstreetmap.josm.gui.mappaint.StyleSetting;
+import org.openstreetmap.josm.gui.mappaint.mapcss.CSSColors;
 import org.openstreetmap.josm.gui.mappaint.mapcss.MapCSSStyleSource;
 import org.openstreetmap.josm.gui.tagging.presets.TaggingPreset;
+import org.openstreetmap.josm.gui.tagging.presets.TaggingPresetItem;
+import org.openstreetmap.josm.gui.tagging.presets.items.ComboMultiSelect;
+import org.openstreetmap.josm.gui.tagging.presets.items.PresetListEntry;
 import org.openstreetmap.josm.gui.tagging.presets.TaggingPresetReader;
 import org.openstreetmap.josm.io.CachedFile;
 import org.openstreetmap.josm.io.OsmReader;
@@ -59,6 +62,25 @@ public class Check {
             }
         }
         System.out.println("preset: " + items + " entries with icons");
+        // The icons of the entries in a list, such as the kinds.
+        int listed = 0;
+        for (TaggingPreset preset : presets) {
+            for (TaggingPresetItem item : preset.data) {
+                if (!(item instanceof ComboMultiSelect)) {
+                    continue;
+                }
+                for (PresetListEntry choice : ((ComboMultiSelect) item).presetListEntries()) {
+                    if (choice.icon == null) {
+                        continue;
+                    }
+                    listed++;
+                    if (choice.getIcon() == null) {
+                        problems.add("preset '" + preset.getRawName() + "': list icon " + choice.icon + " did not load");
+                    }
+                }
+            }
+        }
+        System.out.println("preset: " + listed + " list entries with icons");
 
         // The style.
         String entry;
@@ -78,6 +100,38 @@ public class Check {
             problems.add("style: " + warning);
         }
         System.out.println("style: " + style.rules.size() + " rules");
+        // A setting's label, as JOSM shows it: an apostrophe that is not doubled
+        // in tr() is dropped.
+        for (StyleSetting setting : style.settings) {
+            if (setting instanceof StyleSetting.PropertyStyleSetting) {
+                System.out.println("  setting: " + ((StyleSetting.PropertyStyleSetting<?>) setting).label);
+            }
+        }
+
+        // Every CSS colour name but the ones named is a colour JOSM knows, and
+        // the same one.
+        for (int i = 2; i < args.length; i++) {
+            if (!args[i].endsWith("css_colors.py")) {
+                continue;
+            }
+            int known = 0;
+            java.util.regex.Matcher line = java.util.regex.Pattern.compile("\"([a-z]+)\": \"(#[0-9A-F]{6})\"")
+                    .matcher(new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(args[i]))));
+            while (line.find()) {
+                java.awt.Color color = CSSColors.get(line.group(1));
+                if (color == null) {
+                    if (!"rebeccapurple".equals(line.group(1))) {
+                        problems.add("JOSM does not know the colour name " + line.group(1));
+                    }
+                    continue;
+                }
+                known++;
+                if (!line.group(2).equals(String.format("#%02X%02X%02X", color.getRed(), color.getGreen(), color.getBlue()))) {
+                    problems.add("JOSM has another colour for " + line.group(1) + " than css_colors.py");
+                }
+            }
+            System.out.println("colours: JOSM knows " + known + " of the names in css_colors.py");
+        }
 
         // The validator rules. JOSM leaves the informational ones off by default.
         Config.getPref().putBoolean("validator.other", true);
@@ -90,6 +144,9 @@ public class Check {
 
         // The style on each file: every icon it asks for must load.
         for (int i = 2; i < args.length; i++) {
+            if (!args[i].endsWith(".osm")) {
+                continue;
+            }
             DataSet data = OsmReader.parseDataSet(new FileInputStream(args[i]), null);
             int styled = 0;
             for (OsmPrimitive primitive : data.allPrimitives()) {
@@ -118,14 +175,14 @@ public class Check {
                     }
                     // What the test file says a point should draw as.
                     String ink = primitive.get("check:ink");
-                    if (ink != null && icon != null && "default".equals(layer.getKey())
-                            && !icon.toString().contains("-" + ink + ".svg")) {
+                    if (ink != null && "default".equals(layer.getKey())
+                            && (icon == null || !icon.toString().contains("-" + ink + ".svg"))) {
                         problems.add(args[i] + ": '" + primitive.get("name") + "' should take the " + ink + " glyph, got " + icon);
                     }
                     String fill = primitive.get("check:fill");
                     java.awt.Color drawn = cascade.get("symbol-fill-color", null, java.awt.Color.class);
-                    if (fill != null && drawn != null
-                            && !fill.equalsIgnoreCase(String.format("#%02X%02X%02X", drawn.getRed(), drawn.getGreen(), drawn.getBlue()))) {
+                    if (fill != null && "tm_fill".equals(layer.getKey()) && (drawn == null
+                            || !fill.equalsIgnoreCase(String.format("#%02X%02X%02X", drawn.getRed(), drawn.getGreen(), drawn.getBlue())))) {
                         problems.add(args[i] + ": '" + primitive.get("name") + "' should be filled " + fill + ", got " + drawn);
                     }
                     any |= !"Cascade{ }".equals(cascade.toString());
@@ -142,6 +199,9 @@ public class Check {
                         Float width = layer.getValue().get("width", null, Float.class);
                         java.awt.Color color = layer.getValue().get("color", null, java.awt.Color.class);
                         if (layer.getKey().startsWith("tm_course_") && width != null && color != null) {
+                            if (byWidth.containsKey(width)) {
+                                problems.add(args[i] + ": '" + primitive.get("name") + "' has two bands of one width");
+                            }
                             byWidth.put(width, String.format("#%02X%02X%02X", color.getRed(), color.getGreen(), color.getBlue()));
                         }
                     }
@@ -161,28 +221,48 @@ public class Check {
                     if (!primitive.get("check:label").equals(label)) {
                         problems.add(args[i] + ": '" + primitive.get("name") + "' should be labelled '" + primitive.get("check:label") + "', got '" + label + "'");
                     }
+                    // Zoomed out to where a way of the test file is some 40 px
+                    // long, the label does not fit and must be left off.
+                    MultiCascade far = new MultiCascade();
+                    style.apply(far, primitive, 100.0, false);
+                    Cascade farNames = far.hasLayer("tm_route_names") ? far.getCascade("tm_route_names") : null;
+                    String farLabel = farNames == null ? "" : farNames.get("text", "", String.class);
+                    if (!farLabel.isEmpty()) {
+                        problems.add(args[i] + ": '" + primitive.get("name") + "' should have no label when zoomed out, got '" + farLabel + "'");
+                    }
+                    boolean mistake = cascades.hasLayer("tm_mistake") && cascades.getCascade("tm_mistake").get("color") != null;
+                    if (mistake != "yes".equals(primitive.get("check:mistake"))) {
+                        problems.add(args[i] + ": '" + primitive.get("name") + "' is " + (mistake ? "" : "not ") + "drawn as a mistake");
+                    }
+                }
+                String text = primitive.get("check:text");
+                if (text != null) {
+                    String got = cascades.getCascade("default").get("text", "", String.class);
+                    if (!text.equals(got)) {
+                        problems.add(args[i] + ": " + primitive.getPrimitiveId() + " should have the text '" + text + "', got '" + got + "'");
+                    }
                 }
             }
             System.out.println(args[i] + ": " + styled + " objects styled");
 
-            // The rules on each file. An object tagged check:flag=yes must be
-            // flagged, and nothing else may be.
+            // The rules on each file. check:flag names the levels an object must
+            // be flagged at (error, warning, other), and nothing else may be flagged.
             checker.clear();
             checker.visit(data.allPrimitives());
-            Set<OsmPrimitive> flagged = new HashSet<>();
+            Map<OsmPrimitive, java.util.TreeSet<String>> flagged = new java.util.HashMap<>();
             for (TestError error : checker.getErrors()) {
                 // The first object is the one at fault; a member's event follows it.
                 OsmPrimitive first = error.getPrimitives().iterator().next();
-                flagged.add(first);
+                flagged.computeIfAbsent(first, k -> new java.util.TreeSet<>()).add(error.getSeverity().name().toLowerCase());
                 System.out.println("  " + error.getSeverity() + ": " + error.getDescription()
                         + " [" + first.getPrimitiveId() + " " + first.get("name") + "]");
             }
             for (OsmPrimitive primitive : data.allPrimitives()) {
-                boolean expected = "yes".equals(primitive.get("check:flag"));
-                if (expected && !flagged.contains(primitive)) {
-                    problems.add(args[i] + ": the validator should flag " + primitive.getPrimitiveId() + " " + primitive.getKeys());
-                } else if (!expected && flagged.contains(primitive)) {
-                    problems.add(args[i] + ": the validator should not flag " + primitive.getPrimitiveId() + " " + primitive.getKeys());
+                String expected = primitive.get("check:flag") == null ? "" : primitive.get("check:flag");
+                String got = flagged.containsKey(primitive) ? String.join(",", flagged.get(primitive)) : "";
+                if (!expected.equals(got)) {
+                    problems.add(args[i] + ": the validator should flag " + primitive.getPrimitiveId() + " '" + primitive.get("name")
+                            + "' at '" + expected + "', got '" + got + "'");
                 }
             }
             System.out.println(args[i] + ": " + flagged.size() + " objects flagged by the validator");

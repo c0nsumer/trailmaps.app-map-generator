@@ -289,7 +289,6 @@ ROUTE_SLOTS = 6
 BAND = 11  # px: the band of a way's first course
 RING = 8  # px: what each further course adds to the width (half on each side)
 NO_COLOUR = "#9E9E9E"
-LABEL_SIZE = 10  # px
 LABEL_GLYPH = 6  # px: room allowed for each character of a route label
 # Web Mercator metres to a pixel at zoom 0. A way is at least this many pixels
 # long at zoom z: its length in metres, times 2 to the z, divided by this.
@@ -298,28 +297,48 @@ LABEL_ZOOMS = range(15, 24)
 
 
 def style_courses():
-    """The band of each course a way is in, and the names of its event routes.
+    """The band of each course a way is in, its hazard tape, and the names of
+    its event routes.
 
     MapCSS matches a way to one parent relation only, so a way in two courses
     cannot be styled once for each. Instead the way asks for the colour= of
     every relation it is in, and a search then says which of those belong to
     one of the event's courses. Each such colour takes the next band out."""
-    in_course = 'way[JOSM_search("child (type=route role:course child type=event)")]'
-    in_route = 'way[JOSM_search("child (type=route (role:course or role:no_preride) child type=event)")]'
-    usable = "^(?i)(#([0-9a-f]{3}|[0-9a-f]{6})|" + "|".join(sorted(CSS_COLORS)) + ")$"
+    in_course = 'way[is_prop_set("tm_in_course", "default")]'
+    in_plain_course = 'way[is_prop_set("tm_in_plain_course", "default")]'
+    in_no_preride = 'way[is_prop_set("tm_in_no_preride", "default")]'
+    and_in_course = '[is_prop_set("tm_in_course", "default")]'
+    not_in_course = '[!is_prop_set("tm_in_course", "default")]'
     by_hand = "rebeccapurple"  # JOSM knows every CSS name but this one
+    usable = "^(#([0-9a-f]{3}|[0-9a-f]{6})|" + "|".join(sorted(CSS_COLORS)) + ")$"
 
     def search(key, value, roles):
         # The value goes into a search inside double quotes.
         quoted = f'replace(replace({value}, "\\\\", "\\\\\\\\"), "\\"", "\\\\\\"")'
-        return f'JOSM_search(concat("child (type=route {roles} {key}=\\"", {quoted}, "\\" child type=event)"))'
+        return f'JOSM_search(concat("child ({roles} {key}=\\"", {quoted}, "\\" child type=event)"))'
 
-    rules = []
+    def is_role(role, more=""):
+        return f'relation{more}[JOSM_search("child type=event role:{role}")] > way'
+
+    last = f'any(prop("tm_next", "tm_course_{ROUTE_SLOTS - 1}"), 0)'
+    rules = [
+        "/* Which ways are in the event's routes. These are the only rules that run",
+        "   on every way that is in a relation; the rest run on these ways alone.",
+        "   They mark the way on its default layer, where the rules below look. */",
+        f"{is_role('course')} {{ tm_in_course: 1; }}",
+        f"{is_role('course', '[!colour]')} {{ tm_in_plain_course: 1; }}",
+        f"{is_role('no_preride')} {{ tm_in_no_preride: 1; }}",
+        "",
+    ]
     for slot in range(ROUTE_SLOTS):
         layer = f"tm_course_{slot}"
         before = f'any(prop("tm_next", "tm_course_{slot - 1}"), 0)' if slot else "0"
         colour = f'prop("tm_route_colour", "{layer}")'
-        is_course = f'{in_course}[is_prop_set("tm_route_colour", "{layer}")][{search("colour", colour, "role:course")}]'
+        # A search takes no account of case, so "Orange" and "orange" would
+        # each find the same course: a colour is drawn once.
+        new = "".join(
+            f'[lower({colour}) != any(prop("tm_drawn", "tm_course_{earlier}"), "")]' for earlier in range(slot)
+        )
         rules += [
             f"/* The colour= in place {slot + 1} of the way's relations. */",
             f"{in_course}::{layer} {{\n"
@@ -327,38 +346,30 @@ def style_courses():
             f"    tm_rank: {before};\n"
             f"    tm_next: {before};\n"
             "}",
-            f"{is_course}::{layer} {{\n"
-            f"    z-index: {-5 - slot / 10:.1f};\n"
+            f'{in_course}[is_prop_set("tm_route_colour", "{layer}")]{new}'
+            f'[{search("colour", colour, "role:course")}]::{layer} {{\n'
+            f"    z-index: {-5 - slot / 100:.2f};\n"
             f'    width: eval({BAND} + {RING} * prop("tm_rank"));\n'
-            f"    color: {NO_COLOUR};\n"
+            f'    color: eval(cond(lower(prop("tm_route_colour")) == "{by_hand}", "{CSS_COLORS[by_hand]}", '
+            f'cond(regexp_test("{usable}", lower(prop("tm_route_colour"))), lower(prop("tm_route_colour")), '
+            f'"{NO_COLOUR}")));\n'
             "    opacity: 0.85;\n"
             "    linecap: none;\n"
+            '    tm_drawn: eval(lower(prop("tm_route_colour")));\n'
             '    tm_next: eval(prop("tm_rank") + 1);\n'
-            "}",
-            f'{is_course}[regexp_test("{usable}", {colour})]::{layer} {{\n'
-            f'    color: eval(cond(lower(prop("tm_route_colour")) == "{by_hand}", "{CSS_COLORS[by_hand]}", '
-            'lower(prop("tm_route_colour"))));\n'
             "}",
             "",
         ]
-    last = f'any(prop("tm_next", "tm_course_{ROUTE_SLOTS - 1}"), 0)'
-    rules += [
-        "/* A course with no colour= is the outermost band, in gray. */",
-        'way[JOSM_search("child (type=route role:course -colour=* child type=event)")]::tm_course_plain {\n'
-        "    z-index: -5.9;\n"
+    plain = (
+        "    z-index: -5.99;\n"
         f"    width: eval({BAND} + {RING} * {last});\n"
         f"    color: {NO_COLOUR};\n"
         "    opacity: 0.85;\n"
         "    linecap: none;\n"
-        "}",
-        "",
-        "/* The names of the event routes a way is in, of the names of all its relations. */",
-    ]
-    plain = 'JOSM_search("child (type=route role:course -colour=* child type=event)")'
-    outer = f'({BAND} + {RING} * (max(1, prop("tm_bands", "tm_tape")) - 1)) * 0.5 + {TAPE_SIDE / 2:g}'
-    no_preride = 'JOSM_search("child (type=route role:no_preride child type=event)")'
+    )
+    outer = f'({BAND} + {RING} * (prop("tm_bands", "tm_tape") - 1)) * 0.5 + {TAPE_SIDE / 2:g}'
     side = "\n".join(
-        f"{in_course}[{no_preride}]::tm_tape_{name} {{\n"
+        f"{in_no_preride}{and_in_course}::tm_tape_{name} {{\n"
         "    z-index: -4;\n"
         '    repeat-image: "icons/tape/side.svg";\n'
         "    repeat-image-align: center;\n"
@@ -366,42 +377,54 @@ def style_courses():
         "}"
         for name, sign in (("left", ""), ("right", "-"))
     )
-    rules[-2:-2] = [
+    rules += [
+        "/* A course with no colour= is the outermost band, in gray. So is a course",
+        f"   whose colour= was not among the first {ROUTE_SLOTS} of the way's relations: a way in",
+        "   a course always has a band. */",
+        f"{in_course}[{last} == 0]::tm_course_plain {{\n{plain}}}",
+        f"{in_plain_course}::tm_course_plain {{\n{plain}}}",
+        "",
         "/* Race day only. Where no course rides the way, it is a lane of hazard tape.",
         "   Where one does, the tape runs down both sides of the course's bands, which",
         "   are as wide as the number of them (tm_bands) makes them. */",
-        f"{in_course}::tm_tape {{ tm_bands: eval({last} + cond({plain}, 1, 0)); }}",
-        f"way[{no_preride}][!{in_course[4:-1]}]::tm_tape_lane {{\n"
+        f"{in_course}::tm_tape {{ tm_bands: eval(max(1, {last})); }}",
+        f"{in_plain_course}[{last} > 0]::tm_tape {{ tm_bands: eval({last} + 1); }}",
+        f"{in_no_preride}{not_in_course}::tm_tape_lane {{\n"
         "    z-index: -4;\n"
         '    repeat-image: "icons/tape/lane.svg";\n'
         "    repeat-image-align: center;\n"
         "}",
         side,
         "",
+        "/* The names of the event routes a way is in, of the names of all its",
+        "   relations. A name is taken once, whatever its case. */",
     ]
     names = ['    tm_names: "";']
     for slot in range(ROUTE_SLOTS):
         name = f'get(parent_tags("name"), {slot})'
-        is_ours = search("name", f'any({name}, "")', "(role:course or role:no_preride)")
+        seen = f' || lower({name}) == lower(any(get(parent_tags("name"), {slot - 1}), ""))' if slot else ""
+        is_ours = search("name", name, "(role:course or role:no_preride)")
         names.append(
-            f'    tm_names: eval(cond({is_ours}, cond(prop("tm_names") == "", {name}, '
-            f'concat(prop("tm_names"), " + ", {name})), prop("tm_names")));'
+            f'    tm_names: eval(cond(any({name}, "") == ""{seen}, prop("tm_names"), cond({is_ours}, '
+            f'cond(prop("tm_names") == "", {name}, concat(prop("tm_names"), " + ", {name})), prop("tm_names"))));'
         )
+    body = "\n".join(names)
     rules += [
-        f'{in_route}[setting("show_route_names")]::tm_route_names {{\n' + "\n".join(names) + "\n}",
+        f'{in_course}[setting("show_route_names")]::tm_route_names,\n'
+        f'{in_no_preride}[setting("show_route_names")]::tm_route_names {{\n{body}\n}}',
         "",
         "/* The label is drawn only where the way is long enough for it: JOSM draws a",
         "   label that is longer than its way in a corner of the map. A way is at",
-        "   least as many pixels long as these rules work out. */",
+        "   least as many pixels long as these rules work out, and there is no label",
+        f"   below zoom {LABEL_ZOOMS[0]}. */",
     ]
     for zoom in LABEL_ZOOMS:
         last_zoom = zoom == LABEL_ZOOMS[-1]
-        selector = f"way|z{zoom}{'-' if last_zoom else ''}"
         fits = (
             f'waylength() * {2**zoom / ZOOM_0:.6f} >= length(prop("tm_names")) * {LABEL_GLYPH} + {2 * LABEL_GLYPH}'
         )
         rules.append(
-            f'{selector}[setting("show_route_names")][{in_route[4:-1]}]::tm_route_names {{ '
+            f'way|z{zoom}{"-" if last_zoom else ""}[is_prop_set("tm_names", "tm_route_names")]::tm_route_names {{ '
             f'text: eval(cond({fits}, prop("tm_names"), "")); }}'
         )
     return "\n".join(rules)
@@ -421,9 +444,13 @@ def validator_kinds():
                 "event point with an unknown kind= (it draws as a flag)",
             ),
             _warning(
-                f'node[kind=~/^({kinds})$/][!JOSM_search("child type=event")]',
+                ",\n".join(
+                    f'{what}:new[{key}][!JOSM_search("child type=event")]'
+                    for what in ("node", "way")
+                    for key in ("kind", "group")
+                ),
                 "throwOther",
-                "node with an event kind= that is in no event relation (add it to the event with the role point)",
+                "new node or way with kind= or group= that is in no event relation (add it to the event)",
             ),
         ]
     )
@@ -431,16 +458,27 @@ def validator_kinds():
 
 def validator_colours():
     usable = "/^(?i)(" + HEX + "|" + "|".join(sorted(CSS_COLORS)) + ")$/"
-    return _warning(
-        f"relation[type=event] > *[colour][colour!~{usable}]",
-        "throwWarning",
-        "colour= that the map cannot use (it takes a CSS color name, or a 3 or 6 digit hex color; the default is drawn)",
+    return "\n\n".join(
+        [
+            _warning(
+                f"relation[type=event] >[role=~/^(point|zone|line)$/] *[colour][colour!~{usable}]",
+                "throwWarning",
+                "colour= that the map cannot use (it takes a CSS color name, or a 3 or 6 digit hex color; "
+                "the default is drawn)",
+            ),
+            # The build lets more through for a course than for the others.
+            _warning(
+                f"relation[type=event] >[role=course] relation[colour][colour!~{usable}]",
+                "throwWarning",
+                "colour= on a course that JOSM cannot show (use a CSS color name, or a 3 or 6 digit hex color)",
+            ),
+        ]
     )
 
 
 def _fill(text, name, body, opener, closer):
     """Put body between the BEGIN GENERATED and END GENERATED lines for name."""
-    begin = f"{opener} BEGIN GENERATED: {name} (by make.py from kinds.py; do not edit) {closer}"
+    begin = f"{opener} BEGIN GENERATED: {name} (by make.py; do not edit) {closer}"
     end = f"{opener} END GENERATED: {name} {closer}"
     pattern = re.compile(r"([ \t]*)" + re.escape(begin) + r"\n(?:.*?\n)?[ \t]*" + re.escape(end), re.S)
     if len(pattern.findall(text)) != 1:
@@ -514,10 +552,13 @@ def zip_in_step(entries):
         return False
     try:
         with zipfile.ZipFile(path) as z:
-            held = [(i.filename, z.read(i), i.date_time, i.external_attr, i.compress_type) for i in z.infolist()]
+            held = [
+                (i.filename, z.read(i), i.date_time, i.external_attr, i.compress_type, i.create_system)
+                for i in z.infolist()
+            ]
     except zipfile.BadZipFile:
         return False
-    return held == [(n, d, (1980, 1, 1, 0, 0, 0), 0o100644 << 16, zipfile.ZIP_DEFLATED) for n, d in entries]
+    return held == [(n, d, (1980, 1, 1, 0, 0, 0), 0o100644 << 16, zipfile.ZIP_DEFLATED, 3) for n, d in entries]
 
 
 def main():
@@ -528,7 +569,7 @@ def main():
     wanted.update({f"icons/{name}": text for name, text in icons.items()})
 
     stale = [name for name, text in wanted.items() if not (ROOT / name).is_file() or (ROOT / name).read_text() != text]
-    on_disk = {str(p.relative_to(ROOT)) for p in (ROOT / "icons").rglob("*.svg")}
+    on_disk = {p.relative_to(ROOT).as_posix() for p in (ROOT / "icons").rglob("*.svg")}
     extra = sorted(on_disk - set(wanted))
 
     # The check's test file holds one point of every kind.
