@@ -57,6 +57,16 @@ trailheads:  # the driver waits for a point
 - {{name: Start, coordinates: [-87.6, 46.5]}}
 """
 
+# The example with one color for its race-day-only route.
+ONE_COLOR_YAML = f"""\
+name: One Color
+slug: one-color
+osm_file: {EXAMPLE_YAML.with_suffix(".osm")}
+event_mode:
+  relation: auto
+  no_preride_style: {{colors: [blue]}}
+"""
+
 # Inline event routes on the example's ways, so that they share coordinates
 # with each other and with the Long Course. By route: its ways, and whether
 # each is ridden along its drawing order. All but "plain" are one-way.
@@ -205,10 +215,13 @@ def seen(tmp_path_factory):
     mixed, reversible = configs / "mixed.yaml", configs / "reversible.yaml"
     mixed.write_text(MIXED_YAML, encoding="utf-8")
     reversible.write_text(REVERSIBLE_YAML, encoding="utf-8")
+    one_color = configs / "one_color.yaml"
+    one_color.write_text(ONE_COLOR_YAML, encoding="utf-8")
     with contextlib.ExitStack() as servers:
         urls = [servers.enter_context(_served(_build_map(config, tmp_path_factory.mktemp("map"))))
                 for config in (FIXTURE_YAML, EXAMPLE_YAML, mixed, reversible,
-                               _write_inline_config(configs), *_write_custom_configs(configs))]
+                               _write_inline_config(configs), *_write_custom_configs(configs),
+                               one_color)]
         proc = subprocess.run(
             [node, str(DRIVER), urls[0], chromium, *urls[1:]],
             cwd=REPO_ROOT, capture_output=True, text=True, timeout=420)
@@ -953,6 +966,7 @@ def test_tape_pieces_join_into_one_line_a_side(seen):
         "next edge head on": [[-1, "1 2 3"], [1, "1 2 3"]],
         "another look": [[-1, "1 2"], [-1, "2 3"]],
         "apart": [[-1, "1 2"], [-1, "5 6"]],
+        "middle of a lane, head on": [[0, "1 2 3 4"]],
     }
 
 
@@ -970,20 +984,54 @@ def test_the_example_tapes_only_the_stretch_its_course_shares(seen):
     assert sorted(g["edges"]) == [
         ["Field Crossing", ["-103"], None], ["Orchard Flow", ["-101"], "-103"]]
     assert g["order"] == [
-        "dim-tint", "trail-tap-glow", "race-day-tape-lift", "race-day-tape-casing",
-        "race-day-tape-stripes", "trail-lanes"]
+        "dim-tint", "trail-tap-glow", "race-day-tape-lift", "race-day-lane-casing",
+        "race-day-lane-stripes", "race-day-tape-casing", "race-day-tape-stripes",
+        "trail-lanes"]
     assert g["courseHidden"] == [["-103"]]
 
 
 def test_the_tape_follows_the_selection(seen):
     def tape(pushed, dimmed):
-        return [{"side": side, "pushed": pushed, "dimmed": dimmed} for side in (-1, 1)]
+        return [{"part": "tape", "side": side, "pushed": pushed, "dimmed": dimmed}
+                for side in (-1, 1)]
+
+    def lane(dimmed):
+        return [{"part": "lane", "dimmed": dimmed}]
     g = seen["tape"]
-    assert g["rest"] == tape(False, False)
-    assert g["course"] == tape(True, False)
-    assert g["other"] == tape(False, True)
-    lifts = [p for p in g["raceDay"] if p["side"] == 0]
-    assert lifts and g["raceDay"] == lifts + tape(True, False)
+    assert g["rest"] == tape(False, False) + lane(False)
+    assert g["course"] == tape(True, False) + lane(True)
+    assert g["other"] == tape(False, True) + lane(True)
+    # Both kinds glow: the taped stretch and the route's own lane.
+    lift = {"part": "lift"}
+    assert [p for p in g["raceDay"] if p != lift] == tape(True, False) + lane(False)
+    assert g["raceDay"][0] == g["raceDay"][-2] == lift
+
+
+def test_the_race_day_lane_is_striped_where_no_course_rides(seen):
+    g = seen["raceDayLane"]
+    assert g["console"] == []
+    alone = {"on": ["Field Crossing"], "lines": 1}
+    assert g["rest"] == alone and g["back"] == alone
+    assert g["hidden"] == {"on": [], "lines": 0}
+    assert g["courseHidden"]["on"] == ["Field Crossing", "Orchard Flow"]
+    assert g["imageAfterFlip"] is True
+
+
+def test_the_race_day_swatches_are_striped(seen):
+    g = seen["raceDayLane"]
+    assert g["models"] == {"raceDay": [True, "svg"], "course": [False, "span"]}
+    striped = {"striped": True, "fills": ["black", "#FFD400"]}
+    assert [s for s in g["panel"] if s["striped"]] == [striped]
+    assert g["chip"] == [striped] and g["popup"] == [True]
+
+
+def test_one_race_day_color_draws_solid(seen):
+    g = seen["raceDayLane"]["oneColor"]
+    assert g["console"] == []
+    assert g["image"] is False and g["patterns"] == 0 and g["laneLayers"] == []
+    assert g["tapeColor"] == "blue" and g["parts"] == ["tape"]
+    assert g["lane"] == {"color": "blue", "name": "Race Day Only"}
+    assert not any(s["striped"] for s in g["panel"])
 
 
 def test_the_popup_says_race_day_only(seen):
@@ -996,7 +1044,8 @@ def test_the_popup_says_race_day_only(seen):
 
 
 def test_a_yaml_built_event_map_has_no_tape(seen):
-    assert seen["noTape"] == {"source": False, "layers": [], "shipped": True, "marked": False}
+    assert seen["noTape"] == {
+        "source": False, "layers": [], "image": False, "shipped": True, "marked": False}
 
 
 def _runs(seen, highlighted, on, map_name="inlineRoutes"):

@@ -35,9 +35,13 @@ _ROUTE_ROLES = ("course", "no_preride")
 # The member type each drawn role takes.
 _DRAWN_ROLES = {"point": "node", "zone": "way", "line": "way"}
 
-# The dash of a way ridden on race day only, unless the config restyles it.
-# Its colors are also the hazard tape's, where a course rides that way.
-NO_PRERIDE_DEFAULT = {"pattern": [2, 1], "cap": "butt", "colors": ["black", "#FFD400"]}
+# The colors of a way ridden on race day only, unless the config restyles it:
+# diagonal hazard stripes, on the route's own lane or down the sides of a
+# course that rides that way.
+NO_PRERIDE_COLORS = ["black", "#FFD400"]
+# The rest of the dash such a route draws as instead, where the config's
+# no_preride_style sets a part of a dash.
+NO_PRERIDE_DASH = {"pattern": [2, 1], "cap": "butt"}
 
 
 class EventRelationError(Exception):
@@ -494,21 +498,31 @@ def resolve_into_config(config):
     em["featured"] = _with_new(em.get("featured"), route_ids)
 
     if event["no_preride"]:
-        style = {**NO_PRERIDE_DEFAULT, **(em.get("no_preride_style") or {})}
+        style = em.get("no_preride_style") or {}
+        colors = style.get("colors") or NO_PRERIDE_COLORS
+        # A pattern or a cap says nothing about stripes, so a config that
+        # sets one is asking for a dash.
+        dash = None
+        if "pattern" in style or "cap" in style:
+            dash = {**NO_PRERIDE_DASH, **style, "colors": colors}
         dashed = dict(config.get("dashed_relations") or {})
-        leaves = []
+        leaves, tape_lanes = [], []
         expansions = detect_super_expansions(event["no_preride"], parsed[2])
         for rel_id in event["no_preride"]:
             # The fetch replaces a super-relation with its routes, so a
             # dash keyed by the parent would reach nothing.
             for leaf in expansions.get(rel_id) or [rel_id]:
                 leaves.append(leaf)
-                if leaf not in dashed:
-                    dashed[leaf] = copy.deepcopy(style)
+                if leaf in dashed:
+                    continue
+                if dash:
+                    dashed[leaf] = copy.deepcopy(dash)
+                else:
+                    tape_lanes.append(leaf)
         config["dashed_relations"] = dashed
-        # A one-color style makes a solid tape.
-        colors = style["colors"]
-        config["_no_preride"] = {"routes": leaves, "colors": [colors[0], colors[-1]]}
+        # A one-color style makes a solid tape and a solid lane.
+        config["_no_preride"] = {
+            "routes": leaves, "tape_lanes": tape_lanes, "colors": [colors[0], colors[-1]]}
 
     msg = _summary(event, label)
     console.step(msg, detail=True)

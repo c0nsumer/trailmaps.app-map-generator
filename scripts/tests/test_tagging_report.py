@@ -152,6 +152,13 @@ def test_a_dash_with_its_own_colors_needs_no_colour():
     assert audit(snap, None, plain)["routes_missing_colour"] == [("9", "Race Day Only")]
 
 
+def test_a_lane_of_race_day_tape_needs_no_colour():
+    snap = _snap([_feature([10], [[-87.60, 46.50], [-87.59, 46.50]], route_id="9")],
+                 routes={"9": {"name": "Race Day Only", "colour": ""}})
+    config = {**_CFG, "_no_preride": {"routes": [9], "tape_lanes": [9], "colors": ["a", "b"]}}
+    assert audit(snap, None, config)["routes_missing_colour"] == []
+
+
 def test_relation_missing_name_and_colour():
     snap = _snap([_feature([10], [[-87.60, 46.50], [-87.59, 46.50]],
                            route_id="9")],

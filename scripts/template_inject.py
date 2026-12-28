@@ -644,6 +644,12 @@ def inject_config_into_template(template_content, config, trails_geojson):
         if no_preride and route_id in no_preride["routes"]:
             route_info["noPreride"] = True
             route_info["tapeColors"] = no_preride["colors"]
+            if route_id in no_preride["tape_lanes"]:
+                # The colors stand for the route everywhere, over a tag or
+                # a relation_colors entry, as a dash's own colors do.
+                route_info["colour"] = no_preride["colors"][0]
+                if no_preride["colors"][0] != no_preride["colors"][1]:
+                    route_info["tapeLane"] = True
 
         # Mark routes that have an effective direction schedule (per-relation
         # override or system-wide default) so the runtime can find them quickly

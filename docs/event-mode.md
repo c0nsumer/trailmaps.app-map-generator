@@ -83,8 +83,8 @@ The roles are:
   is. Its color comes from its own `colour=` tag.
 - `no_preride`: a route relation for a segment ridden on race day only. It is
   featured like a course. Where a course rides the same way, the course gets a
-  yellow and black tape border. Elsewhere the segment draws as a yellow and
-  black dash.
+  yellow and black tape border. Elsewhere the segment draws as a strip of
+  the same tape.
 - `point`: a node. It reads `name`, `kind`, `colour`, `description`,
   `directions=yes`, and `group`.
 - `zone`: a closed way, drawn as a filled area. It reads `name`, `colour`,
@@ -122,8 +122,8 @@ What a `no_preride` stretch looks like depends on whether a course rides it:
 - Where a course rides it, the course keeps its color, and diagonal yellow and
   black tape runs along both outer sides. The `no_preride` route has no line or
   name of its own there.
-- Where no course rides it, the `no_preride` route draws as a yellow and black
-  dash.
+- Where no course rides it, the `no_preride` route's own line is a strip of the
+  same diagonal tape.
 
 Tapping either kind shows "Race day only" in the popup. If only part of the
 highlighted trail is race day only, the popup says "Race day only in part".
@@ -131,17 +131,21 @@ Selecting the `no_preride` route highlights both kinds.
 
 The tape follows the ways that both relations list. A course from
 `event_mode.routes` has a line of its own and no OSM ways, so it gets no tape,
-and the dash draws beside it.
+and the `no_preride` route's own line draws beside it.
 
-The `no_preride` dash is `pattern: [2, 1]`, `cap: butt`, and
-`colors: [black, "#FFD400"]`. The dash keeps direction arrows and
-trail labels, and the route's row in the [routes panel](#routes-panel-in-event-mode) shows the dash. To
-restyle it, set `event_mode.no_preride_style`. It takes `pattern`, `cap`, and
-`colors`, and any of the three you leave out keeps its default. `colors` also
-sets the tape's two colors. If you give one color, the tape is solid. The tape's
-width and stripes are fixed. A `dashed_relations` entry for the same route wins
-over both for the dash, and leaves the tape alone. The dash brings its
-own colors, so a `colour=` tag on a `no_preride` route is not used.
+The striped line keeps direction arrows and trail labels, and the route's row in
+the [routes panel](#routes-panel-in-event-mode) shows the stripes. To change the
+colors, set `event_mode.no_preride_style.colors`. The default is
+`[black, "#FFD400"]`. It sets the line and the tape together. If you give one
+color, both are solid. The width and the stripes are fixed.
+
+To draw the line as a dash instead, set `pattern` or `cap` in
+`no_preride_style`. The one you leave out keeps its default, which is
+`pattern: [2, 1]` or `cap: butt`. A `dashed_relations` entry for the same route
+wins over `no_preride_style`, so the line draws as that dash with no diagonal
+stripes. Neither dash changes the tape. The stripes and
+the `no_preride_style` dash bring their own colors, so neither uses a `colour=`
+tag on the `no_preride` route.
 
 If a course is tagged `oneway=yes`, it is ridden in the order of its members, and
 selecting the course shows that direction with arrows on its lane. The same tag
@@ -194,7 +198,7 @@ To make a file of your own:
    field), and it stays in this file. If the course has a set direction, add
    `oneway=yes` to the relation.
 4. If part of a course is ridden on race day only, put those ways in a route
-   relation of their own. If you leave them out of the course relation, the dash
+   relation of their own. If you leave them out of the course relation, the tape
    fills the gap in the course line (the example does this). That stretch is
    then not counted in the course's distance, and it stays dim when the course
    is highlighted. If you keep them in the course relation too, the course's
@@ -227,7 +231,7 @@ osm_file: venue.osm
 
 event_mode:
   relation: auto                   # or the relation's ref= tag, eg: example-race
-  # no_preride_style:              # restyle the no_preride dash and tape
+  # no_preride_style:              # recolor the no_preride line and tape
   #   colors: [black, orange]
 ```
 
@@ -400,10 +404,10 @@ course show and the ones on unused trails don't.
 event_mode:
   relation: auto                   # optional; "auto" or a type=event
                                    # relation's ref= in osm_file
-  no_preride_style:                # optional; dash and tape style
-    pattern: [2, 1]
-    cap: butt
-    colors: [black, "#FFD400"]
+  no_preride_style:                # optional; line and tape style
+    colors: [black, "#FFD400"]     # two colors = stripes, one = solid
+    # pattern: [2, 1]              # draws the line as a dash instead
+    # cap: butt                    # likewise
 
   routes:                          # optional, list
     - id: <string>                 # required if entry present

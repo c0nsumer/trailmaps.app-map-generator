@@ -2,6 +2,7 @@
 //
 // Usage: node event_runtime.mjs <url> <chromium-executable> <example-url>
 //          <mixed-url> <reversible-url> <inline-url> <custom-url>
+//          <inline-oneway-url> <one-color-url>
 //
 // Drives the built event fixture (and, for the riding order and the
 // arrows, the example event, a map of its trails in mixed color modes, a
@@ -18,7 +19,8 @@ import {
   arrowsAt, arrowsDrawn, arrowsRow, drawnArrows, flipArrowsRow, unforceArrows,
 } from "./lane_arrows.mjs";
 
-const [url, executablePath, exampleUrl, mixedUrl, reversibleUrl, inlineUrl, customUrl, inlineOnewayUrl] = process.argv.slice(2);
+const [url, executablePath, exampleUrl, mixedUrl, reversibleUrl, inlineUrl, customUrl, inlineOnewayUrl,
+  oneColorUrl] = process.argv.slice(2);
 
 let browser;
 try {
@@ -455,6 +457,7 @@ async function tap(page, lngLat) {
     text: p.textContent,
     title: p.querySelector(".popup-title")?.textContent ?? null,
     tags: p.querySelectorAll("b, i, u, img").length,
+    raceDayStriped: !!p.querySelector(".popup-race-day .popup-route-swatch.is-striped"),
   })));
 }
 const popupText = (popups) => popups.map((p) => p.text).join(" | ");
@@ -1156,6 +1159,8 @@ scenario("race-day tape rules", async () => {
         piece(1, at(1, 2)), piece(1, at(1, 2), 1), piece(2, at(3, 2)), piece(2, at(3, 2), 1)),
       "another look": joined(piece(1, at(1, 2)), piece(2, at(2, 3), -1, "dimmed")),
       "apart": joined(piece(1, at(1, 2)), piece(2, at(5, 6))),
+      "middle of a lane, head on": joined(
+        piece(1, at(1, 2), 0), piece(1, at(3, 2), 0), piece(2, at(4, 3), 0)),
     };
 
     const lane = (kind, ...xs) => ({
@@ -1179,22 +1184,21 @@ scenario("race-day tape rules", async () => {
 
 // The tape on the example, whose Long Course and Race Day Only share
 // Orchard Flow, and the popup on it and on a stretch with no course.
+const tapeDrawn = (page) => page.evaluate(async () =>
+  (await map.getSource(TAPE_SOURCE).getData()).features.map((f) => f.properties));
 scenario("race-day tape on the map", async () => {
   const { context, page, logged } = await openRide(exampleUrl);
   const drawn = async (route = null) => {
     await page.evaluate((id) => (id === null ? clearHighlight() : highlightRoute(id)), route);
     await arrowsAt(page, ORCHARD_FLOW, 17);
-    return page.evaluate(async () => {
-      const { features } = await map.getSource(TAPE_SOURCE).getData();
-      return features.map((f) => f.properties);
-    });
+    return tapeDrawn(page);
   };
   const r = {
     edges: await page.evaluate(() => laneGraph.edges
       .filter((e) => e.routes.includes("-103") || e.properties.race_day)
       .map((e) => [e.properties.trail_name, e.routes, e.properties.race_day ?? null])),
     order: (await drawOrder(page)).filter(
-      (id) => id.startsWith("race-day-tape") || ["dim-tint", "trail-tap-glow", "trail-lanes"].includes(id)),
+      (id) => id.startsWith("race-day-") || ["dim-tint", "trail-tap-glow", "trail-lanes"].includes(id)),
     rest: await drawn(),
     course: await drawn("-101"),
     other: await drawn("-102"),
@@ -1213,11 +1217,94 @@ scenario("race-day tape on the map", async () => {
   return { tape: r };
 });
 
+// The race-day-only route's own lane: which trails its stripes run on, and
+// the same map with a one-color style.
+const readStripedLanes = (page) => page.evaluate(async () => {
+  const lines = (await map.getSource(TAPE_SOURCE).getData()).features
+    .filter((f) => f.properties.part === "lane");
+  // An end of a trail can touch another trail, so its middle tells.
+  const on = laneGraph.edges.filter((e) => {
+    const i = Math.floor(e.coords.length / 4) * 2;
+    const p = window.maplibreLanes.mercatorToLngLat(e.coords[i], e.coords[i + 1]);
+    return lines.some((f) => f.geometry.coordinates.some(
+      (c) => Math.hypot(c[0] - p[0], c[1] - p[1]) < 5e-5));
+  }).map((e) => e.properties.trail_name).sort();
+  return { on, lines: lines.length };
+});
+// Waits for the stripes to run on the trails of `want`; a toggle reaches
+// them after two trips to the plugin's worker.
+async function stripedLanes(page, want) {
+  let seen;
+  for (let i = 0; i < 50; i++) {
+    seen = await readStripedLanes(page);
+    // A trail whose last route is hidden leaves the graph before its
+    // stripes go, so the count of lines must agree.
+    if (seen.on.join() === want && !!want === seen.lines > 0) break;
+    await page.waitForTimeout(200);
+  }
+  return seen;
+}
+const swatchesOf = (page, selector) => page.evaluate((s) => [...document.querySelectorAll(s)]
+  .map((el) => ({ striped: el.classList.contains("is-striped"),
+    fills: [...new Set([...el.querySelectorAll("[fill], [stroke]")]
+      .map((x) => x.getAttribute("fill") ?? x.getAttribute("stroke")))] })), selector);
+
+scenario("race-day lane", async () => {
+  const { context, page, logged } = await openRide(exampleUrl);
+  await arrowsAt(page, ORCHARD_FLOW, 17);
+  const setVisible = (ids) => page.evaluate((want) => {
+    visibleRoutes.clear();
+    for (const id of want) visibleRoutes.add(id);
+    refreshLaneGraph();
+  }, ids);
+  const r = { rest: await stripedLanes(page, "Field Crossing") };
+  const row = (name) => page.evaluate((n) => {
+    const el = routeSwatchEl(routeSwatchModel(CONFIG.routes[n]), "route-panel-swatch");
+    return [el.classList.contains("is-striped"), el.tagName.toLowerCase()];
+  }, name);
+  r.models = { raceDay: await row("-103"), course: await row("-101") };
+  r.panel = await swatchesOf(page, ".route-panel-swatch");
+  await page.evaluate(() => highlightRoute("-103"));
+  r.chip = await swatchesOf(page, "#highlight-chip .highlight-chip-swatch");
+  await page.evaluate(() => clearHighlight());
+  r.popup = (await tapLaneOn(page, "Field Crossing")).map((p) => p.raceDayStriped);
+  await page.evaluate(() => showColorScheme("dark"));
+  await page.waitForTimeout(500);
+  r.imageAfterFlip = await page.evaluate(() => map.hasImage(TAPE_IMAGE));
+  await setVisible(["-101", "-102"]);
+  r.hidden = await stripedLanes(page, "");
+  await setVisible(["-102", "-103"]);
+  r.courseHidden = await stripedLanes(page, "Field Crossing,Orchard Flow");
+  await setVisible(["-101", "-102", "-103"]);
+  r.back = await stripedLanes(page, "Field Crossing");
+  r.console = logged;
+  await context.close();
+
+  const solid = await openRide(oneColorUrl);
+  await arrowsAt(solid.page, ORCHARD_FLOW, 17);
+  r.oneColor = {
+    ...await solid.page.evaluate(() => ({
+      image: map.hasImage(TAPE_IMAGE),
+      patterns: map.getStyle().layers.filter((l) => l.id.startsWith("race-day-")
+        && l.paint["line-pattern"]).length,
+      laneLayers: map.getLayersOrder().filter((id) => id.startsWith("race-day-lane")),
+      tapeColor: map.getPaintProperty(TAPE_STRIPE_LAYER, "line-color"),
+      lane: laneRouteMeta()["-103"],
+    })),
+    parts: [...new Set((await tapeDrawn(solid.page)).map((p) => p.part))],
+    panel: await swatchesOf(solid.page, ".route-panel-swatch"),
+    console: solid.logged,
+  };
+  await solid.context.close();
+  return { raceDayLane: r };
+});
+
 scenario("no tape without an event relation", async () => {
   const { context, page } = await openRide(inlineUrl);
   const r = await page.evaluate(() => ({
     source: !!map.getSource(TAPE_SOURCE),
-    layers: map.getLayersOrder().filter((id) => id.startsWith("race-day-tape")),
+    layers: map.getLayersOrder().filter((id) => id.startsWith("race-day-")),
+    image: map.hasImage(TAPE_IMAGE),
     shipped: routeLaneFeatures(raceDayRuns()) === routesData.features,
     marked: laneGraph.edges.some((e) => e.properties.race_day),
   }));

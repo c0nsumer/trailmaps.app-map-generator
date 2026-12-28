@@ -12,5 +12,5 @@ title: "Example Event Map"
 osm_file: example-event.osm
 event_mode:
   relation: auto                   # the file's one type=event relation
-  # no_preride_style:              # restyle the race-day-only dash and tape
+  # no_preride_style:              # recolor the race-day-only line and tape
   #   colors: [black, orange]

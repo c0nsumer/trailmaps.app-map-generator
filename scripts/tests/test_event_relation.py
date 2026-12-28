@@ -464,25 +464,29 @@ def test_ids_the_config_already_has_are_not_repeated(tmp_path):
     assert ev["courses"] == [-2, -1, -2]
 
 
-def test_no_preride_gets_the_default_dash():
-    assert _resolved()["dashed_relations"][-103] == {
-        "pattern": [2, 1], "cap": "butt", "colors": ["black", "#FFD400"]}
+@pytest.mark.parametrize("style, colors", [
+    ({}, ["black", "#FFD400"]),
+    ({"colors": ["white", "blue"]}, ["white", "blue"]),
+    ({"colors": ["blue"]}, ["blue", "blue"]),
+])
+def test_no_preride_lane_is_tape_and_not_a_dash(style, colors):
+    c = _resolved(no_preride_style=style)
+    assert -103 not in c["dashed_relations"]
+    assert c["_no_preride"] == {"routes": [-103], "tape_lanes": [-103], "colors": colors}
 
 
-def test_no_preride_style_overrides_the_default():
-    c = _resolved(no_preride_style={"colors": ["white", "blue"]})
-    assert c["dashed_relations"][-103] == {
-        "pattern": [2, 1], "cap": "butt", "colors": ["white", "blue"]}
-    assert c["_no_preride"] == {"routes": [-103], "colors": ["white", "blue"]}
+@pytest.mark.parametrize("style, dash", [
+    ({"pattern": [3, 3]}, {"pattern": [3, 3], "cap": "butt", "colors": ["black", "#FFD400"]}),
+    ({"cap": "round", "colors": ["blue"]},
+     {"pattern": [2, 1], "cap": "round", "colors": ["blue"]}),
+])
+def test_a_no_preride_style_with_a_part_of_a_dash_is_a_dash(style, dash):
+    c = _resolved(no_preride_style=style)
+    assert c["dashed_relations"][-103] == dash
+    assert c["_no_preride"]["tape_lanes"] == []
 
 
-def test_a_one_color_no_preride_style_makes_a_solid_tape():
-    c = _resolved(no_preride_style={"colors": ["blue"]})
-    assert c["dashed_relations"][-103]["colors"] == ["blue"]
-    assert c["_no_preride"]["colors"] == ["blue", "blue"]
-
-
-def test_no_preride_dash_reaches_a_super_relations_routes(tmp_path):
+def test_no_preride_tape_reaches_a_super_relations_routes(tmp_path):
     config = _config_for(
         tmp_path,
         _rel(-1, type="route") + _rel(-2, type="route")
@@ -490,10 +494,10 @@ def test_no_preride_dash_reaches_a_super_relations_routes(tmp_path):
         + _rel(-20, _member("relation", -3, "no_preride"), type="event"))
     config["dashed_relations"] = {-2: [4, 4]}
     event_relation.resolve_into_config(config)
-    assert config["dashed_relations"] == {
-        -1: event_relation.NO_PRERIDE_DEFAULT, -2: [4, 4]}      # the curator's entry wins
-    # The tape reaches both routes, and a dash of the curator's own leaves it alone.
-    assert config["_no_preride"] == {"routes": [-1, -2], "colors": ["black", "#FFD400"]}
+    # The curator's dash wins for that route's own lane, and leaves the tape alone.
+    assert config["dashed_relations"] == {-2: [4, 4]}
+    assert config["_no_preride"] == {
+        "routes": [-1, -2], "tape_lanes": [-1], "colors": ["black", "#FFD400"]}
 
 
 def test_resolving_twice_changes_nothing(capsys):
