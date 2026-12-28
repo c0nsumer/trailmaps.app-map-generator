@@ -13084,6 +13084,16 @@ function poiMetaLabel(p) {
     return POI_TYPE_META_LABEL[p.type] || p.type;
 }
 
+// The type a point's own Search row states. An event point states its
+// kind, as a toilet or a water point on any map states what it is: the
+// family is only how Search sorts them. A whole-category row states the
+// family, and so does a point with no known kind.
+function poiRowTypeLabel(p, members) {
+    const kind = p.type === POI.EVENT && !p.uid.startsWith("category:")
+        && eventKind(sharedEventKind(members));
+    return kind ? kind.label.toLowerCase() : poiMetaLabel(members[0]);
+}
+
 // What a whole-category row stands for: a POI type, except that event
 // points are two categories, "event:course" and "event:event".
 function poiCategory(p) {
@@ -15629,7 +15639,7 @@ function makePoiRow(p) {
     // IS the aggregate signal.
     const meta = document.createElement("span");
     meta.className = "finder-row-meta";
-    const typeLabel = poiMetaLabel(members[0]);
+    const typeLabel = poiRowTypeLabel(p, members);
     meta.textContent = p.isGroup
         ? `${typeLabel} (× ${p.count})`
         : typeLabel;

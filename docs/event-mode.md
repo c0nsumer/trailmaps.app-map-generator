@@ -316,10 +316,11 @@ family's name. So "marshals" finds every point in the Marshals group, and "aid"
 finds every aid station. "course marker" finds every course marker, and "event
 marker" finds every event marker.
 
-A point's Search result states its family under its name. Points with the same
-name and the same kind share one result, with a count. "Course Markers" and
-"Event Markers" results can also stand for a whole family. Picking one highlights
-all of its points.
+A point's Search result states its kind beside its name (eg: "aid station"), as
+a toilet or a water point does on any map. A point with no known kind states
+"event marker". Points with the same name and the same kind share one result,
+with a count. "Course Markers" and "Event Markers" results can also stand for a
+whole family. Picking one highlights all of its points.
 
 ## Zones and lines
 

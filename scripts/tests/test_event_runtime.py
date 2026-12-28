@@ -344,16 +344,19 @@ def test_same_named_points_of_two_kinds_get_a_row_each(seen):
         [seen["kinds"]["water"], seen["kinds"]["toilet"]])
     twins = [r for r in seen["families"]["all"] if r["name"] == "Twin"]
     assert sorted((r["meta"], r["members"]) for r in twins) == [
-        ("course marker", [["Twin", "lap"]]), ("event marker", [["Twin", "info"]])]
+        ("info", [["Twin", "info"]]), ("lap", [["Twin", "lap"]])]
     assert len({r["uid"] for r in twins}) == 2
 
 
 @pytest.mark.parametrize(("name", "meta"), [
-    ("Start", "course marker"), ("Coin", "course marker"),
-    ("Feed", "event marker"), ("Odd", "event marker"),
+    ("Start", "start"), ("Coin", "token"), ("Feed", "aid station"),
+    # A point with no known kind, and a whole-family row, state the family.
+    ("Odd", "event marker"), ("Course Markers", "course marker"),
+    ("Event Markers", "event marker"),
 ])
-def test_the_type_line_names_the_family(seen, name, meta):
-    assert [r["meta"] for r in seen["families"]["all"] if r["name"] == name] == [meta]
+def test_the_type_line_names_the_kind(seen, name, meta):
+    assert [r["meta"].split(" (")[0] for r in seen["families"]["all"]
+            if r["name"] == name] == [meta]
 
 
 COURSE = {"start", "finish", "lap", "split", "merge", "token"}
@@ -364,10 +367,8 @@ def test_a_family_label_finds_that_family_only(seen, search, course):
     rows = seen["families"][search]
     kinds = [kind for r in rows for _, kind in r["members"]]
     assert kinds and all((kind in COURSE) is course for kind in kinds)
-    assert {r["meta"].split(" (")[0] for r in rows} == {f"{search} marker"}
     every = {tuple(m) for r in seen["families"]["all"]
-             if r["meta"].split(" (")[0] in ("course marker", "event marker")
-             for m in r["members"]}
+             if r["name"] in ("Course Markers", "Event Markers") for m in r["members"]}
     assert {tuple(m) for r in rows for m in r["members"]} == {
         m for m in every if (m[1] in COURSE) is course}
     # The row for the whole family leads the list.
