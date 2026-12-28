@@ -92,7 +92,7 @@ relation[type=event] >[role=point] node[!kind] {
 }
 
 /* BEGIN GENERATED: kinds (by make.py; do not edit) */
-relation[type=event] >[role=point] node[kind][kind!~/^(start|finish|aid|water|toilet|medical|parking|post|token|food|info|lap|neutral_support|split|merge)$/] {
+relation[type=event] >[role=point] node[kind][kind!~/^(start|finish|aid|water|toilet|medical|parking|post|token|food|info|awards|lap|neutral_support|split|merge)$/] {
     throwWarning: tr("event point with an unknown kind= (it draws as a flag)");
     group: tr("trailmaps.app Event");
 }

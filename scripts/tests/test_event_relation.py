@@ -641,6 +641,7 @@ def test_the_kinds_out_on_the_course():
     ("medical", "Medical", "plus-thick"),
     ("post", "Post", "map-marker"),
     ("info", "Info", "information-outline"),
+    ("awards", "Awards", "medal"),
     ("token", "Token", "ticket"),
     ("lap", "Lap", "repeat-variant"),
     ("neutral_support", "Neutral Support", "tools"),

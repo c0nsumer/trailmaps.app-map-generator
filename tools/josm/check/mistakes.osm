@@ -23,6 +23,7 @@
   <node id='-13' lat='43.605600' lon='-83.086312'><tag k='kind' v='neutral_support' /></node>
   <node id='-14' lat='43.605600' lon='-83.086013'><tag k='kind' v='split' /></node>
   <node id='-15' lat='43.605600' lon='-83.085714'><tag k='kind' v='merge' /></node>
+  <node id='-972' lat='43.605600' lon='-83.085415'><tag k='kind' v='awards' /></node>
   <!-- Points with a colour=: the first six are used, the last three are not -->
   <node id='-16' lat='43.605420' lon='-83.089900'><tag k='name' v='Dark hex' /><tag k='check:ink' v='light' /><tag k='check:fill' v='#1B5E20' /><tag k='kind' v='aid' /><tag k='colour' v='#1B5E20' /></node>
   <node id='-17' lat='43.605420' lon='-83.089422'><tag k='name' v='Pale hex' /><tag k='check:ink' v='dark' /><tag k='check:fill' v='#FFEB3B' /><tag k='kind' v='water' /><tag k='colour' v='#FFEB3B' /></node>
@@ -204,6 +205,7 @@
     <member type='node' ref='-9' role='point' />
     <member type='node' ref='-10' role='point' />
     <member type='node' ref='-11' role='point' />
+    <member type='node' ref='-972' role='point' />
     <member type='node' ref='-12' role='point' />
     <member type='node' ref='-13' role='point' />
     <member type='node' ref='-14' role='point' />

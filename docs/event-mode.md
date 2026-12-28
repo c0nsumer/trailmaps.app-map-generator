@@ -272,7 +272,7 @@ point's `colour=` follows the same rule as a zone's or line's
 [`colour=`](#zones-and-lines). Points listed in `event_mode.pois` have no color
 of their own.
 
-Each of the fifteen kinds has a default [group](#groups), `infield` or `course`.
+Each of the sixteen kinds has a default [group](#groups), `infield` or `course`.
 A point is in its kind's group unless its own `group` says otherwise. The group
 doesn't change how a point draws.
 
@@ -292,6 +292,7 @@ kind's glyph, from [Material Design Icons](https://pictogrammers.com/library/mdi
 | `token` | `course` | icon chip | "Token" | `ticket` |
 | `food` | `infield` | icon chip | "Food" | `food` |
 | `info` | `infield` | icon chip | "Info" | `information-outline` |
+| `awards` | `infield` | icon chip | "Awards" | `medal` |
 | `lap` | `course` | icon chip | "Lap" | `repeat-variant` |
 | `neutral_support` | `course` | icon chip | "Neutral Support" | `tools` |
 | `split` | `course` | icon chip | "Course Split" | `call-split` |
@@ -304,6 +305,7 @@ markers. A `post` has no chip on the map, and its Search row shows its label.
 Its glyph is what JOSM draws for it.
 
 `lap` marks where a course splits between another lap and the finish.
+`awards` marks where the awards podium sits.
 
 `post` is a named spot where event staff are stationed (eg: a marshal at a road
 crossing). It doesn't need anything standing at it. There is no config key for adding or

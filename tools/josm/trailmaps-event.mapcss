@@ -95,6 +95,7 @@ relation[type=event] >[role=point] node[kind=post] { tm_glyph: "post"; tm_kind_n
 relation[type=event] >[role=point] node[kind=token] { tm_glyph: "token"; tm_kind_name: "Token"; }
 relation[type=event] >[role=point] node[kind=food] { tm_glyph: "food"; tm_kind_name: "Food"; }
 relation[type=event] >[role=point] node[kind=info] { tm_glyph: "info"; tm_kind_name: "Info"; }
+relation[type=event] >[role=point] node[kind=awards] { tm_glyph: "awards"; tm_kind_name: "Awards"; }
 relation[type=event] >[role=point] node[kind=lap] { tm_glyph: "lap"; tm_kind_name: "Lap"; }
 relation[type=event] >[role=point] node[kind=neutral_support] { tm_glyph: "neutral_support"; tm_kind_name: "Neutral Support"; }
 relation[type=event] >[role=point] node[kind=split] { tm_glyph: "split"; tm_kind_name: "Course Split"; }

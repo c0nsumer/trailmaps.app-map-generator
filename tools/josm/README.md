@@ -99,7 +99,7 @@ There are six items, under Presets -> trailmaps.app Event:
 - Event Race-Day-Only Route: the same, for a `no_preride` member. It has no
   `colour`, as the map doesn't use it.
 - Event Point: a node, with `name`, `kind`, `colour`, `description`,
-  `directions=yes`, and `group`. Kind is a list of the fifteen kinds, each with
+  `directions=yes`, and `group`. Kind is a list of the sixteen kinds, each with
   its icon. Group is a list of the two values, `infield` and `course`.
 - Event Zone: a closed way, with `name`, `colour`, `description`, and `group`.
 - Event Line: a way, with `name`, `colour`, and `group`.
@@ -120,7 +120,7 @@ line is Infield.
 
 - On Course: start, finish, lap, split, merge, token, aid, water, post, and
   neutral support.
-- Infield: parking, toilets, medical, food, and info.
+- Infield: parking, toilets, medical, food, info, and awards.
 
 A point with no kind and no group is always shown. The build warns about any
 other `group=` value and ignores it.

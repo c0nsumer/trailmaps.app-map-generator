@@ -289,6 +289,7 @@ EVENT_KIND_GROUPS = {
     "token": "course",
     "food": "infield",
     "info": "infield",
+    "awards": "infield",
     "lap": "course",
     "neutral_support": "course",
     "split": "course",
