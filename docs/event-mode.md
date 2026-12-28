@@ -109,7 +109,10 @@ own colors, so a `colour=` tag on a `no_preride` route is not used.
 
 If a course is tagged `oneway=yes`, it is ridden in the order of its members, and
 selecting the course shows that direction with arrows on its lane. The same tag
-works on a `no_preride` route. With nothing selected, a stretch shows arrows only
+works on a `no_preride` route. Don't use it on a `no_preride` route that covers a
+one-way trail ridden in reverse: the course carries the direction there, and a
+`no_preride` route of one way would run along the way and disagree with the
+course. With nothing selected, a stretch shows arrows only
 where the trail is one-way or the featured routes on it agree (see
 [Direction arrows](#direction-arrows)). See
 [Directed routes](osm-mapping.md#directed-routes) for how to order the members
@@ -644,8 +647,9 @@ tap popup says "One-way" either way.
 With `direction_arrows: true`, a one-way way that no featured route uses shows
 none. Selecting a route shows its direction on its own lane. On a directed
 route's out-and-back stretch, the arrows alternate both ways. A selected route with
-no direction of its own (eg: a `no_preride` route) shows a one-way trail's own
-direction, also where a course rides it in reverse.
+no direction of its own (eg: a `no_preride` route) shows arrows only on its
+one-way trails. They point the same way as with nothing selected, so they show
+the race direction where the courses ride the trail in reverse.
 
 `direction_arrows: true` doesn't add arrows to a relation or a way without these
 tags. On these maps it still does its other two

@@ -495,6 +495,17 @@ def test_decide_stretch_arrows(seen):
         "event: courses oppose on a two-way trail": None,
         "regular map: directed against the trail, undirected company": {"direction": 1},
         "event: course against, selected": {"direction": -1, "route": "a"},
-        "event: company of a course against, selected": {"direction": 1, "route": "b"},
+        "event: company of a course against, selected": {"direction": -1, "route": "b"},
         "event: rating selected beside a course against": {"direction": 1, "route": ""},
+        "event: two undirected selected, course against": {"direction": -1},
+        "event: undirected selected, not featured, course against": {
+            "direction": -1, "route": "b"},
+        "event: undirected selected, courses disagree": {"direction": 1, "route": "b"},
+        "event: undirected selected, course out and back": {"direction": 1, "route": "b"},
+        "event: undirected selected, route against is not featured": {
+            "direction": 1, "route": "b"},
+        "event: undirected selected, two-way trail": None,
+        "event: directed selected against the other courses": {"direction": 1, "route": "b"},
+        "event: directed and undirected selected, course against": None,
+        "regular map: undirected selected, directed against": {"direction": 1, "route": "b"},
     }, shown

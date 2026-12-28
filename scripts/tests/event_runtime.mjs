@@ -18,7 +18,7 @@ import {
   arrowsAt, arrowsDrawn, arrowsRow, drawnArrows, flipArrowsRow, unforceArrows,
 } from "./lane_arrows.mjs";
 
-const [url, executablePath, exampleUrl, mixedUrl, reversibleUrl, inlineUrl, customUrl] = process.argv.slice(2);
+const [url, executablePath, exampleUrl, mixedUrl, reversibleUrl, inlineUrl, customUrl, inlineOnewayUrl] = process.argv.slice(2);
 
 let browser;
 try {
@@ -1057,6 +1057,9 @@ scenario("course arrows", async () => {
   await arrowsAt(page, ORCHARD_FLOW, 18);
   r.orchard = await arrowsDrawn(page);
   r.orchardTap = await tap(page, ORCHARD_FLOW);
+  await page.keyboard.press("Escape");
+  await arrowsAt(page, ORCHARD_FLOW, 18, "-103");
+  r.orchardRaceDay = await arrowsDrawn(page);
   r.console = logged;
   await context.close();
   return { courseArrows: r };
@@ -1173,6 +1176,15 @@ scenario("custom routes with a direction", async () => {
   r.console = logged;
   await context.close();
   return { customRoutes: r };
+});
+
+scenario("an inline route against a one-way trail", async () => {
+  const { context, page, logged } = await openRide(inlineOnewayUrl);
+  const r = { rest: await answersOnTheMap(page) };
+  for (const id of ["upstream", "-103"]) r[id] = await answersOnTheMap(page, id);
+  r.console = logged;
+  await context.close();
+  return { inlineOneway: r };
 });
 
 scenario("reversible ways head to head", async () => {

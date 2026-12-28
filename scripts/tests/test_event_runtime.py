@@ -99,6 +99,20 @@ trailheads:  # the driver waits for a point
 - {{name: Start, coordinates: [-83.0875, 43.6075]}}
 """
 
+# The same one-way trail on an event map, with "upstream" an inline route.
+INLINE_ONEWAY_YAML = """\
+name: Inline Against One-Way
+slug: inline-oneway
+osm_file: custom.osm
+relations: [-103]
+event_mode:
+  featured: [-103]
+  routes:
+{routes}
+trailheads:  # the driver waits for a point
+- {{name: Start, coordinates: [-83.0875, 43.6075]}}
+"""
+
 
 def _example_way(way_id):
     """The [lng, lat] points of one way of the example event."""
@@ -138,7 +152,8 @@ def _write_inline_config(folder):
     return path
 
 
-def _write_custom_config(folder):
+def _write_custom_configs(folder):
+    """The ordinary map and the event map over the same custom.osm."""
     osm = EXAMPLE_YAML.with_suffix(".osm").read_text(encoding="utf-8")
     for old, new in (
             ("<tag k='name' v='Field Crossing' />",
@@ -148,10 +163,12 @@ def _write_custom_config(folder):
         assert osm.count(old) == 1
         osm = osm.replace(old, new)
     (folder / "custom.osm").write_text(osm, encoding="utf-8")
-    path = folder / "custom.yaml"
-    path.write_text(CUSTOM_YAML.format(routes=_route_entries(folder, CUSTOM_ROUTES)),
-                    encoding="utf-8")
-    return path
+    ordinary, event = folder / "custom.yaml", folder / "inline_oneway.yaml"
+    ordinary.write_text(CUSTOM_YAML.format(routes=_route_entries(folder, CUSTOM_ROUTES)),
+                        encoding="utf-8")
+    upstream = _route_entries(folder, {"upstream": CUSTOM_ROUTES["upstream"]})
+    event.write_text(INLINE_ONEWAY_YAML.format(routes=upstream), encoding="utf-8")
+    return ordinary, event
 
 
 FLAG = "M14.4,6L14,4H5V21H7V14H12.6L13,16H20V6H14.4Z"
@@ -191,7 +208,7 @@ def seen(tmp_path_factory):
     with contextlib.ExitStack() as servers:
         urls = [servers.enter_context(_served(_build_map(config, tmp_path_factory.mktemp("map"))))
                 for config in (FIXTURE_YAML, EXAMPLE_YAML, mixed, reversible,
-                               _write_inline_config(configs), _write_custom_config(configs))]
+                               _write_inline_config(configs), *_write_custom_configs(configs))]
         proc = subprocess.run(
             [node, str(DRIVER), urls[0], chromium, *urls[1:]],
             cwd=REPO_ROOT, capture_output=True, text=True, timeout=420)
@@ -841,6 +858,12 @@ def test_a_course_in_reverse_leads_a_one_way_trails_arrows(seen):
     assert arrows and all(follows(a, nearest(a["at"], against)[1]) for a in arrows), arrows
     # Centered on the lanes, not on the course's.
     assert {a["route"] for a in arrows} == {None}
+    # Race Day Only has no direction of its own. Selecting it must not turn
+    # the arrows around.
+    selected = _by_way(seen["courseArrows"]["orchardRaceDay"]).get("-19", [])
+    assert selected and all(
+        follows(a, nearest(a["at"], against)[1]) for a in selected), selected
+    assert {a["route"] for a in selected} == {"-103"}
     # The trail is still one-way for everyone, and the popup says so.
     (popup,) = seen["courseArrows"]["orchardTap"]
     assert "Orchard Flow" in popup["text"] and "One-way" in popup["text"], popup
@@ -876,12 +899,12 @@ def test_a_highlighted_course_shows_its_own_direction_everywhere(seen):
     assert {e["route"] for e in climb["edges"]} == {"-101"}
 
 
-def test_a_highlighted_route_with_no_direction_shows_no_arrows(seen):
+def test_a_highlighted_route_with_no_direction_shows_arrows_only_on_a_one_way_trail(seen):
     answers = {a["trail"]: a["answer"] for a in seen["courseAnswers"]["undirected"]}
-    # But for a one-way trail, where it goes the trail's way.
+    # There it goes the way the course rides the trail, against its tag.
     on_flow = answers.pop("Orchard Flow")
     (course,) = [a for a in seen["courseAnswers"]["rest"] if a["trail"] == "Orchard Flow"]
-    assert on_flow == {"direction": -course["rode"], "route": "-103"}
+    assert on_flow == {"direction": course["rode"], "route": "-103"}
     assert set(map(str, answers.values())) == {"None"}
 
 
@@ -964,6 +987,14 @@ def test_a_custom_route_against_a_one_way_trail_leaves_the_trails_arrows(seen):
     assert _runs(seen, "-103", "upstream", "customRoutes") == ("-103", _ends("-17"))
     assert _runs(seen, "upstream", "upstream", "customRoutes") == (
         "upstream", _ends("-17")[::-1])
+
+
+def test_an_inline_route_against_a_one_way_trail_leads_an_event_maps_arrows(seen):
+    assert seen["inlineOneway"]["console"] == []
+    race = _ends("-17")[::-1]
+    assert _runs(seen, "rest", "upstream", "inlineOneway") == (None, race)
+    assert _runs(seen, "upstream", "upstream", "inlineOneway") == ("upstream", race)
+    assert _runs(seen, "-103", "upstream", "inlineOneway") == ("-103", race)
 
 
 def test_arrows_narrow_to_a_highlighted_rating(seen):

@@ -840,7 +840,8 @@ shows none.
 
 Selecting a route shows that route's direction on its own lane. On a directed
 route's out-and-back stretch, the arrows point both ways, alternating. A route
-with no set direction shows arrows only on its one-way trails. Stretches that
+with no set direction shows arrows only on its one-way trails, pointing the way
+they do with nothing selected. Stretches that
 the selected route does not use show no arrows.
 
 A two-way way gets no arrows unless a directed route uses it.

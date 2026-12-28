@@ -2010,6 +2010,7 @@ function stretchArrowsFor(edge) {
         id,
         ride: laneGraph.rides?.has(id) || isDirectedLine(id) ? edge.direction.get(id) : null,
         counts: countsAtRest(id),
+        rated: !isRouteMode(id),
     }));
     // Compared with null: the unrated lanes' key is the empty string.
     const lifted = liftedLaneKey();
@@ -2031,34 +2032,42 @@ function refreshLaneArrows() {
 // every route that has a say at rest.
 //
 // Two cases go beyond agreement. A one-way trail shows its own direction
-// at rest, whatever rides it: those are the safety arrows. One selected
-// route that rides the stretch out and back gets both-way arrows on its
-// lane, the only opposing arrows that read clearly.
+// at rest, whatever rides it, except as below: those are the safety
+// arrows. One selected route that rides the stretch out and back gets
+// both-way arrows on its lane, the only opposing arrows that read clearly.
 //
 // On an event map the courses lead a one-way trail's arrows at rest, where
 // they agree. The map is for the event's day, when a race can ride such a
 // trail in reverse, and arrows against the race would mislead the racers.
 // Where the courses don't agree, the trail's own direction stands. Routes
 // with no direction follow the trail, so they don't count against a course.
+// Selecting only such routes keeps the race direction, or the arrows would
+// turn around under the rider. A rating is not a route: its lanes keep the
+// trail's direction.
 //
 // trail: 1 or -1 for a one-way trail (today's direction), else 0.
-// routes: [{ id, ride: 1 | -1 | 0 | null (no direction), counts }].
+// routes: [{ id, ride: 1 | -1 | 0 | null (no direction), counts, rated }];
+// rated marks a rating's lane, whose id is the rating.
 // inView: null with nothing selected, else a Set of selected route ids.
 // eventMap: whether the map is an event map.
 // Returns null or { direction: 1 | -1 | 0, route? }; route puts the
 // arrows on that route's lane instead of the middle of the bundle.
 function decideStretchArrows(trail, routes, inView, eventMap = false) {
-    if (!inView && trail) {
-        const courses = eventMap ? routes.filter((r) => r.counts && r.ride != null) : [];
+    // Where the trail goes with its courses in charge; 0 on a two-way trail.
+    let led = trail;
+    if (eventMap && trail) {
+        const courses = routes.filter((r) => r.counts && r.ride != null);
         const [ride, ...others] = new Set(courses.map((r) => r.ride));
-        return { direction: ride && !others.length ? ride : trail };
+        if (ride && !others.length) led = ride;
     }
+    if (!inView && trail) return { direction: led };
     const considered = routes.filter((r) => (inView ? inView.has(r.id) : r.counts));
     if (!considered.length) return null;
     const lane = inView && considered.length === 1 ? considered[0].id : null;
     if (lane !== null && considered[0].ride === 0) return { direction: 0, route: lane };
     // A route with no direction of its own goes the trail's way.
-    const directions = new Set(considered.map((r) => r.ride ?? (trail || "both")));
+    const follow = considered.every((r) => r.ride == null && !r.rated) ? led : trail;
+    const directions = new Set(considered.map((r) => r.ride ?? (follow || "both")));
     const [direction] = directions;
     if (directions.size > 1 || direction === "both" || direction === 0) return null;
     return lane !== null ? { direction, route: lane } : { direction };

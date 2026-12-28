@@ -764,7 +764,7 @@ group("arrowState", async () => {
 group("decideStretchArrows", async () => {
   const { context, page, errors } = await open();
   const rows = await page.evaluate(() => {
-    const R = (id, ride, counts = true) => ({ id, ride, counts });
+    const R = (id, ride, counts = true, rated = false) => ({ id, ride, counts, rated });
     const sel = (...ids) => new Set(ids);
     const table = {
       "bare one-way trail": [1, [], null],
@@ -810,7 +810,24 @@ group("decideStretchArrows", async () => {
       "event: company of a course against, selected":
         [1, [R("a", -1), R("b", null)], sel("b"), true],
       "event: rating selected beside a course against":
-        [1, [R("", null), R("a", -1)], sel(""), true],
+        [1, [R("", null, true, true), R("a", -1)], sel(""), true],
+      "event: two undirected selected, course against":
+        [1, [R("a", -1), R("b", null), R("c", null)], sel("b", "c"), true],
+      "event: undirected selected, not featured, course against":
+        [1, [R("a", -1), R("b", null, false)], sel("b"), true],
+      "event: undirected selected, courses disagree":
+        [1, [R("a", -1), R("b", null), R("c", 1)], sel("b"), true],
+      "event: undirected selected, course out and back":
+        [1, [R("a", 0), R("b", null)], sel("b"), true],
+      "event: undirected selected, route against is not featured":
+        [1, [R("a", -1, false), R("b", null)], sel("b"), true],
+      "event: undirected selected, two-way trail": [0, [R("a", -1), R("b", null)], sel("b"), true],
+      "event: directed selected against the other courses":
+        [1, [R("a", -1), R("b", 1, false)], sel("b"), true],
+      "event: directed and undirected selected, course against":
+        [1, [R("a", -1), R("b", null)], sel("a", "b"), true],
+      "regular map: undirected selected, directed against":
+        [1, [R("a", -1), R("b", null)], sel("b"), false],
     };
     return Object.fromEntries(Object.entries(table).map(
       ([name, args]) => [name, decideStretchArrows(...args)]));
