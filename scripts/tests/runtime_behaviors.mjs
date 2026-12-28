@@ -790,6 +790,27 @@ group("decideStretchArrows", async () => {
       "selection not on this stretch": [1, [R("a", null)], sel("z")],
       "two selected agree": [0, [R("a", 1), R("b", 1)], sel("a", "b")],
       "two selected, one out and back": [0, [R("a", 0), R("b", 1)], sel("a", "b")],
+      // The fourth argument says the map is an event map.
+      "event: course against the trail": [1, [R("a", -1)], null, true],
+      "event: course against a trail reversed today": [-1, [R("a", 1)], null, true],
+      "event: two courses against the trail": [1, [R("a", -1), R("b", -1)], null, true],
+      "event: courses disagree on a one-way trail": [1, [R("a", -1), R("b", 1)], null, true],
+      "event: course out and back on a one-way trail": [1, [R("a", 0)], null, true],
+      "event: one against, one out and back": [1, [R("a", -1), R("b", 0)], null, true],
+      "event: course with the trail": [1, [R("a", 1)], null, true],
+      "event: course against, undirected featured company":
+        [1, [R("b", null), R("a", -1)], null, true],
+      "event: route against that is not featured": [1, [R("a", -1, false)], null, true],
+      "event: no directed route on a one-way trail": [1, [R("a", null), R("b", null)], null, true],
+      "event: bare one-way trail": [1, [], null, true],
+      "event: courses oppose on a two-way trail": [0, [R("a", 1), R("b", -1)], null, true],
+      "regular map: directed against the trail, undirected company":
+        [1, [R("b", null), R("a", -1)], null, false],
+      "event: course against, selected": [1, [R("a", -1), R("b", null)], sel("a"), true],
+      "event: company of a course against, selected":
+        [1, [R("a", -1), R("b", null)], sel("b"), true],
+      "event: rating selected beside a course against":
+        [1, [R("", null), R("a", -1)], sel(""), true],
     };
     return Object.fromEntries(Object.entries(table).map(
       ([name, args]) => [name, decideStretchArrows(...args)]));

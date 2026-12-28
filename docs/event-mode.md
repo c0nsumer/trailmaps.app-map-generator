@@ -161,7 +161,11 @@ To make a file of your own:
    beside the course color. If the course is tagged `oneway=yes` and the
    race-day-only part is in the middle, keep those ways in the course relation.
    A gap there means the course's ways don't connect in order, so the course
-   draws without its direction.
+   draws without its direction. If the course rides a one-way trail in reverse,
+   keep that way in the course relation and add it to the race-day-only relation
+   too. With nothing selected, the map then shows the race direction there, and
+   the dash warns riders not to pre-ride it. The example does this with Orchard
+   Flow.
 5. Draw each point as a new node, each zone as a new closed way, and each line
    as a new way. Don't reuse one of the park's own nodes or ways: an event
    member is left out of the basemap paths and the park's ordinary markers.
@@ -631,11 +635,17 @@ wins over `oneway` where a way has both. A featured relation that is itself tagg
 
 An arrow means "ride this way", and all arrows look the same. With nothing
 selected, only featured routes count. A stretch shows arrows only where they
-agree on one direction. A tagged one-way way keeps its own arrows, whatever
-rides it ([one exception](configuration.md#reversible-is-required-to-pair-with-a-schedule)).
+agree on one direction. A tagged one-way way keeps its own arrows
+([one exception](configuration.md#reversible-is-required-to-pair-with-a-schedule)),
+unless a directed featured route rides it in reverse. If all the directed featured
+routes on it ride it in one and the same direction, its arrows show that direction.
+If they disagree, or one of them rides it both ways, it keeps its own arrows. The
+tap popup says "One-way" either way.
 With `direction_arrows: true`, a one-way way that no featured route uses shows
 none. Selecting a route shows its direction on its own lane. On a directed
-route's out-and-back stretch, the arrows alternate both ways.
+route's out-and-back stretch, the arrows alternate both ways. A selected route with
+no direction of its own (eg: a `no_preride` route) shows a one-way trail's own
+direction, also where a course rides it in reverse.
 
 `direction_arrows: true` doesn't add arrows to a relation or a way without these
 tags. On these maps it still does its other two
@@ -1052,6 +1062,11 @@ These warnings let the build carry on:
 - `tagged like event objects but in no event relation: <list of objects>` (a
   hand-drawn node or way with `kind=` or `group=`, eg: a zone you drew but didn't
   add to the relation)
+- `course <member>: rides against the one-way tag of <ways>, so the map shows the race direction there where the courses agree; if riders must not pre-ride it, add it to a no_preride route too`
+  (only for a course tagged `oneway=yes`, and only for ways that are in no
+  `no_preride` route of the event). If riders may pre-ride the way in that
+  direction, there is nothing to fix. The build prints this one only when it
+  reads the trails from the `.osm` file again, eg: after you save the file.
 - `<file> is not marked upload='never'; the event relation is private and must not be uploaded to OpenStreetMap`
 
 The YAML checks report these against the key they name:

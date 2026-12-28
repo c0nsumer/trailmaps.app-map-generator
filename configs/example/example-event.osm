@@ -146,6 +146,21 @@
   <node id='-1136' lat='43.604731' lon='-83.092109' />
   <node id='-1137' lat='43.604874' lon='-83.089628' />
   <node id='-1138' lat='43.605126' lon='-83.089628' />
+  <node id='-1139' lat='43.610250' lon='-83.089100' />
+  <node id='-1140' lat='43.610076' lon='-83.089196' />
+  <node id='-1141' lat='43.609895' lon='-83.089192' />
+  <node id='-1142' lat='43.609716' lon='-83.089100' />
+  <node id='-1143' lat='43.609548' lon='-83.088933' />
+  <node id='-1144' lat='43.609397' lon='-83.088704' />
+  <node id='-1145' lat='43.609272' lon='-83.088425' />
+  <node id='-1146' lat='43.609181' lon='-83.088109' />
+  <node id='-1147' lat='43.610342' lon='-83.088962' />
+  <node id='-1148' lat='43.610359' lon='-83.088784' />
+  <node id='-1149' lat='43.610305' lon='-83.088581' />
+  <node id='-1150' lat='43.610185' lon='-83.088371' />
+  <node id='-1151' lat='43.610003' lon='-83.088168' />
+  <node id='-1152' lat='43.609764' lon='-83.087989' />
+  <node id='-1153' lat='43.609472' lon='-83.087850' />
 
   <!-- Event points. kind= picks the glyph, group= ties a point to an
        Options row, and a point with no name goes by its kind's name. -->
@@ -409,6 +424,35 @@
     <tag k='highway' v='path' />
     <tag k='name' v='Old Farm Trail' />
   </way>
+  <!-- Orchard Flow is one-way for everyone, in the order of its nodes:
+       down to the end of Ridge Loop. The Long Course rides it up. -->
+  <way id='-19'>
+    <nd ref='-1139' />
+    <nd ref='-1140' />
+    <nd ref='-1141' />
+    <nd ref='-1142' />
+    <nd ref='-1143' />
+    <nd ref='-1144' />
+    <nd ref='-1145' />
+    <nd ref='-1146' />
+    <nd ref='-1052' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Orchard Flow' />
+    <tag k='oneway' v='yes' />
+  </way>
+  <way id='-20'>
+    <nd ref='-1139' />
+    <nd ref='-1147' />
+    <nd ref='-1148' />
+    <nd ref='-1149' />
+    <nd ref='-1150' />
+    <nd ref='-1151' />
+    <nd ref='-1152' />
+    <nd ref='-1153' />
+    <nd ref='-1052' />
+    <tag k='highway' v='path' />
+    <tag k='name' v='Orchard Return' />
+  </way>
 
   <!-- Team Tents: a zone with its own color, in the Infield group -->
   <way id='-21'>
@@ -450,12 +494,24 @@
        The Long Course finishes across a field that is open on race day
        only. That way (Field Crossing, -17) is left out of the Long Course
        and put in a relation of its own, which the event relation lists as
-       no_preride. Its black and red dash fills the gap in the course. It
-       has no oneway=yes: a single open way fits both directions. -->
+       no_preride. Its black and red dash fills the gap in the course.
+
+       The Long Course also rides a one-way trail in reverse (Orchard Flow,
+       -19), which is allowed on race day only. That way is in the middle of
+       the course, so it stays in the Long Course, which keeps the course in
+       one piece and counts the way in its distance. It is in the
+       race-day-only relation too, so the dash draws beside the course's
+       color as a warning not to pre-ride it. With nothing selected, its
+       arrows show the race direction.
+
+       The race-day-only relation has no oneway=yes, since its two ways are
+       in different places. -->
   <relation id='-101'>
     <member type='way' ref='-11' role='' />
     <member type='way' ref='-12' role='' />
     <member type='way' ref='-13' role='' />
+    <member type='way' ref='-19' role='' />
+    <member type='way' ref='-20' role='' />
     <member type='way' ref='-14' role='' />
     <member type='way' ref='-14' role='' />
     <member type='way' ref='-15' role='' />
@@ -479,6 +535,7 @@
   </relation>
   <relation id='-103'>
     <member type='way' ref='-17' role='' />
+    <member type='way' ref='-19' role='' />
     <tag k='type' v='route' />
     <tag k='route' v='mtb' />
     <tag k='name' v='Race Day Only' />

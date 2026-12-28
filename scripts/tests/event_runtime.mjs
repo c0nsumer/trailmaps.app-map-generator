@@ -1021,6 +1021,7 @@ scenario("mixed color modes", async () => {
 
 // The view holds every course of the example event.
 const COURSES_VIEW = [[-83.0875, 43.6075], 15];
+const ORCHARD_FLOW = [-83.088933, 43.609548];
 // Tags a trail for alternating travel, which the example has none of.
 const makeReversible = (page, trail) => page.evaluate((name) => {
   for (const e of laneGraph.edges) {
@@ -1051,6 +1052,11 @@ scenario("course arrows", async () => {
   await arrowsAt(page, ...COURSES_VIEW);
   await makeReversible(page, "Field Crossing");
   r.withReversible = await drawnArrows(page);
+  // The one-way trail the Long Course rides in reverse, in the middle of
+  // its way so that a tap reaches no other lane.
+  await arrowsAt(page, ORCHARD_FLOW, 18);
+  r.orchard = await arrowsDrawn(page);
+  r.orchardTap = await tap(page, ORCHARD_FLOW);
   r.console = logged;
   await context.close();
   return { courseArrows: r };
@@ -1216,7 +1222,9 @@ scenario("arrows on rating lanes", async () => {
   r.ratingAnswers = await page.evaluate(() => laneGraph.edges.map((e) => ({
     trail: e.properties.trail_name, rated: e.routes.includes(""), answer: stretchArrowsFor(e) })));
   r.course = await lit("route", "-101");
-  r.undirected = await lit("route", "-103");
+  await lit("route", "-103");
+  r.undirected = await page.evaluate(() => [...new Set(
+    laneLayer.getArrows().map((a) => laneGraph.edges[a.edge].properties.trail_name))]);
   await page.evaluate(() => clearHighlight());
   r.cleared = await drawnArrows(page);
   r.console = logged;

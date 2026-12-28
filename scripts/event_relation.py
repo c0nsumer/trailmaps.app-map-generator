@@ -264,6 +264,44 @@ def parse_event(parsed, selector):
     }
 
 
+def reverse_ride_warnings(event, relations, all_ways, rides, oneways, expansions):
+    """One warning per course that rides a one-way trail against its tag
+    where no ``no_preride`` route covers it.
+
+    Such a trail shows the race direction with nothing selected, so a rider
+    who comes early could follow the arrows into oncoming traffic. A
+    ``no_preride`` route marks the stretch as race day only.
+
+    ``relations`` and ``all_ways`` are the fetch's, with every super-relation
+    already replaced by its routes, which ``expansions`` lists. ``rides`` is
+    ``{relation_id: {way_id: [(position, direction), ...]}}`` (see
+    route_walk.rides), so an undirected course is not in it. ``oneways`` is
+    each way's resolved oneway value.
+    """
+    def leaves(rel_ids):
+        return dict.fromkeys(
+            leaf for rel_id in rel_ids for leaf in expansions.get(rel_id) or [rel_id])
+
+    race_day_only = set().union(*(all_ways.get(r, {}) for r in leaves(event["no_preride"])))
+    tagged = {"yes": 1, "-1": -1}  # along the way's nodes, or against them
+    warnings = []
+    for course in leaves(event["courses"]):
+        against = [
+            way_id for way_id, passes in rides.get(course, {}).items()
+            if way_id not in race_day_only
+            and any(direction == -tagged.get(oneways.get(way_id), 0) for _, direction in passes)
+        ]
+        if against:
+            ways = ", ".join(
+                _label("way", w, all_ways[course][w].get("tags", {})) for w in against)
+            warnings.append(
+                f"course {_label('relation', course, relations[course])}: rides against "
+                f"the one-way tag of {ways}, so the map shows the race direction there where "
+                "the courses agree; if riders must not pre-ride it, add it to a no_preride "
+                "route too")
+    return warnings
+
+
 def extent_points(event):
     """Every (lon, lat) the event draws, for the map's bounds: a parking
     zone or a start line can lie well off the trails."""

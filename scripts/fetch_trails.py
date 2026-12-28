@@ -27,7 +27,7 @@ from compute_route_stats import repeat_meters
 # pipeline).
 from config_io import load_config_for_fetch
 from enrichment import resolve_color_modes
-from event_relation import resolve_into_config
+from event_relation import resolve_into_config, reverse_ride_warnings
 from geodesy import COORD_PRECISION
 from osm_parser import (
     extract_relations,
@@ -1173,6 +1173,15 @@ def fetch_trails(config_or_path, output_path, cache_dir="cache", refresh=False,
     }
     modes = resolve_color_modes(config, relations, expansions_by_str)
     rides = _resolve_rides(relations, clipped_relations, all_ways, member_way_ids, modes)
+    # Judged here, where the ways still have their own node order. The trails
+    # file has a oneway=-1 way turned around, and fused ways.
+    event = config.get("_event")
+    if event:
+        oneways = {way_id: _resolve_oneway(way.get("tags", {}))
+                   for ways in all_ways.values() for way_id, way in ways.items()}
+        for warning in reverse_ride_warnings(
+                event, relations, all_ways, rides, oneways, super_relation_expansions):
+            console.warn(warning)
     if oneway_ids is not None:
         oneway_ids.extend(rid for rid, info in relations.items() if info["directed"])
 

@@ -167,7 +167,8 @@ popup shows "One-way" only where the way itself is tagged. If the trail is
 one-way for everyone, tag the way too (see
 [Direction (one-way trails)](#direction-one-way-trails)). A tagged one-way trail
 always shows its own arrows with nothing selected. [Event
-mode](event-mode.md#direction-arrows) has one exception. A
+mode](event-mode.md#direction-arrows) has two exceptions: a one-way trail that the
+courses ride in reverse, and one that no featured route uses. A
 [`reversible` way with no schedule](configuration.md#reversible-is-required-to-pair-with-a-schedule) is another.
 
 To make a route directed:

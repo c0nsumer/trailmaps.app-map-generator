@@ -659,9 +659,123 @@ def test_the_example_courses_are_directed(tmp_path, capsys):
     # Course rides it up only.
     assert rides("-101") == {
         (-11,): [[0, 0, 1]], (-12,): [[1, 1, 1]], (-13,): [[2, 2, 1]],
-        (-14,): [[3, 3, -1], [4, 4, 1]], (-15,): [[5, 5, 1]]}
+        (-19,): [[3, 3, -1]], (-20,): [[4, 4, 1]],  # up Orchard Flow, against its tag
+        (-14,): [[5, 5, -1], [6, 6, 1]], (-15,): [[7, 7, 1]]}
     assert rides("-102") == {
         (-11,): [[0, 0, 1]], (-12,): [[1, 1, 1]], (-14,): [[2, 2, 1]],
         (-15,): [[3, 3, 1]], (-16,): [[4, 4, 1]]}
-    # One open way fits both directions, so it is left without one.
-    assert rides("-103") == {(-17,): None}
+    # Its two ways are in different places, so it has no direction.
+    assert rides("-103") == {(-17,): None, (-19,): None}
+
+
+# --- A course that rides a one-way trail in reverse --------------------------
+
+# Three ways end to end, drawn west to east: -1, then -2 (Flow), then -3.
+LINE_NODES = "".join(
+    f"<node id='-{i}' lat='42.8' lon='-83.{20 - i}' />" for i in range(1, 5))
+
+
+def _reverse_warnings(tmp_path, capsys, flow_tags, courses, no_preride=(), *,
+                      directed=True, extra=""):
+    """The reverse-ride warnings of an event whose courses and no_preride
+    routes list the given ways. Every course is tagged oneway=yes unless
+    ``directed`` is False."""
+    from fetch_trails import fetch_trails
+
+    body = LINE_NODES + _way(-1, [-1, -2]) + _way(-2, [-2, -3], name="Flow", **flow_tags)
+    body += _way(-3, [-3, -4])
+    members = ""
+    for role, routes, first_id in (("course", courses, 101), ("no_preride", no_preride, 151)):
+        for i, ways in enumerate(routes):
+            tags = {"type": "route", "name": f"{role} {i + 1}"}
+            if role == "course" and directed:
+                tags["oneway"] = "yes"
+            body += _rel(-first_id - i, "".join(_member("way", w, "") for w in ways), **tags)
+            members += _member("relation", -first_id - i, role)
+    config = _config_for(tmp_path, body + extra + _rel(-200, members, type="event", ref="r"))
+    config.setdefault("name", "Test")
+    fetch_trails(config, str(tmp_path / "trails.geojson"), cache_dir=str(tmp_path / "c"))
+    return [ln for ln in capsys.readouterr().out.splitlines() if "one-way tag" in ln]
+
+
+WITH, AGAINST = [-1, -2, -3], [-3, -2, -1]
+
+
+def test_a_course_against_a_one_way_trail_warns_once(tmp_path, capsys):
+    (line,) = _reverse_warnings(tmp_path, capsys, {"oneway": "yes"}, [AGAINST])
+    assert "warn:" in line
+    assert ("course relation -101 (course 1): rides against the one-way tag of way -2 (Flow), "
+            "so the map shows the race direction there where the courses agree; if riders must "
+            "not pre-ride it, add it to a no_preride route too") in line
+
+
+def test_each_course_against_the_tag_gets_its_own_warning(tmp_path, capsys):
+    lines = _reverse_warnings(tmp_path, capsys, {"oneway": "yes"}, [AGAINST, AGAINST, WITH])
+    assert ["relation -101" in lines[0], "relation -102" in lines[1], len(lines)] == [
+        True, True, 2]
+
+
+def test_an_out_and_back_rides_against_the_tag_too(tmp_path, capsys):
+    out_and_back = [-1, -2, -2, -1]
+    assert len(_reverse_warnings(tmp_path, capsys, {"oneway": "yes"}, [out_and_back])) == 1
+
+
+@pytest.mark.parametrize(("flow_tags", "ways", "warned"), [
+    ({"oneway": "-1"}, WITH, 1),
+    ({"oneway": "-1"}, AGAINST, 0),
+    ({"oneway": "yes"}, WITH, 0),
+    ({"oneway:bicycle": "yes"}, AGAINST, 1),
+    ({"oneway": "yes", "oneway:bicycle": "no"}, AGAINST, 0),
+    ({}, AGAINST, 0),
+])
+def test_against_is_judged_by_the_tag_in_force(tmp_path, capsys, flow_tags, ways, warned):
+    assert len(_reverse_warnings(tmp_path, capsys, flow_tags, [ways])) == warned
+
+
+def test_a_no_preride_route_answers_the_warning(tmp_path, capsys):
+    assert not _reverse_warnings(tmp_path, capsys, {"oneway": "yes"}, [AGAINST], [[-2]])
+    # One that covers some other way does not.
+    assert _reverse_warnings(tmp_path, capsys, {"oneway": "yes"}, [AGAINST], [[-3]])
+
+
+def test_a_course_with_no_direction_of_its_own_does_not_warn(tmp_path, capsys):
+    assert not _reverse_warnings(
+        tmp_path, capsys, {"oneway": "yes"}, [AGAINST], directed=False)
+
+
+def test_a_super_relations_routes_are_judged_as_courses(tmp_path, capsys):
+    from fetch_trails import fetch_trails
+
+    def body(no_preride):
+        return (LINE_NODES + _way(-1, [-1, -2]) + _way(-2, [-2, -3], name="Flow", oneway="yes")
+                + _rel(-101, _member("way", -2, "") + _member("way", -1, ""),
+                       type="route", name="Leg", oneway="yes")
+                + _rel(-102, _member("way", -2, ""), type="route", name="Closed")
+                + _rel(-110, _member("relation", -101, ""), type="superroute")
+                + _rel(-111, _member("relation", -102, ""), type="superroute")
+                + _rel(-200, _member("relation", -110, "course") + no_preride, type="event"))
+
+    def warned(text):
+        config = _config_for(tmp_path, text)
+        config.setdefault("name", "Test")
+        fetch_trails(config, str(tmp_path / "trails.geojson"), cache_dir=str(tmp_path / "c"))
+        return "relation -101 (Leg): rides against" in capsys.readouterr().out
+
+    assert warned(body(""))
+    assert not warned(body(_member("relation", -111, "no_preride")))
+
+
+def test_only_an_events_courses_warn(tmp_path, capsys):
+    from fetch_trails import fetch_trails
+
+    osm = tmp_path / "plain.osm"
+    osm.write_text(
+        "<osm version='0.6' upload='never'>" + LINE_NODES + _way(-1, [-1, -2])
+        + _way(-2, [-2, -3], oneway="yes")
+        + _rel(-101, _member("way", -2, "") + _member("way", -1, ""),
+               type="route", name="Loop", oneway="yes") + "</osm>", encoding="utf-8")
+    for em in ({}, {"event_mode": {"featured": [-101]}}):
+        config = {"name": "T", "slug": "t", "relations": [-101], "osm_file": str(osm), **em}
+        trails = fetch_trails(config, str(tmp_path / "t.geojson"), cache_dir=str(tmp_path / "c"))
+        assert trails["metadata"]["routes"]["-101"]["directed"] is True
+    assert "one-way tag" not in capsys.readouterr().out

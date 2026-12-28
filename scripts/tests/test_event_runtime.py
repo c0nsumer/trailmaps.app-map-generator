@@ -709,12 +709,12 @@ def test_the_plugin_is_given_the_riding_order(seen):
     assert g["console"] == []
     # In riding order, by trail; the finish is two ways of one name.
     assert g["rides"] == {
-        "-101": ["Start Straight", "Meadow Climb", "Ridge Loop",
-                 "Short Cut", "Short Cut", "Creek Return"],
+        "-101": ["Start Straight", "Meadow Climb", "Ridge Loop", "Orchard Flow",
+                 "Orchard Return", "Short Cut", "Short Cut", "Creek Return"],
         "-102": ["Start Straight", "Meadow Climb", "Short Cut",
                  "Creek Return", "Creek Return"]}
     # Every leg goes on from the one before it.
-    assert g["joined"] == [[False] + [True] * 5, [False] + [True] * 4]
+    assert g["joined"] == [[False] + [True] * 7, [False] + [True] * 4]
     lanes = {(m["route"], m["trail"]): m["ride"] for m in g["lanes"]}
     assert {trail for (route, trail), ride in lanes.items() if ride == 0} == {"Short Cut"}
     assert lanes["-101", "Short Cut"] == 0 and lanes["-102", "Short Cut"] in (1, -1)
@@ -744,7 +744,8 @@ def test_a_borrowed_copy_lends_no_ride(seen):
 def test_way_facts_name_a_hidden_scheduled_parent(seen):
     g = seen["mixedModes"]
     expected = {"Start Straight": "-102", "Meadow Climb": "-102", "Short Cut": "-102",
-                "Creek Return": "-102", "Ridge Loop": "", "Field Crossing": ""}
+                "Creek Return": "-102", "Ridge Loop": "", "Orchard Flow": "",
+                "Orchard Return": "", "Field Crossing": ""}
     assert g["scheduled"] == expected
     del expected["Field Crossing"]  # hidden along with the Short Course
     assert g["scheduledCourseOnly"] == expected
@@ -784,7 +785,7 @@ def _ridden_course(relation_id):
 
 def _by_way(arrows):
     """The arrows by the trail way of the example event each lies on."""
-    ways = {way_id: _example_way(way_id) for way_id in (str(-n) for n in range(11, 19))}
+    ways = {way_id: _example_way(way_id) for way_id in (str(-n) for n in range(11, 21))}
     found = {}
     for arrow in arrows:
         distance, way_id = min((nearest(arrow["at"], line)[0], w) for w, line in ways.items())
@@ -831,6 +832,20 @@ def test_a_highlighted_course_has_no_arrows_with_the_option_off(seen):
     assert seen["courseArrows"]["longOff"] == 0
 
 
+def test_a_course_in_reverse_leads_a_one_way_trails_arrows(seen):
+    # Orchard Flow (-19) is one-way, and the Long Course rides it against
+    # its tag. The arrows are read off the map, so this holds whichever way
+    # round the graph keeps the edge.
+    arrows = _by_way(seen["courseArrows"]["orchard"]).get("-19", [])
+    against = _example_way("-19")[::-1]
+    assert arrows and all(follows(a, nearest(a["at"], against)[1]) for a in arrows), arrows
+    # Centered on the lanes, not on the course's.
+    assert {a["route"] for a in arrows} == {None}
+    # The trail is still one-way for everyone, and the popup says so.
+    (popup,) = seen["courseArrows"]["orchardTap"]
+    assert "Orchard Flow" in popup["text"] and "One-way" in popup["text"], popup
+
+
 def _by_lanes(answers):
     return {(a["trail"], *a["lanes"]): a["answer"] for a in answers}
 
@@ -862,7 +877,12 @@ def test_a_highlighted_course_shows_its_own_direction_everywhere(seen):
 
 
 def test_a_highlighted_route_with_no_direction_shows_no_arrows(seen):
-    assert {str(a["answer"]) for a in seen["courseAnswers"]["undirected"]} == {"None"}
+    answers = {a["trail"]: a["answer"] for a in seen["courseAnswers"]["undirected"]}
+    # But for a one-way trail, where it goes the trail's way.
+    on_flow = answers.pop("Orchard Flow")
+    (course,) = [a for a in seen["courseAnswers"]["rest"] if a["trail"] == "Orchard Flow"]
+    assert on_flow == {"direction": -course["rode"], "route": "-103"}
+    assert set(map(str, answers.values())) == {"None"}
 
 
 def test_only_featured_routes_have_a_say_at_rest(seen):
@@ -876,7 +896,8 @@ def test_an_unscheduled_reversible_way_follows_its_courses(seen):
     # Such a way builds when only directed routes ride it. No schedule says
     # which way it runs, and how it happens to be drawn says nothing.
     for a in seen["courseAnswers"]["unscheduledReversible"]:
-        quiet = a["trail"] in ("Short Cut", "Field Crossing")
+        # Orchard Flow has undirected company, which now goes both ways there.
+        quiet = a["trail"] in ("Short Cut", "Field Crossing", "Orchard Flow")
         assert a["answer"] == (None if quiet else {"direction": a["rode"]}), a
 
 
@@ -953,8 +974,8 @@ def test_arrows_narrow_to_a_highlighted_rating(seen):
     # At rest and under the rating, the one-way trail; the course shows its
     # whole ride, which at rest its undirected company keeps quiet.
     assert 0 < g["rating"] < g["all"] and g["course"] > 0
-    # A route with no direction has nothing to show.
-    assert g["undirected"] == 0
+    # A route with no direction has only its one-way trail to show.
+    assert g["undirected"] == ["Orchard Flow"]
     assert g["cleared"] == g["all"]
 
 

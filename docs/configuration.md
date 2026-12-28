@@ -829,7 +829,9 @@ outline carry no meaning.
 
 With nothing selected, a stretch of trail shows arrows only where everything
 drawn there agrees on one direction. A tagged one-way trail always shows its
-arrows ([one exception](#reversible-is-required-to-pair-with-a-schedule)). On a
+arrows ([one exception](#reversible-is-required-to-pair-with-a-schedule)). They
+point the trail's own way, except where the courses of an event map ride it in
+reverse (see [Event mode](event-mode.md#direction-arrows)). On a
 two-way trail, a stretch shows none where routes disagree, or where a directed
 route rides it both ways. A route with no set direction counts as
 going both ways there. On an event map, only featured routes count. With
@@ -856,7 +858,9 @@ is read from individual ways.
 **Directed routes.** A route relation tagged `oneway=yes` is ridden in the order of
 its way members. Its arrows say how that route is ridden, not that the trail is
 one-way. If it rides a one-way trail against the tag, the trail's arrows show
-with nothing selected, and selecting the route shows the route's direction. A
+with nothing selected, and selecting the route shows the route's direction. On an
+event map, a featured route's direction can show with nothing selected too (see
+[Event mode](event-mode.md#direction-arrows)). A
 directed route [drawn by rating](#color-modes) gets no route arrows. See
 [Directed routes](osm-mapping.md#directed-routes) for how to map one, and for when
 the build draws a tagged route without its direction.
