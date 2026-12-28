@@ -141,6 +141,27 @@ def map_shadow():
     )
 
 
+# The hazard tape of a race-day-only stretch: diagonal stripes in the map's two
+# default colours. One repeat is three times as long as the tape is wide, half
+# in each colour, and leans by three quarters of the width, as the map's own
+# tile does (registerTapeImage in templates/app.js).
+TAPE = ("#000000", "#FFD400")
+TAPE_LANE = 6  # px: a race-day-only way that no course rides
+TAPE_SIDE = 4  # px: down each side of a course's band
+
+
+def tape_tile(width):
+    """One repeat of the stripes, for JOSM to lay end to end along a way."""
+    w, h, lean = 3 * width, width, 0.75 * width
+    stripe = "".join(
+        f"M{x:g},0H{x + w / 2:g}L{x + w / 2 - lean:g},{h}H{x - lean:g}Z" for x in (0, w)
+    )
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+        f'<rect width="{w}" height="{h}" fill="{TAPE[0]}"/><path fill="{TAPE[1]}" d="{stripe}"/></svg>\n'
+    )
+
+
 # Icons for the preset's menu entries that are not kinds. These are drawn
 # here, not taken from Material Design Icons.
 MENU_ICONS = {
@@ -153,8 +174,9 @@ MENU_ICONS = {
         'd="M3,19C3,9 12,17 12,9C12,3 21,8 21,4"/>'
     ),
     "no_preride": (
-        '<path fill="none" stroke="#FFD400" stroke-width="4" d="M2,12H22"/>'
-        '<path fill="none" stroke="#000000" stroke-width="4" stroke-dasharray="5 2.5" d="M2,12H22"/>'
+        '<clipPath id="bar"><rect x="1" y="8" width="22" height="8" rx="1"/></clipPath>'
+        f'<g clip-path="url(#bar)"><rect x="0" y="8" width="24" height="8" fill="{TAPE[0]}"/>'
+        f'<path fill="{TAPE[1]}" d="M-2,8H4L-2,16H-8ZM10,8H16L10,16H4ZM22,8H28L22,16H16Z"/></g>'
     ),
     "zone": (
         '<path fill="#2E6FD9" fill-opacity="0.35" stroke="#2E6FD9" stroke-width="2" '
@@ -181,6 +203,8 @@ def icon_files():
         for ink in INK:
             files[f"chip/{name}-{ink}.svg"] = map_chip(path, ink)
     files["chip/shadow.svg"] = map_shadow()
+    files["tape/lane.svg"] = tape_tile(TAPE_LANE)
+    files["tape/side.svg"] = tape_tile(TAPE_SIDE)
     for name, body in MENU_ICONS.items():
         files[f"{name}.svg"] = _svg(24, body)
     return files
@@ -329,6 +353,31 @@ def style_courses():
         "}",
         "",
         "/* The names of the event routes a way is in, of the names of all its relations. */",
+    ]
+    plain = 'JOSM_search("child (type=route role:course -colour=* child type=event)")'
+    outer = f'({BAND} + {RING} * (max(1, prop("tm_bands", "tm_tape")) - 1)) * 0.5 + {TAPE_SIDE / 2:g}'
+    no_preride = 'JOSM_search("child (type=route role:no_preride child type=event)")'
+    side = "\n".join(
+        f"{in_course}[{no_preride}]::tm_tape_{name} {{\n"
+        "    z-index: -4;\n"
+        '    repeat-image: "icons/tape/side.svg";\n'
+        "    repeat-image-align: center;\n"
+        f"    repeat-image-offset: eval({sign}({outer}));\n"
+        "}"
+        for name, sign in (("left", ""), ("right", "-"))
+    )
+    rules[-2:-2] = [
+        "/* Race day only. Where no course rides the way, it is a lane of hazard tape.",
+        "   Where one does, the tape runs down both sides of the course's bands, which",
+        "   are as wide as the number of them (tm_bands) makes them. */",
+        f"{in_course}::tm_tape {{ tm_bands: eval({last} + cond({plain}, 1, 0)); }}",
+        f"way[{no_preride}][!{in_course[4:-1]}]::tm_tape_lane {{\n"
+        "    z-index: -4;\n"
+        '    repeat-image: "icons/tape/lane.svg";\n'
+        "    repeat-image-align: center;\n"
+        "}",
+        side,
+        "",
     ]
     names = ['    tm_names: "";']
     for slot in range(ROUTE_SLOTS):

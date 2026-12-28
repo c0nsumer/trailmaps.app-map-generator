@@ -106,6 +106,11 @@ public class Check {
                             && MapPaintStyles.getIcon((MapPaintStyles.IconReference) icon, -1, -1) == null) {
                         problems.add(args[i] + ": " + primitive.getPrimitiveId() + " asks for an icon that did not load: " + icon);
                     }
+                    Object tile = cascade.get("repeat-image");
+                    if (tile instanceof MapPaintStyles.IconReference
+                            && MapPaintStyles.getIcon((MapPaintStyles.IconReference) tile, -1, -1) == null) {
+                        problems.add(args[i] + ": " + primitive.getPrimitiveId() + " asks for an image that did not load: " + tile);
+                    }
                     for (String key : new String[] {"color", "fill-color", "symbol-fill-color", "text-halo-color"}) {
                         if (cascade.get(key) != null && cascade.get(key, null, java.awt.Color.class) == null) {
                             problems.add(args[i] + ": " + primitive.getPrimitiveId() + " has a " + key + " JOSM cannot read: " + cascade.get(key));
@@ -143,6 +148,13 @@ public class Check {
                     String drawn = String.join(",", byWidth.values());
                     if (!bands.equalsIgnoreCase(drawn)) {
                         problems.add(args[i] + ": '" + primitive.get("name") + "' should have the bands " + bands + ", got " + drawn);
+                    }
+                    boolean lane = cascades.hasLayer("tm_tape_lane") && cascades.getCascade("tm_tape_lane").get("repeat-image") != null;
+                    boolean left = cascades.hasLayer("tm_tape_left") && cascades.getCascade("tm_tape_left").get("repeat-image") != null;
+                    boolean right = cascades.hasLayer("tm_tape_right") && cascades.getCascade("tm_tape_right").get("repeat-image") != null;
+                    String tape = lane ? "lane" : left && right ? "sides" : left || right ? "one side" : "";
+                    if (!tape.equals(primitive.get("check:tape"))) {
+                        problems.add(args[i] + ": '" + primitive.get("name") + "' should have the tape '" + primitive.get("check:tape") + "', got '" + tape + "'");
                     }
                     Cascade names = cascades.getCascade("tm_route_names");
                     String label = names == null ? "" : names.get("text", "", String.class);

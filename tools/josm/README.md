@@ -124,8 +124,10 @@ below.)
 - A way in two or more courses: each course's color. The first is the band, and
   each of the others is a ring around it, 4 px to a side. A course with no
   `colour=` is the outermost ring, in gray.
-- Race-day-only route: a black and yellow (#FFD400) dash along the middle of the
-  way, on top of any course band.
+- Race-day-only route: the map's hazard tape, in diagonal black and yellow
+  (#FFD400) stripes. Where no course rides the way, the way is a lane of it.
+  Where a course does, the course keeps its band, and a strip of tape runs down
+  each side of it.
 - Route label: the names of the event routes a way is in, in small bold text
   along the way (eg: "Long Course + Short Course"). It's left off a way that's
   too short for it at the current zoom, so zoom in to see it there.
@@ -304,4 +306,5 @@ The kind glyphs are [Material Design Icons](https://pictogrammers.com/library/md
 by Pictogrammers (@mdi/svg 7.4.47), under the Apache 2.0 license. They're the
 same glyphs the built map uses. The license text is in
 `icons/LICENSE-material-design-icons.txt`. The other menu icons (event, course,
-race-day-only, zone, line, and warning) are drawn by `make.py`.
+race-day-only, zone, line, and warning) are drawn by `make.py`. So are the two
+tape tiles in `icons/tape/`, which JOSM lays end to end along a way.

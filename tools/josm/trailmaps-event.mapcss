@@ -63,6 +63,9 @@ relation[type=route] > way[setting("only_event_routes")]::route {
 /* first is the band, and each of the others is a ring around it. The  */
 /* event routes a way is in are named along it. A way that is only in  */
 /* one of the park's own routes gets neither.                          */
+/* Race day only is the map's yellow and black hazard tape: a lane of  */
+/* it where no course rides the way, and a strip down each side of the */
+/* course's bands where one does. Its colour= is not used.             */
 /* The rules are in the generated part named courses, below.           */
 /* ------------------------------------------------------------------ */
 
@@ -236,6 +239,28 @@ way[JOSM_search("child (type=route role:course -colour=* child type=event)")]::t
     opacity: 0.85;
     linecap: none;
 }
+/* Race day only. Where no course rides the way, it is a lane of hazard tape.
+   Where one does, the tape runs down both sides of the course's bands, which
+   are as wide as the number of them (tm_bands) makes them. */
+way[JOSM_search("child (type=route role:course child type=event)")]::tm_tape { tm_bands: eval(any(prop("tm_next", "tm_course_5"), 0) + cond(JOSM_search("child (type=route role:course -colour=* child type=event)"), 1, 0)); }
+way[JOSM_search("child (type=route role:no_preride child type=event)")][!JOSM_search("child (type=route role:course child type=event)")]::tm_tape_lane {
+    z-index: -4;
+    repeat-image: "icons/tape/lane.svg";
+    repeat-image-align: center;
+}
+way[JOSM_search("child (type=route role:course child type=event)")][JOSM_search("child (type=route role:no_preride child type=event)")]::tm_tape_left {
+    z-index: -4;
+    repeat-image: "icons/tape/side.svg";
+    repeat-image-align: center;
+    repeat-image-offset: eval(((11 + 8 * (max(1, prop("tm_bands", "tm_tape")) - 1)) * 0.5 + 2));
+}
+way[JOSM_search("child (type=route role:course child type=event)")][JOSM_search("child (type=route role:no_preride child type=event)")]::tm_tape_right {
+    z-index: -4;
+    repeat-image: "icons/tape/side.svg";
+    repeat-image-align: center;
+    repeat-image-offset: eval(-((11 + 8 * (max(1, prop("tm_bands", "tm_tape")) - 1)) * 0.5 + 2));
+}
+
 
 /* The names of the event routes a way is in, of the names of all its relations. */
 way[JOSM_search("child (type=route (role:course or role:no_preride) child type=event)")][setting("show_route_names")]::tm_route_names {
@@ -277,19 +302,6 @@ way[setting("show_route_names")]::tm_route_names {
 way[setting("show_route_names")][!setting("dark_background")]::tm_route_names {
     text-color: #1E1E1E;
     text-halo-color: #FFFFFF;
-}
-
-/* ------------------------------------------------------------------ */
-/* Race day only: the black and yellow dash. Its colour= is not used.  */
-/* ------------------------------------------------------------------ */
-
-relation[type=route][JOSM_search("child type=event role:no_preride")] > way::tm_no_preride {
-    z-index: -4;
-    width: 5;
-    color: black;
-    dashes: 12, 6;
-    dashes-background-color: #FFD400;
-    linecap: none;
 }
 
 /* ------------------------------------------------------------------ */
