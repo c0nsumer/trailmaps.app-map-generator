@@ -33,8 +33,8 @@
   <node id='-23' lat='43.605420' lon='-83.086551'><tag k='name' v='Has alpha' /><tag k='check:flag' v='yes' /><tag k='check:ink' v='light' /><tag k='check:fill' v='#D32F2F' /><tag k='kind' v='info' /><tag k='colour' v='#11223344' /></node>
   <node id='-24' lat='43.605420' lon='-83.086073'><tag k='name' v='White' /><tag k='check:ink' v='dark' /><tag k='check:fill' v='#FFFFFF' /><tag k='kind' v='neutral_support' /><tag k='colour' v='#FFFFFF' /></node>
   <!-- Locations, an unknown kind, and a point with no kind -->
-  <node id='-25' lat='43.605240' lon='-83.089900'><tag k='name' v='M1' /><tag k='kind' v='location' /><tag k='group' v='Marshals' /></node>
-  <node id='-26' lat='43.605240' lon='-83.089003'><tag k='name' v='M2' /><tag k='kind' v='location' /><tag k='colour' v='#FFEB3B' /></node>
+  <node id='-25' lat='43.605240' lon='-83.089900'><tag k='name' v='M1' /><tag k='check:ink' v='light' /><tag k='check:fill' v='#D32F2F' /><tag k='kind' v='location' /><tag k='group' v='Marshals' /></node>
+  <node id='-26' lat='43.605240' lon='-83.089003'><tag k='name' v='M2' /><tag k='check:ink' v='dark' /><tag k='check:fill' v='#FFEB3B' /><tag k='kind' v='location' /><tag k='colour' v='#FFEB3B' /></node>
   <node id='-27' lat='43.605240' lon='-83.088106'><tag k='name' v='Unknown kind' /><tag k='check:flag' v='yes' /><tag k='kind' v='wibble' /></node>
   <node id='-28' lat='43.605240' lon='-83.087209'><tag k='check:flag' v='yes' /></node>
   <node id='-29' lat='43.605240' lon='-83.086611'><tag k='name' v='In a group' /><tag k='kind' v='aid' /><tag k='group' v='Infield' /></node>

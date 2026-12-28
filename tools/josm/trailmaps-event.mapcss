@@ -183,12 +183,12 @@ relation[type=event] >[role=line] way[is_prop_set("tm_colour")] {
 /* The name is below, as on the map.                                   */
 /* ------------------------------------------------------------------ */
 
-relation[type=event] >[role=point] node[kind!=location]::tm_shadow {
+relation[type=event] >[role=point] node::tm_shadow {
     z-index: -2;
     icon-image: "icons/chip/shadow.svg";
 }
 
-relation[type=event] >[role=point] node[kind!=location]::tm_fill {
+relation[type=event] >[role=point] node::tm_fill {
     z-index: -1;
     symbol-shape: square;
     symbol-size: 23;
@@ -209,34 +209,12 @@ relation[type=event] >[role=point] node[!setting("dark_background")] {
     text-halo-color: #FFFFFF;
 }
 
-relation[type=event] >[role=point] node[kind!=location] {
+/* A location is a pin chip here, so it is found like any other point. */
+/* On the map it is its name in a label, which JOSM cannot draw.       */
+relation[type=event] >[role=point] node {
     icon-image: concat("icons/chip/", prop("tm_glyph"), "-", prop("tm_ink"), ".svg");
     text-anchor-horizontal: center;
     text-anchor-vertical: below;
-}
-
-/* A location has no chip: it is its name in a label on the app's     */
-/* sheet colour, with a border in the point's colour and its left edge */
-/* on the point. JOSM cannot draw a box behind text, so a wide halo in */
-/* the sheet colour stands in for the label, and a small square in the */
-/* point's colour marks the point and stands in for the border.        */
-relation[type=event] >[role=point] node[kind=location] {
-    symbol-shape: square;
-    symbol-size: 8;
-    symbol-fill-color: any(prop("tm_colour"), #D32F2F);
-    symbol-stroke-color: #FFFFFF;
-    symbol-stroke-width: 1;
-    text-color: #F0F0F0;
-    text-halo-color: #1C1C1E;
-    text-halo-radius: 3;
-    text-anchor-horizontal: right;
-    text-anchor-vertical: center;
-    text-offset-x: 6;
-}
-
-relation[type=event] >[role=point] node[kind=location][!setting("dark_background")] {
-    text-color: #222222;
-    text-halo-color: #FCF9F0;
 }
 
 /* ------------------------------------------------------------------ */

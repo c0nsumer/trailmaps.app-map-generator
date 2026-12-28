@@ -164,12 +164,6 @@ MENU_ICONS = {
         '<path fill="none" stroke="#263238" stroke-width="6" stroke-linecap="round" d="M4,19L20,5"/>'
         '<path fill="none" stroke="#ECEFF1" stroke-width="3.5" stroke-linecap="round" d="M4,19L20,5"/>'
     ),
-    # A location has no chip on the map: it is its name in a label.
-    "location-label": (
-        f'<rect x="1" y="6" width="22" height="12" rx="3" fill="#FFFFFF"/>'
-        f'<rect x="2.5" y="7.5" width="19" height="9" rx="1.5" fill="{EVENT_RED}"/>'
-        '<path fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" d="M6,12H18"/>'
-    ),
     "warning": (
         '<circle cx="12" cy="12" r="10" fill="none" stroke="#FF00FF" stroke-width="3"/>'
         '<path fill="#FF00FF" d="M10.7,6H13.3V14H10.7ZM10.7,15.6H13.3V18.2H10.7Z"/>'
@@ -182,8 +176,6 @@ def icon_files():
     files = {}
     glyphs = {kind: path for kind, (_name, _mdi, path) in KINDS.items()}
     glyphs["flag"] = FALLBACK_GLYPH[1]
-    # A location has no chip on the map (see "location-label" above).
-    del glyphs["location"]
     for name, path in glyphs.items():
         files[f"{name}.svg"] = menu_chip(path)
         for ink in INK:
@@ -206,7 +198,7 @@ def preset_kinds():
             lines.append(
                 f'        <list_entry value="{kind}" display_value="{name}" '
                 'short_description="A named spot, drawn as a name label. '
-                'The group says what it is for (eg: Marshals)." icon="icons/location-label.svg" />'
+                'The group says what it is for (eg: Marshals)." icon="icons/location.svg" />'
             )
         else:
             lines.append(f'        <list_entry value="{kind}" display_value="{name}" icon="icons/{kind}.svg" />')

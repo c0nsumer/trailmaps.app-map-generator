@@ -129,8 +129,8 @@ event keeps JOSM's normal look.
   or the event red (#D32F2F) with none. On a pale fill the glyph is near-black
   (#14140F), not white, by the same contrast rule the app uses. An unknown
   kind, or no kind, gets the flag.
-- Location (a point with `kind=location`): its name beside the point, as a
-  label, with no chip. A small square in the point's color marks the spot.
+- Location (a point with `kind=location`): a chip with a pin glyph, like any
+  other point.
 
 A `colour=` draws when the map would use it: a 3 or 6 digit hex color, or a CSS
 color name in any case. Anything else (eg: `#RRGGBBAA`, or `wite`) keeps the
@@ -194,8 +194,7 @@ The rules can't see two things the build checks: whether the file has
   `event_mode.poi_color` set, a point with no `colour=` is still #D32F2F).
 - A location is a bordered label on the map: the name on the app's sheet color,
   with a 2 px border in the point's color. JOSM can't draw a box behind text, so
-  a wide edge in the sheet color around the name stands in for the label, and
-  the small square stands in for the border.
+  a location is a chip with a pin glyph there, and its name is below.
 - Labels are in JOSM's own font, not the app's Inter, and in bold, as JOSM has
   no semi-bold.
 - A way in two courses shows only one course's color. (The built map draws them
@@ -277,4 +276,4 @@ The kind glyphs are [Material Design Icons](https://pictogrammers.com/library/md
 by Pictogrammers (@mdi/svg 7.4.47), under the Apache 2.0 license. They're the
 same glyphs the built map uses. The license text is in
 `icons/LICENSE-material-design-icons.txt`. The other menu icons (event, course,
-race-day-only, zone, line, location, and warning) are drawn by `make.py`.
+race-day-only, zone, line, and warning) are drawn by `make.py`.

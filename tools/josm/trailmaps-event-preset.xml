@@ -38,7 +38,7 @@
         <list_entry value="toilet" display_value="Toilets" icon="icons/toilet.svg" />
         <list_entry value="medical" display_value="Medical" icon="icons/medical.svg" />
         <list_entry value="parking" display_value="Parking" icon="icons/parking.svg" />
-        <list_entry value="location" display_value="Location" short_description="A named spot, drawn as a name label. The group says what it is for (eg: Marshals)." icon="icons/location-label.svg" />
+        <list_entry value="location" display_value="Location" short_description="A named spot, drawn as a name label. The group says what it is for (eg: Marshals)." icon="icons/location.svg" />
         <list_entry value="token" display_value="Token" icon="icons/token.svg" />
         <list_entry value="food" display_value="Food" icon="icons/food.svg" />
         <list_entry value="info" display_value="Info" icon="icons/info.svg" />
