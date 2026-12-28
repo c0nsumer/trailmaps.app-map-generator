@@ -13,7 +13,7 @@ The kind and colour lists are written by make.py from kinds.py.
 */
 
 meta {
-    title: "trailmaps.app event relations";
+    title: "trailmaps.app Event Relations";
     description: "Checks the tags and roles of a private trailmaps.app type=event relation. Not for OpenStreetMap data.";
     version: "0.2.0";
     author: "Steve Vigneau";
@@ -25,12 +25,12 @@ meta {
 
 relation[type=event][!ref] {
     throwOther: tr("event without ref= (needed when a file holds more than one event: the map''s config finds the event by its ref)");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }
 
 relation[type=event][!name] {
     throwOther: tr("event without name=");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }
 
 /* ------------------------------------------------------------------ */
@@ -40,30 +40,30 @@ relation[type=event][!name] {
 
 relation[type=event] >[role!~/^(course|no_preride|point|zone|line)$/] * {
     throwWarning: tr("event member with an unknown role (the roles are course, no_preride, point, zone, and line)");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }
 
 relation[type=event] >[role=~/^(course|no_preride)$/] node,
 relation[type=event] >[role=~/^(course|no_preride)$/] way {
     throwError: tr("event course that is not a route relation (the build stops on this)");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }
 
 relation[type=event] >[role=point] way,
 relation[type=event] >[role=point] relation {
     throwWarning: tr("event point that is not a node (the build drops it)");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }
 
 relation[type=event] >[role=~/^(zone|line)$/] node,
 relation[type=event] >[role=~/^(zone|line)$/] relation {
     throwWarning: tr("event zone or line that is not a way (the build drops it)");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }
 
 relation[type=event] >[role=zone] way!:closed {
     throwError: tr("event zone that is not a closed way (the build stops on this)");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }
 
 /* ------------------------------------------------------------------ */
@@ -74,7 +74,7 @@ relation[type=event] >[role=zone] way!:closed {
 
 relation[type=event] >[role=~/^(point|zone|line)$/] *[/^(highway|amenity|tourism|leisure|natural|landuse|barrier|man_made|information)$/] {
     throwWarning: tr("event point, zone, or line that is one of the park''s own objects (draw a new one: this one is dropped from the park''s data)");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }
 
 /* ------------------------------------------------------------------ */
@@ -83,18 +83,18 @@ relation[type=event] >[role=~/^(point|zone|line)$/] *[/^(highway|amenity|tourism
 
 relation[type=event] >[role=point] node[!kind] {
     throwOther: tr("event point without kind= (it draws as a flag)");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }
 
 /* BEGIN GENERATED: kinds (by make.py from kinds.py; do not edit) */
 relation[type=event] >[role=point] node[kind][kind!~/^(start|finish|aid|water|toilet|medical|parking|location|token|food|info|lap|neutral_support|split|merge)$/] {
     throwWarning: tr("event point with an unknown kind= (it draws as a flag)");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }
 
 node[kind=~/^(start|finish|aid|water|toilet|medical|parking|location|token|food|info|lap|neutral_support|split|merge)$/][!JOSM_search("child type=event")] {
     throwOther: tr("node with an event kind= that is in no event relation (add it to the event with the role point)");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }
 /* END GENERATED: kinds */
 
@@ -105,16 +105,16 @@ node[kind=~/^(start|finish|aid|water|toilet|medical|parking|location|token|food|
 /* BEGIN GENERATED: colours (by make.py from kinds.py; do not edit) */
 relation[type=event] > *[colour][colour!~/^(?i)(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$/] {
     throwWarning: tr("colour= that the map cannot use (it takes a CSS color name, or a 3 or 6 digit hex color; the default is drawn)");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }
 /* END GENERATED: colours */
 
 relation[type=event] >[role=no_preride] relation[colour] {
     throwOther: tr("colour= on a race-day-only route (it is not used: the route draws as yellow and black hazard tape)");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }
 
 relation[type=event] >[role=~/^(course|no_preride)$/] relation[group] {
     throwWarning: tr("group= on a course (it is ignored: groups are for points, zones, and lines)");
-    group: tr("trailmaps.app event");
+    group: tr("trailmaps.app Event");
 }

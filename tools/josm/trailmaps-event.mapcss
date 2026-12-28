@@ -15,7 +15,7 @@ make.py from kinds.py.
 */
 
 meta {
-    title: "trailmaps.app event relations";
+    title: "trailmaps.app Event Relations";
     description: "Draws the courses, points, zones, and lines of a private trailmaps.app type=event relation. Not for OpenStreetMap data.";
     version: "0.3.0";
     author: "Steve Vigneau";

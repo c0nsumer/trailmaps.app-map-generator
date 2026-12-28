@@ -408,7 +408,7 @@ def style_courses():
 
 
 def _warning(selector, level, message):
-    return f'{selector} {{\n    {level}: tr("{message}");\n    group: tr("trailmaps.app event");\n}}'
+    return f'{selector} {{\n    {level}: tr("{message}");\n    group: tr("trailmaps.app Event");\n}}'
 
 
 def validator_kinds():

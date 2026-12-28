@@ -12,7 +12,7 @@
 <presets xmlns="http://josm.openstreetmap.de/tagging-preset-1.0"
          author="Steve Vigneau"
          version="0.2.0"
-         shortdescription="trailmaps.app event relations"
+         shortdescription="trailmaps.app Event Relations"
          description="Tags and roles for a private trailmaps.app event file: the type=event relation, its courses, points, zones, and lines. These are not OpenStreetMap tags. Never upload them.">
 
     <chunk id="private">

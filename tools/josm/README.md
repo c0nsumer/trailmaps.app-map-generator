@@ -1,4 +1,4 @@
-# JOSM support files for trailmaps.app event relations
+# JOSM Support Files for trailmaps.app Event Relations
 
 A tagging preset, a map paint style, and validator rules for
 [JOSM](https://josm.openstreetmap.de/), for editing the `type=event` relation
@@ -175,7 +175,7 @@ The style has four settings, in the Map Paint Styles panel's right-click menu:
 ## The validator rules
 
 Run JOSM's validator (Shift+V, or the Validate button in the Validation Results
-panel) and the findings are listed under "trailmaps.app event". Every rule
+panel) and the findings are listed under "trailmaps.app Event". Every rule
 selects through a `type=event` relation, so the park's own data is left alone.
 
 Errors, which stop the build:
