@@ -614,7 +614,9 @@ def test_a_group_row_wears_its_points_marker(seen):
     assert all(swatch["first"] for swatch in s.values())
     assert {name: (swatch["glyph"], swatch["fill"]) for name, swatch in s.items()} == {
         "Infield": (flag, event_color),  # two kinds, two colors
-        "Marshals": (seen["kinds"]["location"], event_color),  # one kind, two colors
+        # One kind, two colors. A location is a label on the map, so its
+        # swatch is the label's sheet color with the pin in it.
+        "Marshals": (seen["kinds"]["location"], "rgb(252, 249, 240)"),
         "Aid": (seen["kinds"]["aid"], "rgb(46, 111, 217)"),
         "Tents": (flag, event_color)}  # a zone alone
     assert not any(swatch["slash"] for swatch in s.values())

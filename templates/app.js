@@ -15783,14 +15783,19 @@ function poiSwatchContent(el, type, markerLabel, eventKind, eventColor) {
             // rider's mental model is consistent: "the red flag I
             // tap in the search results is the red flag I see on the
             // map." A location is its name in a label there, so the
-            // swatch is that label; locations of several names (a
-            // category row) have no one label and show a pin.
+            // swatch is that label. Locations of several names (a group's
+            // Options row, a category row) have no one name, so theirs is
+            // the label with a pin in it, as "#" stands for every trail
+            // marker.
             el.classList.add("event-swatch");
             applyEventPointColor(el, eventColor);
-            if (eventKind === "location" && markerLabel !== undefined) {
+            if (eventKind === "location") {
                 el.classList.add("event-location-swatch");
-                el.textContent = markerLabel;
-                break;
+                if (markerLabel !== undefined) {
+                    el.classList.add("is-labeled");
+                    el.textContent = markerLabel;
+                    break;
+                }
             }
             el.innerHTML = eventKindGlyphSvg(eventKind, 'width="14" height="14" fill="currentColor"');
             break;
