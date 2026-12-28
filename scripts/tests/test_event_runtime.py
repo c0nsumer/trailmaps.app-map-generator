@@ -863,7 +863,8 @@ def test_a_course_in_reverse_leads_a_one_way_trails_arrows(seen):
     selected = _by_way(seen["courseArrows"]["orchardRaceDay"]).get("-19", [])
     assert selected and all(
         follows(a, nearest(a["at"], against)[1]) for a in selected), selected
-    assert {a["route"] for a in selected} == {"-103"}
+    # It has no lane there to put them on.
+    assert {a["route"] for a in selected} == {None}
     # The trail is still one-way for everyone, and the popup says so.
     (popup,) = seen["courseArrows"]["orchardTap"]
     assert "Orchard Flow" in popup["text"] and "One-way" in popup["text"], popup
@@ -904,7 +905,7 @@ def test_a_highlighted_route_with_no_direction_shows_arrows_only_on_a_one_way_tr
     # There it goes the way the course rides the trail, against its tag.
     on_flow = answers.pop("Orchard Flow")
     (course,) = [a for a in seen["courseAnswers"]["rest"] if a["trail"] == "Orchard Flow"]
-    assert on_flow == {"direction": course["rode"], "route": "-103"}
+    assert on_flow == {"direction": course["rode"]}
     assert set(map(str, answers.values())) == {"None"}
 
 
@@ -919,9 +920,79 @@ def test_an_unscheduled_reversible_way_follows_its_courses(seen):
     # Such a way builds when only directed routes ride it. No schedule says
     # which way it runs, and how it happens to be drawn says nothing.
     for a in seen["courseAnswers"]["unscheduledReversible"]:
-        # Orchard Flow has undirected company, which now goes both ways there.
-        quiet = a["trail"] in ("Short Cut", "Field Crossing", "Orchard Flow")
+        # Orchard Flow's undirected company, Race Day Only, has no lane there.
+        quiet = a["trail"] in ("Short Cut", "Field Crossing")
         assert a["answer"] == (None if quiet else {"direction": a["rode"]}), a
+
+
+def test_a_course_and_a_race_day_only_route_make_a_taped_run(seen):
+    g = seen["tapeRules"]
+    assert g["console"] == []
+    assert g["all"]["runs"] == {"1": "r1", "5": "r1,r2"}
+    # The race-day-only copies are gone there, and every other copy says so.
+    assert g["all"]["lanes"] == [
+        [1, "c1", "r1"], [1, "x", "r1"], [2, "r1"], [3, "c1"], [4, "x"], [4, "r1"],
+        [5, "c2", "r1,r2"]]
+    assert g["courseHidden"]["runs"] == {"5": "r1,r2"}
+    for case in ("raceDayHidden", "noRaceDayRoute"):
+        assert g[case]["runs"] == {} and g[case]["same"] is True, case
+
+
+def test_the_tape_hangs_on_the_outermost_lanes(seen):
+    assert seen["tapeRules"]["sides"] == [[[-1, 1]], [[-1], [1]], [[-1], [], [1]]]
+
+
+def test_tape_pieces_join_into_one_line_a_side(seen):
+    assert seen["tapeRules"]["joined"] == {
+        "lane and its connectors": [[-1, "1 2 3 4"]],
+        "both sides of one lane": [[-1, "1 2 3"], [1, "1 2 3"]],
+        "next edge head on": [[-1, "1 2 3"], [1, "1 2 3"]],
+        "another look": [[-1, "1 2"], [-1, "2 3"]],
+        "apart": [[-1, "1 2"], [-1, "5 6"]],
+    }
+
+
+def test_tape_pieces_run_along_their_edge(seen):
+    assert seen["tapeRules"]["along"] == {
+        "ridden along": "1 2 3", "ridden against": "3 2 1", "both ways, lane": "1 2 3",
+        "both ways, connector along": "3 4", "both ways, connector against": "3 4",
+        "both ways, connector away from the start": "0 1",
+    }
+
+
+def test_the_example_tapes_only_the_stretch_its_course_shares(seen):
+    g = seen["tape"]
+    assert g["console"] == []
+    assert sorted(g["edges"]) == [
+        ["Field Crossing", ["-103"], None], ["Orchard Flow", ["-101"], "-103"]]
+    assert g["order"] == [
+        "dim-tint", "trail-tap-glow", "race-day-tape-lift", "race-day-tape-casing",
+        "race-day-tape-stripes", "trail-lanes"]
+    assert g["courseHidden"] == [["-103"]]
+
+
+def test_the_tape_follows_the_selection(seen):
+    def tape(pushed, dimmed):
+        return [{"side": side, "pushed": pushed, "dimmed": dimmed} for side in (-1, 1)]
+    g = seen["tape"]
+    assert g["rest"] == tape(False, False)
+    assert g["course"] == tape(True, False)
+    assert g["other"] == tape(False, True)
+    lifts = [p for p in g["raceDay"] if p["side"] == 0]
+    assert lifts and g["raceDay"] == lifts + tape(True, False)
+
+
+def test_the_popup_says_race_day_only(seen):
+    taps = seen["tape"]["taps"]
+    for key in ("taped", "alone"):
+        (popup,) = taps[key]
+        assert "Race day only" in popup["text"] and "in part" not in popup["text"], popup
+    (popup,) = taps["course"]
+    assert "ace day" not in popup["text"], popup
+
+
+def test_a_yaml_built_event_map_has_no_tape(seen):
+    assert seen["noTape"] == {"source": False, "layers": [], "shipped": True, "marked": False}
 
 
 def _runs(seen, highlighted, on, map_name="inlineRoutes"):

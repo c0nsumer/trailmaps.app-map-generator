@@ -639,6 +639,12 @@ def inject_config_into_template(template_content, config, trails_geojson):
         else:
             route_info["dashed"] = False
 
+        # The runtime tapes the stretches such a route shares with a course.
+        no_preride = config.get("_no_preride")
+        if no_preride and route_id in no_preride["routes"]:
+            route_info["noPreride"] = True
+            route_info["tapeColors"] = no_preride["colors"]
+
         # Mark routes that have an effective direction schedule (per-relation
         # override or system-wide default) so the runtime can find them quickly
         # without scanning the schedule map.

@@ -3,6 +3,7 @@ route is muted, from the config's point of view."""
 
 import copy
 
+from conftest import MINIMAL_CONFIG, inject_config
 from event_mode import (
     _apply_event_mode_to_custom_routes,
     _apply_event_mode_to_feature_oneway,
@@ -85,3 +86,14 @@ def test_a_directed_route_that_is_not_featured_is_not_directed_on_an_event_map()
     assert all("ride" not in f["properties"] for f in trails["features"][1:])
     assert routes["201"]["directed"] is True
     assert "directed" not in routes["300"]
+
+
+def test_a_yaml_built_event_has_no_race_day_only_route():
+    # Its dashes are the curator's own, in whatever colors, and draw as before.
+    trails = {"type": "FeatureCollection", "features": [],
+              "metadata": {"routes": {"100": {"name": "Course"}, "200": {"name": "Connector"}}}}
+    config = {**MINIMAL_CONFIG, "event_mode": {"featured": [100, 200]},
+              "dashed_relations": {200: {"pattern": [2, 1], "colors": ["black", "#FFD400"]}}}
+    routes = inject_config(config, trails)["routes"]
+    assert routes["200"]["dashColors"] == ["black", "#FFD400"]
+    assert all("noPreride" not in r and "tapeColors" not in r for r in routes.values())

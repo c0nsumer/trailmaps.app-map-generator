@@ -1090,6 +1090,9 @@ function applyMapPaintForScheme(scheme) {
         laneLayer.setCasingColor(laneCasingColor());
         laneLayer.setArrows(laneArrowOptions());
     }
+    if (map.getLayer(TAPE_CASING_LAYER)) {
+        map.setPaintProperty(TAPE_CASING_LAYER, "line-color", laneCasingColor());
+    }
     // A highlight lives inside the lane layer (syncLaneHighlight) and
     // has no scheme-dependent color.
     if (map.getLayer("hillshade")) {
@@ -2013,7 +2016,10 @@ function stretchArrowsFor(edge) {
         rated: !isRouteMode(id),
     }));
     // Compared with null: the unrated lanes' key is the empty string.
-    const lifted = liftedLaneKey();
+    // A selected race-day-only route has no lane under the tape, so the
+    // arrows there stay as they are at rest.
+    let lifted = liftedLaneKey();
+    if (tapeStandsFor(edge, lifted)) lifted = null;
     return decideStretchArrows(
         trailDirectionToday(edge), routes, lifted === null ? null : new Set([lifted]),
         !!CONFIG.eventModeActive);
@@ -8419,6 +8425,13 @@ async function loadTrails() {
     });
     map.on("zoomend", refreshTapLift);
     map.on("zoomend", refreshHereGlow);
+    if (raceDayRouteIds().length) {
+        map.addSource(TAPE_SOURCE, {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+        });
+        map.on("zoomend", refreshRaceDayTape);
+    }
 
     // Decoration source: difficulty symbols as pre-placed points,
     // trail and route names as pre-clipped line features. Placement
@@ -8694,6 +8707,8 @@ async function loadTrails() {
         },
         layout: { "line-cap": "round", "line-join": "round" },
     }, TAP_GLOW_LAYER);
+
+    addRaceDayTapeLayers();
 
     // The anchor goes in here: above every highlight line added before
     // this point, below EVERY trail and route text layer (the per-route
@@ -9053,6 +9068,7 @@ let syncedLiftedKey = null;
 // wherever either changes and when the layer first exists.
 function syncLaneHighlight() {
     if (!laneLayer) return;
+    refreshRaceDayTape();
     const lifted = liftedLaneKey();
     // The on-trail glow stays off the stretches the lifted key runs
     // on (refreshHereGlow), and the arrows narrow to that key, so both
@@ -9066,7 +9082,7 @@ function syncLaneHighlight() {
         laneLayer.setHighlight(null);
         return;
     }
-    const washed = highlight != null && !anyModalOpen();
+    const washed = lanesDimmed();
     laneLayer.setHighlight(lifted, {
         halo: TAP_GLOW_COLOR,
         haloWidth: ROUTE_LIFT_HALO_WIDTH,
@@ -9074,13 +9090,28 @@ function syncLaneHighlight() {
         outline: null,
         outlineWidth: 0,
         dim: washed ? 1 - SCRIM_OPACITY : 1,
-        // The open popup's trail stays readable under the dim
-        // (syncTapLiftBrightness). Needs maplibre-gl-lanes 1.2.0;
-        // 1.1.0 ignores the key.
-        // So does the trail under the rider where the lifted key does
-        // not run (hereLiftOffKeyEdgeIds).
-        bright: washed ? [...tapLiftEdgeIds(), ...hereLiftOffKeyEdgeIds(lifted)] : [],
+        bright: washed ? brightEdgeIds(lifted) : [],
     });
+}
+
+// Whether a highlight dims the lanes it does not lift. An open modal
+// already covers the map.
+function lanesDimmed() {
+    return highlight != null && !anyModalOpen();
+}
+
+// The edges that stay at full brightness under a highlight's dim. The
+// open popup's trail stays readable (syncTapLiftBrightness; needs
+// maplibre-gl-lanes 1.2.0, 1.1.0 ignores the key). So does the trail
+// under the rider where the lifted key does not run
+// (hereLiftOffKeyEdgeIds), and so do the taped stretches of a selected
+// race-day-only route, which has no lane there to lift.
+function brightEdgeIds(lifted) {
+    return [
+        ...tapLiftEdgeIds(),
+        ...hereLiftOffKeyEdgeIds(lifted),
+        ...laneGraph.edges.filter((e) => tapeStandsFor(e, lifted)).map((e) => e.id),
+    ];
 }
 
 // The route or color key the lane layer lifts, or null.
@@ -9202,11 +9233,253 @@ function laneRouteMeta() {
     return meta;
 }
 
+// ---- Race-day-only stretches ----
+// An event relation's no_preride routes mark stretches that riders may
+// ride on race day only. Where no course rides one, the route draws as
+// its own dashed lane. Where a course does, a lane beside the course read
+// as a second route and pushed the course aside. So there the route gives
+// up its lane, and the course wears hazard tape down both outer sides.
+const TAPE_SOURCE = "race-day-tape";
+const TAPE_LIFT_LAYER = "race-day-tape-lift";
+const TAPE_CASING_LAYER = "race-day-tape-casing";
+const TAPE_STRIPE_LAYER = "race-day-tape-stripes";
+const TAPE_IMAGE = "race-day-tape-stripes";
+// px at the lane width stops (TRAIL_WIDTH_STOPS): the tape's width on
+// each side, and how far its outline reaches past each edge.
+const TAPE_WIDTH = [2.1, 4.5, 7.5];
+const TAPE_CASING = [0.5, 1, 1.5];
+// How far a selection moves the tape out. The lift's halo is wider than
+// the tape and would cover it; one px of overlap hides the seam.
+const TAPE_PUSH = ROUTE_LIFT_HALO_WIDTH - 1;
+
+function raceDayRouteIds() {
+    return Object.keys(CONFIG.routes).filter((id) => CONFIG.routes[id].noPreride);
+}
+
+// The way runs that wear the tape, as run key -> the race-day-only
+// routes on it: those that a visible race-day-only route and a visible
+// course both ride. Empty on any map without a no_preride route.
+function raceDayRuns(features = routesData.features, visible = visibleRoutes) {
+    const only = new Map(), ridden = new Set();
+    if (!raceDayRouteIds().length) return only;
+    for (const f of features) {
+        const id = f.properties.route_id;
+        const { noPreride, featured } = CONFIG.routes[id] || {};
+        if (!(noPreride || featured) || !visible.has(id) || !isLaneLine(f)) continue;
+        const key = wayRunKey(f);
+        if (!noPreride) ridden.add(key);
+        else only.set(key, [...(only.get(key) || []), id].sort());
+    }
+    for (const key of [...only.keys()]) {
+        if (ridden.has(key)) only.set(key, [...new Set(only.get(key))].join(","));
+        else only.delete(key);
+    }
+    return only;
+}
+
+function isLaneLine(f) {
+    return f.geometry?.type === "LineString" && f.geometry.coordinates.length >= 2;
+}
+
+// The lane graph's input on a routes map. A taped run loses its
+// race-day-only copies, and `race_day` on the others names the routes
+// that gave up their lanes. With no taped run this is the shipped list.
+function routeLaneFeatures(runs, features = routesData.features) {
+    if (!runs.size) return features;
+    return features.flatMap((f) => {
+        const ids = isLaneLine(f) && runs.get(wayRunKey(f));
+        if (!ids) return [f];
+        if (CONFIG.routes[f.properties.route_id]?.noPreride) return [];
+        return [{ ...f, properties: { ...f.properties, race_day: ids } }];
+    });
+}
+
+// The race-day-only routes the tape on an edge stands for.
+function tapedRouteIds(edge) {
+    const ids = (edge.properties || {}).race_day;
+    return ids ? ids.split(",") : [];
+}
+
+// Whether the tape on an edge is where the lifted key's lane would be.
+function tapeStandsFor(edge, lifted) {
+    return lifted !== null && tapedRouteIds(edge).includes(lifted);
+}
+
+// The race-day-only routes on an edge, taped or with a lane of their own.
+function raceDayRoutesOn(edge) {
+    return [...tapedRouteIds(edge), ...edge.routes.filter((id) => CONFIG.routes[id]?.noPreride)];
+}
+
+const sameSpot = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+
+// A lane feature's points in the direction its graph edge runs, the one
+// frame in which the pieces of an edge agree on left and right.
+//
+// A feature runs the way its route rides the edge, which `direction`
+// tells: -1 is against it. A route that rides the edge both ways (0) has
+// its lane along the edge, but its connectors (the pieces that round a
+// junction) may run either way, and only their ends say which.
+function pointsAlongEdge(feature, direction, features) {
+    const line = feature.geometry.coordinates;
+    const { kind, edge, route } = feature.properties;
+    let along = direction !== -1;
+    if (kind === "connector" && direction === 0) {
+        const lane = features.find(({ properties: p }) =>
+            p.kind === "lane" && p.edge === edge && p.route === route);
+        const on = lane?.geometry.coordinates;
+        if (on && (sameSpot(line[0], on[0]) || sameSpot(line.at(-1), on.at(-1)))) along = false;
+    }
+    return along ? line : line.slice().reverse();
+}
+
+// Which sides of a lane have no neighbor and so carry the tape: -1 for
+// its left, 1 for its right, as line-offset counts them. `routes` runs
+// from left to right along the edge. The outermost lanes know where the
+// bundle ends, so tape hung on them fits any number of lanes.
+function tapeSides(route, routes) {
+    const sides = [];
+    if (route === routes[0]) sides.push(-1);
+    if (route === routes.at(-1)) sides.push(1);
+    return sides;
+}
+
+// Joins the pieces that meet end to end on one side into single lines.
+// The plugin hands out a lane as several features, and offset on their
+// own, two that meet at a bend leave a wedge open between their square
+// ends. Within one line the bend is a join. Pieces join only with the
+// same `look`.
+//
+// Each piece runs along its edge. Two edges may run head on, so where a
+// line goes on to another edge, the pieces there can be turned around,
+// which swaps their sides. Within one edge all are turned or none is, or
+// the other side of a single lane would pass for the next piece.
+function joinTapePieces(pieces) {
+    const rest = pieces.slice();
+    const lines = [];
+    while (rest.length) {
+        const { edge, ...line } = rest.shift();
+        const grow = (atEnd) => {
+            let tip = { edge, turned: false };
+            for (let i = 0; i < rest.length; i++) {
+                const piece = rest[i];
+                const turned = piece.side !== line.side;
+                if (piece.look !== line.look) continue;
+                if (piece.edge === tip.edge && turned !== tip.turned) continue;
+                const coords = turned ? piece.coords.slice().reverse() : piece.coords;
+                const end = atEnd ? line.coords.at(-1) : line.coords[0];
+                if (!sameSpot(end, atEnd ? coords[0] : coords.at(-1))) continue;
+                line.coords = atEnd
+                    ? [...line.coords, ...coords.slice(1)] : [...coords, ...line.coords.slice(1)];
+                tip = { edge: piece.edge, turned };
+                rest.splice(i, 1);
+                i = -1;  // the new tip may meet a piece passed over before
+            }
+        };
+        grow(true);
+        grow(false);
+        lines.push(line);
+    }
+    return lines;
+}
+
+// One repeat of the diagonal stripes. MapLibre fits the tile's height to
+// the line's width, so its length alone sets how long a stripe is.
+function registerTapeImage() {
+    if (map.hasImage(TAPE_IMAGE)) return;
+    const height = 16, width = 48, lean = 12;
+    const colors = CONFIG.routes[raceDayRouteIds()[0]].tapeColors.map(_groundRgb);
+    const data = new Uint8Array(width * height * 4);
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const second = (x + y * lean / height) % width < width / 2;
+            data.set([...colors[second ? 1 : 0], 255], (y * width + x) * 4);
+        }
+    }
+    map.addImage(TAPE_IMAGE, { width, height, data }, { pixelRatio: 2 });
+}
+
+function addRaceDayTapeLayers() {
+    if (!map.getSource(TAPE_SOURCE)) return;
+    registerTapeImage();
+    const lane = TRAIL_WIDTH_STOPS.casingVisible;
+    const byZoom = (at) => ["interpolate", ["linear"], ["zoom"], 10, at(0), 14, at(1), 18, at(2)];
+    const add = (id, filter, cap, paint) => map.addLayer({
+        id, type: "line", source: TAPE_SOURCE, filter, paint,
+        layout: { "line-cap": cap, "line-join": "round" },
+    }, map.getLayer(LANE_LAYER_ID) ? LANE_LAYER_ID : TAP_GLOW_LAYER);
+    const tape = {
+        "line-opacity": ["case", ["get", "dimmed"], 1 - SCRIM_OPACITY, 1],
+        "line-opacity-transition": { duration: 0 },
+        "line-offset": byZoom((i) => ["*", ["get", "side"],
+            ["+", (lane[i] + TAPE_WIDTH[i]) / 2, ["case", ["get", "pushed"], TAPE_PUSH, 0]]]),
+    };
+    // The yellow a lifted lane would wear, for a selected race-day-only
+    // route where it has no lane.
+    add(TAPE_LIFT_LAYER, ["==", ["get", "side"], 0], "round", {
+        "line-color": TAP_GLOW_COLOR,
+        "line-width": byZoom((i) => lane[i] + 2 * ROUTE_LIFT_HALO_WIDTH),
+        "line-blur": ROUTE_LIFT_HALO_BLUR,
+    });
+    // The lanes' own casing around the tape: without it a black stripe is
+    // lost on the dark basemap.
+    add(TAPE_CASING_LAYER, ["!=", ["get", "side"], 0], "butt", {
+        "line-color": laneCasingColor(),
+        "line-width": byZoom((i) => TAPE_WIDTH[i] + 2 * TAPE_CASING[i]),
+        ...tape,
+    });
+    add(TAPE_STRIPE_LAYER, ["!=", ["get", "side"], 0], "butt", {
+        "line-pattern": TAPE_IMAGE,
+        "line-width": byZoom((i) => TAPE_WIDTH[i]),
+        ...tape,
+    });
+}
+
+// Lays the tape out for the graph, the zoom, and the highlight in force:
+// lane positions are pixels at one zoom, and a selection moves the tape
+// or dims it with the lanes under it.
+let tapeToken = 0;
+function refreshRaceDayTape() {
+    const src = map.getSource(TAPE_SOURCE);
+    if (!src || !laneLayer) return;
+    const token = ++tapeToken;
+    const graph = laneGraph;
+    if (!graph.edges.some((e) => tapedRouteIds(e).length)) {
+        setLiftSourceFeatures(src, []);
+        return;
+    }
+    laneFeatureCollectionAsync({ extent: "full" }).then((all) => {
+        if (token !== tapeToken || graph !== laneGraph) return;
+        setLiftSourceFeatures(src, tapeFeatures(
+            all.features.filter((f) => f.properties.race_day), graph));
+    }).catch((e) => console.error("lanes: race-day tape layout failed", e));
+}
+
+function tapeFeatures(laneFeatures, graph) {
+    const lifted = liftedLaneKey();
+    const bright = new Set(lifted !== null ? brightEdgeIds(lifted) : []);
+    const line = (coordinates, properties) => ({
+        type: "Feature", geometry: { type: "LineString", coordinates }, properties });
+    const pieces = [], lifts = [];
+    for (const f of laneFeatures) {
+        const { edge: id, route, routes } = f.properties;
+        const edge = graph.edges[id];
+        const coords = pointsAlongEdge(f, edge.direction.get(route), laneFeatures);
+        const forLane = tapeStandsFor(edge, lifted);
+        if (forLane) lifts.push(line(coords, { side: 0 }));
+        const pushed = forLane || route === lifted;
+        const dimmed = lanesDimmed() && !routes.includes(lifted) && !bright.has(id);
+        for (const side of tapeSides(route, routes)) {
+            pieces.push({ edge: id, coords, side, look: `${pushed}|${dimmed}`, pushed, dimmed });
+        }
+    }
+    return lifts.concat(joinTapePieces(pieces).map(
+        ({ coords, side, pushed, dimmed }) => line(coords, { side, pushed, dimmed })));
+}
+
 // Build the full graph from the shipped features and order the
 // visible subset. Called from loadTrails; the layer itself arrives
 // when the ordering resolves.
 function initLaneRenderer() {
-    const L = window.maplibreLanes;
     if (hasRatingLanes()) {
         // No full graph to filter: a rating lane is visible while any
         // of its way's difficulty-mode parents is, which is per edge,
@@ -9217,7 +9490,21 @@ function initLaneRenderer() {
         refreshLaneGraph();
         return;
     }
-    laneGraphFull = L.buildLineGraph(routesData.features, {
+    updateFullLaneGraph();
+    refreshLaneGraph();
+}
+
+// (Re)builds the graph over every route of a routes map. Once for the
+// page's life on most maps: only which runs wear the tape can change it,
+// where hiding a course or a race-day-only route leaves the other alone.
+let laneGraphRunsKey = null;
+function updateFullLaneGraph() {
+    const L = window.maplibreLanes;
+    const runs = raceDayRuns();
+    const key = JSON.stringify([...runs]);
+    if (key === laneGraphRunsKey) return;
+    laneGraphRunsKey = key;
+    laneGraphFull = L.buildLineGraph(routeLaneFeatures(runs), {
         routeProperty: "route_id",
         colorProperty: "route_colour",
         nameProperty: "route_name",
@@ -9225,7 +9512,7 @@ function initLaneRenderer() {
         // Way facts. An edge ends where one of these changes, and every
         // lane feature carries them by name.
         uniformProperties: ["oneway", "oneway_is_routes", "trail_name", "sched_routes",
-            ...SCHEME_WAY_PROPS],
+            ...SCHEME_WAY_PROPS, ...(runs.size ? ["race_day"] : [])],
         // A one-way leg's flow picks which legs a route joins at a
         // junction: a loose end joins a leg riders can reach it from,
         // not the straightest one. Without it an event route that
@@ -9234,7 +9521,6 @@ function initLaneRenderer() {
         // A directed route joins its legs in the order it is ridden.
         rideProperty: "ride",
     });
-    refreshLaneGraph();
 }
 
 // Identity of one way run across its per-relation copies in
@@ -9361,6 +9647,7 @@ function refreshLaneGraph() {
     const seed = laneGraph ? L.snapshotLaneOrders(laneGraph) : undefined;
     let next;
     if (laneGraphFull) {
+        updateFullLaneGraph();
         next = L.filterGraph(laneGraphFull, (id) => visibleRoutes.has(id));
     } else {
         // Rating lanes: the lane's route is its color key (laneKeyMeta
@@ -9565,6 +9852,7 @@ function refreshLaneSymbols() {
     refreshLaneFeatures();
     if (laneSwapPending) {
         laneSwapPending = false;
+        refreshRaceDayTape();
         refreshTapLift();
         syncHereLift(true);
     }
@@ -9692,7 +9980,9 @@ function computeTrailsSourceData() {
                 // How many lanes the way draws, for the width of the
                 // label blocker (addLabelBlockLayer): one per visible
                 // route-mode relation plus one rating lane, the rule
-                // laneFeaturesByMode builds the lanes by.
+                // laneFeaturesByMode builds the lanes by. A race-day-only
+                // route counts where it has given up its lane too: the
+                // tape there takes about as much room.
                 lanes: wayLaneCount(visibleShared),
             },
         };
@@ -11538,7 +11828,14 @@ function nearestNamedEdge(graph, name, lngLat) {
 // bright, and brightening the edge would undim its bundle mates too.
 function hereLiftOffKeyEdgeIds(lifted) {
     if (!hereLift || hereLift.graph !== laneGraph) return [];
-    return [...hereLift.ids].filter((id) => !laneGraph.edges[id].routes.includes(lifted));
+    return [...hereLift.ids].filter((id) => !liftedOnEdge(id, lifted));
+}
+
+// Whether the lift shows on an edge: on the lifted key's lane, or on the
+// tape that stands for it.
+function liftedOnEdge(id, lifted) {
+    const edge = laneGraph.edges[id];
+    return edge.routes.includes(lifted) || tapeStandsFor(edge, lifted);
 }
 
 function refreshHereGlow() {
@@ -11550,7 +11847,7 @@ function refreshHereGlow() {
     const lifted = liftedLaneKey();
     if (lifted !== null) {
         for (const id of [...ids]) {
-            if (laneGraph.edges[id].routes.includes(lifted)) ids.delete(id);
+            if (liftedOnEdge(id, lifted)) ids.delete(id);
         }
     }
     if (!ids.size || !laneLayer) {
@@ -15811,6 +16108,18 @@ function trailPopupHtml(laneHit, section) {
             : reverses ? "One-way (reverses by day)" : "One-way";
         html += `<div class="popup-oneway" style="${POPUP_ONEWAY_ROW_STYLE}"><img class="popup-oneway-icon" width="15" height="12" style="flex:none;" src="${chevronIconDataUrl()}" alt="">${text}</div>`;
     }
+    // Like the one-way row, about the whole glow. With no glow to read,
+    // the edge under the tap answers.
+    const raceDayRoutes = (glowEdges || [laneHit.edge]).map(
+        (id) => (laneGraph?.edges[id] ? raceDayRoutesOn(laneGraph.edges[id]) : []));
+    const raceDayRoute = raceDayRoutes.flat()[0];
+    if (raceDayRoute) {
+        const swatch = routeSwatchEl(
+            routeSwatchModel(CONFIG.routes[raceDayRoute]), "popup-route-swatch").outerHTML;
+        const text = raceDayRoutes.every((ids) => ids.length)
+            ? "Race day only" : "Race day only in part";
+        html += `<div class="popup-race-day" style="${POPUP_ROW_STYLE}">${swatch}<span>${text}</span></div>`;
+    }
     if (routeItems) {
         const label = matchedRoutes.length === 1
             ? "Part of Route:"
@@ -15984,12 +16293,16 @@ function placeWashUnderLift(basemapSymbolIds) {
     map.moveLayer("dim-tint", next);
 }
 
-// The on-trail glow, the tap glow, then the lanes. No-op until the
-// last two exist.
+// The on-trail glow, the tap glow, the race-day tape, then the lanes.
+// No-op until the tap glow and the lanes exist. The tape is above the tap
+// glow, so a tapped stretch keeps its stripes and glows outside them.
 function moveTapLiftUnderLanes() {
     if (map.getLayer(LANE_LAYER_ID) && map.getLayer(TAP_GLOW_LAYER)) {
         map.moveLayer(TAP_GLOW_LAYER, LANE_LAYER_ID);
         if (map.getLayer(HERE_GLOW_LAYER)) map.moveLayer(HERE_GLOW_LAYER, TAP_GLOW_LAYER);
+        for (const id of [TAPE_LIFT_LAYER, TAPE_CASING_LAYER, TAPE_STRIPE_LAYER]) {
+            if (map.getLayer(id)) map.moveLayer(id, LANE_LAYER_ID);
+        }
     }
 }
 

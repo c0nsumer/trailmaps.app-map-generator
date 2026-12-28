@@ -9,6 +9,8 @@ normally so riders can still find facilities.
 
 An event can be described in two ways. An [event relation](#the-event-relation)
 in the map's `.osm` file holds the courses, points, zones, lines, and groups.
+The event relation is this generator's own tagging for a local file. It is not
+OpenStreetMap tagging, and it must never be uploaded to OpenStreetMap.
 The [`featured`, `routes`, and `pois`](#quick-start-without-an-event-relation)
 keys in the YAML are the lighter alternative, for a map with no `.osm` file.
 
@@ -57,16 +59,32 @@ an event map does not draw.
 ## The event relation
 
 The event relation is a relation with `type=event` in the map's `osm_file`. Its
-members' roles say what the event is made of. The relation is private: the file
-should carry `upload='never'` on its root `<osm>` element, and it must never be
-uploaded to OpenStreetMap.
+members' roles say what the event is made of.
+
+**Warning: this is not OpenStreetMap tagging, and it must never be uploaded.**
+The `type=event` relation, its roles, and the tags on its members (`kind=`,
+`group=`, `directions=`, and the rest) are made up for this map generator. They
+are not part of the OpenStreetMap tagging schema, and the
+[OSM Wiki](https://wiki.openstreetmap.org/) does not document them. No other
+OSM software reads them. An event is also temporary, private data that does not
+belong on the public map.
+
+So an event file is for local use only, as the input to a build:
+
+- Never upload it to the public OpenStreetMap servers, in whole or in part.
+- Keep `upload='never'` on its root `<osm>` element. JOSM then refuses to
+  upload the file, and the build warns when the attribute is missing.
+- If you find something to fix in the real trail data, make that edit in a
+  separate, ordinary OSM session, not from the event file.
 
 The roles are:
 
 - `course`: a route relation. It is featured, as an ID in `event_mode.featured`
   is. Its color comes from its own `colour=` tag.
 - `no_preride`: a route relation for a segment ridden on race day only. It is
-  featured like a course, and drawn by default with a black and red dash.
+  featured like a course. Where a course rides the same way, the course gets a
+  yellow and black tape border. Elsewhere the segment draws as a yellow and
+  black dash.
 - `point`: a node. It reads `name`, `kind`, `colour`, `description`,
   `directions=yes`, and `group`.
 - `zone`: a closed way, drawn as a filled area. It reads `name`, `colour`,
@@ -99,12 +117,30 @@ python scripts/build.py configs/example/example-event.yaml
 python scripts/serve.py build/example-event
 ```
 
+What a `no_preride` stretch looks like depends on whether a course rides it:
+
+- Where a course rides it, the course keeps its color, and diagonal yellow and
+  black tape runs along both outer sides. The `no_preride` route has no line or
+  name of its own there.
+- Where no course rides it, the `no_preride` route draws as a yellow and black
+  dash.
+
+Tapping either kind shows "Race day only" in the popup. If only part of the
+highlighted trail is race day only, the popup says "Race day only in part".
+Selecting the `no_preride` route highlights both kinds.
+
+The tape follows the ways that both relations list. A course from
+`event_mode.routes` has a line of its own and no OSM ways, so it gets no tape,
+and the dash draws beside it.
+
 The `no_preride` dash is `pattern: [2, 1]`, `cap: butt`, and
-`colors: [black, red]`. The `no_preride` route keeps direction arrows and
-trail labels, and its row in the [routes panel](#routes-panel-in-event-mode) shows the dash. To
+`colors: [black, "#FFD400"]`. The dash keeps direction arrows and
+trail labels, and the route's row in the [routes panel](#routes-panel-in-event-mode) shows the dash. To
 restyle it, set `event_mode.no_preride_style`. It takes `pattern`, `cap`, and
-`colors`, and any of the three you leave out keeps its default. A
-`dashed_relations` entry for the same route wins over both. The dash brings its
+`colors`, and any of the three you leave out keeps its default. `colors` also
+sets the tape's two colors. If you give one color, the tape is solid. The tape's
+width and stripes are fixed. A `dashed_relations` entry for the same route wins
+over both for the dash, and leaves the tape alone. The dash brings its
 own colors, so a `colour=` tag on a `no_preride` route is not used.
 
 If a course is tagged `oneway=yes`, it is ridden in the order of its members, and
@@ -147,7 +183,9 @@ To make a file of your own:
    [Local .osm file support](building.md#local-osm-file-support).
 2. Mark the file private. Open it in a text editor and add `upload='never'` to
    the `<osm>` line at the top, as the example has it. The build warns when the
-   attribute is missing, so you'll know if it gets lost.
+   attribute is missing, so you'll know if it gets lost. Everything you add
+   from here on is this generator's own tagging, not OpenStreetMap's, and
+   [must never be uploaded](#the-event-relation).
 3. Make a route relation for each course, tagged `type=route`, `route=mtb`,
    `name=`, and `colour=`. Add the course's ways in riding order (JOSM's relation
    editor then shows whether the course is unbroken), and add a way once for
@@ -160,14 +198,14 @@ To make a file of your own:
    fills the gap in the course line (the example does this). That stretch is
    then not counted in the course's distance, and it stays dim when the course
    is highlighted. If you keep them in the course relation too, the course's
-   distance and highlight cover them, and the dash draws as one more lane
-   beside the course color. If the course is tagged `oneway=yes` and the
+   distance and highlight cover them, and the course gets the yellow and black
+   tape there. If the course is tagged `oneway=yes` and the
    race-day-only part is in the middle, keep those ways in the course relation.
    A gap there means the course's ways don't connect in order, so the course
    draws without its direction. If the course rides a one-way trail in reverse,
    keep that way in the course relation and add it to the race-day-only relation
    too. With nothing selected, the map then shows the race direction there, and
-   the dash warns riders not to pre-ride it. The example does this with Orchard
+   the tape warns riders not to pre-ride it. The example does this with Orchard
    Flow.
 5. Draw each point as a new node, each zone as a new closed way, and each line
    as a new way. Don't reuse one of the park's own nodes or ways: an event
@@ -189,8 +227,8 @@ osm_file: venue.osm
 
 event_mode:
   relation: auto                   # or the relation's ref= tag, eg: example-race
-  # no_preride_style:              # restyle the no_preride dash
-  #   colors: [black, yellow]
+  # no_preride_style:              # restyle the no_preride dash and tape
+  #   colors: [black, orange]
   # default_groups: [Infield]      # groups on at first visit
   # forced_groups: []              # groups always on, with no Options row
 ```
@@ -652,6 +690,10 @@ no direction of its own (eg: a `no_preride` route) shows arrows only on its
 one-way trails. They point the same way as with nothing selected, so they show
 the race direction where the courses ride the trail in reverse.
 
+A `no_preride` route has no line on a taped stretch, so it has no say in the
+arrows there. They follow the courses, also while the `no_preride` route is
+selected.
+
 `direction_arrows: true` doesn't add arrows to a relation or a way without these
 tags. On these maps it still does its other two
 jobs: it strips the arrows from the background routes, and it keeps the rider
@@ -778,7 +820,61 @@ is planned but not yet implemented; the validator reserves `relation:` and
 
 ## Worked examples
 
+The first two examples use an [event relation](#the-event-relation). The rest
+use the [YAML keys](#quick-start-without-an-event-relation), for a map with no
+`.osm` file.
+
+### A race from an event relation
+
+This is the shipped example, `configs/example/example-event.yaml`. The YAML
+only points at the file:
+
+```yaml
+name: "Example: Event Relation"
+slug: example-event
+title: "Example Event Map"
+
+osm_file: example-event.osm
+event_mode:
+  relation: auto                   # the file's one type=event relation
+  default_groups: [Infield]        # on at a first visit; Marshals starts off
+```
+
+Everything else is in the `.osm` file, as members of one relation:
+
+```xml
+<relation id='-200'>
+  <member type='relation' ref='-101' role='course' />      <!-- Long Course -->
+  <member type='relation' ref='-102' role='course' />      <!-- Short Course -->
+  <member type='relation' ref='-103' role='no_preride' />  <!-- Race Day Only -->
+  <member type='way' ref='-23' role='line' />              <!-- Start / Finish Line -->
+  <member type='way' ref='-21' role='zone' />              <!-- Team Tents -->
+  <member type='way' ref='-22' role='zone' />              <!-- Spectator Parking -->
+  <member type='node' ref='-31' role='point' />            <!-- Start / Finish -->
+  <!-- ...the other points... -->
+  <tag k='type' v='event' />
+  <tag k='ref' v='example-race' />
+</relation>
+```
+
+Result: both courses display in their own `colour=`, and the points draw as
+icon chips by their `kind=`. The `Infield` group shows at a first visit. The
+`Marshals` group stays off until the viewer turns it on.
+
+### A stretch ridden on race day only
+
+The same example has a "Race Day Only" route under the `no_preride` role. It
+holds Orchard Flow, which the Long Course rides against the trail's one-way
+direction, and Field Crossing, which is in no course. Both are marked on the
+map as race day only.
+
 ### Single race on a single trail system
+
+This example and the ones after it describe the event in the YAML, with no
+event relation.
+
+This example and the ones after it describe the event in the YAML, with no
+event relation.
 
 ```yaml
 name: Big Bang 2026

@@ -1112,6 +1112,128 @@ scenario("course arrow answers", async () => {
   return { courseAnswers: r };
 });
 
+// The rules behind the race-day tape, over made-up routes and lines. "c1"
+// and "c2" are courses, "r1" and "r2" race-day-only, "x" is not featured.
+scenario("race-day tape rules", async () => {
+  const { context, page, logged } = await openRide(exampleUrl);
+  const r = await page.evaluate(() => {
+    const kept = CONFIG.routes;
+    const way = (route_id, id) => ({
+      type: "Feature", properties: { route_id, way_ids: [id] },
+      geometry: { type: "LineString", coordinates: [[id, 0], [id, 1]] } });
+    const features = [
+      way("c1", 1), way("r1", 1), way("x", 1),  // taped, with ordinary company
+      way("r1", 2),                             // no course on it
+      way("c1", 3),                             // course only
+      way("x", 4), way("r1", 4),                // not featured, so no course
+      way("c2", 5), way("r2", 5), way("r1", 5), // two race-day-only routes
+    ];
+    const runs = (visible) => {
+      const marked = raceDayRuns(features, new Set(visible));
+      return {
+        runs: Object.fromEntries([...marked].map(([k, ids]) => [JSON.parse(k.split("|")[0])[0], ids])),
+        lanes: routeLaneFeatures(marked, features).map(({ properties: p }) =>
+          [p.way_ids[0], p.route_id, ...("race_day" in p ? [p.race_day] : [])]),
+        same: routeLaneFeatures(marked, features) === features,
+      };
+    };
+    const seen = {};
+    try {
+      CONFIG.routes = { c1: { featured: true }, c2: { featured: true }, x: {},
+        r1: { featured: true, noPreride: true }, r2: { featured: true, noPreride: true } };
+      seen.all = runs(["c1", "c2", "x", "r1", "r2"]);
+      seen.courseHidden = runs(["c2", "x", "r1", "r2"]);
+      seen.raceDayHidden = runs(["c1", "c2", "x"]);
+      CONFIG.routes = { c1: { featured: true }, c2: { featured: true }, x: {}, r1: {}, r2: {} };
+      seen.noRaceDayRoute = runs(["c1", "c2", "x", "r1", "r2"]);
+    } finally {
+      CONFIG.routes = kept;
+    }
+    seen.sides = [["a"], ["a", "b"], ["a", "b", "c"]].map(
+      (routes) => routes.map((id) => tapeSides(id, routes)));
+
+    const piece = (edge, coords, side = -1, look = "") => ({ edge, coords, side, look });
+    const joined = (...pieces) => joinTapePieces(pieces).map(
+      ({ coords, side }) => [side, coords.map((c) => c[0]).join(" ")]);
+    const at = (...xs) => xs.map((x) => [x, 0]);
+    seen.joined = {
+      "lane and its connectors": joined(
+        piece(1, at(2, 3)), piece(1, at(1, 2)), piece(1, at(3, 4))),
+      "both sides of one lane": joined(
+        piece(1, at(1, 2)), piece(1, at(1, 2), 1), piece(1, at(2, 3)), piece(1, at(2, 3), 1)),
+      "next edge head on": joined(
+        piece(1, at(1, 2)), piece(1, at(1, 2), 1), piece(2, at(3, 2)), piece(2, at(3, 2), 1)),
+      "another look": joined(piece(1, at(1, 2)), piece(2, at(2, 3), -1, "dimmed")),
+      "apart": joined(piece(1, at(1, 2)), piece(2, at(5, 6))),
+    };
+
+    const lane = (kind, ...xs) => ({
+      properties: { kind, edge: 7, route: "a", routes: ["a"] }, geometry: { coordinates: at(...xs) } });
+    const edgeLane = lane("lane", 1, 2, 3);
+    const along = (f, direction) => pointsAlongEdge(f, direction, [edgeLane, f])
+      .map((c) => c[0]).join(" ");
+    seen.along = {
+      "ridden along": along(edgeLane, 1), "ridden against": along(edgeLane, -1),
+      "both ways, lane": along(edgeLane, 0),
+      "both ways, connector along": along(lane("connector", 3, 4), 0),
+      "both ways, connector against": along(lane("connector", 4, 3), 0),
+      "both ways, connector away from the start": along(lane("connector", 1, 0), 0),
+    };
+    return seen;
+  });
+  r.console = logged;
+  await context.close();
+  return { tapeRules: r };
+});
+
+// The tape on the example, whose Long Course and Race Day Only share
+// Orchard Flow, and the popup on it and on a stretch with no course.
+scenario("race-day tape on the map", async () => {
+  const { context, page, logged } = await openRide(exampleUrl);
+  const drawn = async (route = null) => {
+    await page.evaluate((id) => (id === null ? clearHighlight() : highlightRoute(id)), route);
+    await arrowsAt(page, ORCHARD_FLOW, 17);
+    return page.evaluate(async () => {
+      const { features } = await map.getSource(TAPE_SOURCE).getData();
+      return features.map((f) => f.properties);
+    });
+  };
+  const r = {
+    edges: await page.evaluate(() => laneGraph.edges
+      .filter((e) => e.routes.includes("-103") || e.properties.race_day)
+      .map((e) => [e.properties.trail_name, e.routes, e.properties.race_day ?? null])),
+    order: (await drawOrder(page)).filter(
+      (id) => id.startsWith("race-day-tape") || ["dim-tint", "trail-tap-glow", "trail-lanes"].includes(id)),
+    rest: await drawn(),
+    course: await drawn("-101"),
+    other: await drawn("-102"),
+    raceDay: await drawn("-103"),
+  };
+  await page.evaluate(() => clearHighlight());
+  r.taps = { taped: await tapLaneOn(page, "Orchard Flow"),
+    alone: await tapLaneOn(page, "Field Crossing"), course: await tapLaneOn(page, "Ridge Loop") };
+  // With the course hidden, the race-day-only route draws its own lane.
+  await page.evaluate(() => { visibleRoutes.delete("-101"); refreshLaneGraph(); });
+  await page.waitForFunction(() => !laneGraph.routes.has("-101"));
+  r.courseHidden = await page.evaluate(() => laneGraph.edges
+    .filter((e) => e.properties.trail_name === "Orchard Flow").map((e) => e.routes));
+  r.console = logged;
+  await context.close();
+  return { tape: r };
+});
+
+scenario("no tape without an event relation", async () => {
+  const { context, page } = await openRide(inlineUrl);
+  const r = await page.evaluate(() => ({
+    source: !!map.getSource(TAPE_SOURCE),
+    layers: map.getLayersOrder().filter((id) => id.startsWith("race-day-tape")),
+    shipped: routeLaneFeatures(raceDayRuns()) === routesData.features,
+    marked: laneGraph.edges.some((e) => e.properties.race_day),
+  }));
+  await context.close();
+  return { noTape: r };
+});
+
 // How the answer for each edge runs on the map, as the points it runs from
 // and to: the bare answer is in the edge's own frame, which the graph may
 // hold either way round. An edge with arrows both ways reads "both".
@@ -1130,15 +1252,18 @@ const answersOnTheMap = (page, route = null) => page.evaluate((id) => {
   });
 }, route);
 
-// Taps the middle of the first lane edge that route `id` rides, and
-// returns the popups then open.
-async function tapLaneOf(page, id) {
-  const at = await page.evaluate((route) => {
-    const c = laneGraph.edges.find((e) => e.routes.includes(route)).coords;
+// Taps the middle of the first lane edge that route `id` rides, or that
+// belongs to a named trail, and returns the popups then open.
+const tapLaneOf = (page, id) => tapLaneWhere(page, { id });
+const tapLaneOn = (page, trail) => tapLaneWhere(page, { trail });
+async function tapLaneWhere(page, which) {
+  const at = await page.evaluate(({ id, trail }) => {
+    const c = laneGraph.edges.find((e) => (trail
+      ? e.properties.trail_name === trail : e.routes.includes(id))).coords;
     const i = Math.floor(c.length / 4) * 2;
     const p = window.maplibreLanes.mercatorToLngLat(c[i], c[i + 1]);
     return [p[0], p[1]];
-  }, id);
+  }, which);
   await arrowsAt(page, at, 17);
   const popups = await tap(page, at);
   await page.keyboard.press("Escape");

@@ -36,7 +36,8 @@ _ROUTE_ROLES = ("course", "no_preride")
 _DRAWN_ROLES = {"point": "node", "zone": "way", "line": "way"}
 
 # The dash of a way ridden on race day only, unless the config restyles it.
-NO_PRERIDE_DEFAULT = {"pattern": [2, 1], "cap": "butt", "colors": ["black", "red"]}
+# Its colors are also the hazard tape's, where a course rides that way.
+NO_PRERIDE_DEFAULT = {"pattern": [2, 1], "cap": "butt", "colors": ["black", "#FFD400"]}
 
 
 class EventRelationError(Exception):
@@ -516,16 +517,21 @@ def resolve_into_config(config):
     em["featured"] = _with_new(em.get("featured"), route_ids)
 
     if event["no_preride"]:
+        style = {**NO_PRERIDE_DEFAULT, **(em.get("no_preride_style") or {})}
         dashed = dict(config.get("dashed_relations") or {})
+        leaves = []
         expansions = detect_super_expansions(event["no_preride"], parsed[2])
         for rel_id in event["no_preride"]:
             # The fetch replaces a super-relation with its routes, so a
             # dash keyed by the parent would reach nothing.
             for leaf in expansions.get(rel_id) or [rel_id]:
+                leaves.append(leaf)
                 if leaf not in dashed:
-                    dashed[leaf] = copy.deepcopy(
-                        {**NO_PRERIDE_DEFAULT, **(em.get("no_preride_style") or {})})
+                    dashed[leaf] = copy.deepcopy(style)
         config["dashed_relations"] = dashed
+        # A one-color style makes a solid tape.
+        colors = style["colors"]
+        config["_no_preride"] = {"routes": leaves, "colors": [colors[0], colors[-1]]}
 
     msg = _summary(event, label)
     console.step(msg, detail=True)

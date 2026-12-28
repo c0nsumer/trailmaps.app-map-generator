@@ -494,14 +494,14 @@
        The Long Course finishes across a field that is open on race day
        only. That way (Field Crossing, -17) is left out of the Long Course
        and put in a relation of its own, which the event relation lists as
-       no_preride. Its black and red dash fills the gap in the course.
+       no_preride. Its yellow and black dash fills the gap in the course.
 
        The Long Course also rides a one-way trail in reverse (Orchard Flow,
        -19), which is allowed on race day only. That way is in the middle of
        the course, so it stays in the Long Course, which keeps the course in
        one piece and counts the way in its distance. It is in the
-       race-day-only relation too, so the dash draws beside the course's
-       color as a warning not to pre-ride it. With nothing selected, its
+       race-day-only relation too, so yellow and black tape runs down both
+       sides of the course as a warning not to pre-ride it. With nothing selected, its
        arrows show the race direction.
 
        The race-day-only relation has no oneway=yes, since its two ways are

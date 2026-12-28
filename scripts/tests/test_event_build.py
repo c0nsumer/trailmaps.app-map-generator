@@ -54,7 +54,16 @@ def test_courses_are_the_only_routes(built):
 
 def test_the_race_day_only_route_ships_the_two_color_dash(built):
     route = _config(built)["routes"]["-103"]
-    assert route["dashed"] == [2, 1] and route["dashColors"] == ["black", "red"]
+    assert route["dashed"] == [2, 1] and route["dashColors"] == ["black", "#FFD400"]
+
+
+def test_only_the_race_day_only_route_ships_the_tape(built):
+    routes = _config(built)["routes"]
+    assert routes["-103"]["noPreride"] is True
+    assert routes["-103"]["tapeColors"] == ["black", "#FFD400"]
+    # Absent, not false: a course's entry is as it was before the tape.
+    assert all("noPreride" not in routes[r] and "tapeColors" not in routes[r]
+               for r in ("-101", "-102"))
 
 
 def test_the_repeated_way_is_still_measured(built):
