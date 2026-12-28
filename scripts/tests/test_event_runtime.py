@@ -273,13 +273,22 @@ def test_an_off_groups_colored_point_keeps_its_color_through_search(seen):
     pale = seen["ownColor"]["pale"]
     assert (pale["row"]["fill"], pale["row"]["ink"]) == (YELLOW, NEAR_BLACK)
     assert (pale["chipFill"], pale["chipInk"]) == (YELLOW, NEAR_BLACK)
-    blue = seen["ownColor"]["location"]
-    assert (blue["row"]["fill"], blue["row"]["ink"]) == (BLUE, WHITE)
-    assert blue["chipFill"] == BLUE
+
+
+def test_a_location_searches_as_its_label(seen):
+    # The row and the chip wear the on-map label: the name on the
+    # sheet's colors, edged in the point's color or the event's.
+    blue, plain = seen["ownColor"]["location"], seen["ownColor"]["plain"]
+    assert (blue["row"]["label"], blue["chipLabel"]) == ("BRAVO", "BRAVO")
+    assert (plain["row"]["label"], plain["chipLabel"]) == ("ALPHA", "ALPHA")
+    assert (blue["row"]["edge"], blue["chipEdge"]) == (BLUE, BLUE)
+    assert (plain["row"]["edge"], plain["chipEdge"]) == (EVENT_RED, EVENT_RED)
+    assert blue["row"]["fill"] == plain["row"]["fill"] not in (BLUE, EVENT_RED)
+    assert blue["row"]["ink"] == plain["row"]["ink"]
 
 
 def test_a_point_without_a_colour_searches_as_before(seen):
-    plain = seen["ownColor"]["plain"]
+    plain = seen["ownColor"]["chip"]
     assert (plain["row"]["fill"], plain["row"]["ink"]) == (EVENT_RED, WHITE)
     assert (plain["chipFill"], plain["chipInk"]) == (EVENT_RED, WHITE)
 
@@ -323,7 +332,8 @@ def test_search_matches_group_and_kind_names(seen):
 
 def test_search_rows_and_the_chip_show_the_kind(seen):
     glyphs, kinds = seen["searchRowGlyphs"], seen["kinds"]
-    assert glyphs["ALPHA"] == kinds["location"]
+    # A location's row shows its label, as the map does, and no glyph.
+    assert glyphs["ALPHA"] is None
     assert glyphs["Toilets"] == kinds["toilet"]
     assert glyphs["Mystery"] == FLAG
     # The row for every event point at once stands for no one kind.

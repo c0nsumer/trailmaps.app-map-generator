@@ -298,7 +298,8 @@ kind's glyph, from [Material Design Icons](https://pictogrammers.com/library/mdi
 A point with an unknown kind, or no kind, gets `flag`. `split` and `merge` are
 drawn 1.25 times the icon's own size, as their thin lines were hard to see.
 `water` and `toilet` share their glyphs with the map's drinking water and toilet
-markers. A `location` has no chip on the map, so its glyph shows only in Search.
+markers. A `location` has no chip on the map, and its Search row shows its label.
+Its glyph is what JOSM draws for it.
 
 `lap` marks where a course splits between another lap and the finish.
 

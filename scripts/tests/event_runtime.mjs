@@ -152,6 +152,8 @@ async function search(page, text) {
     glyph: row.querySelector("svg path")?.getAttribute("d") ?? null,
     fill: getComputedStyle(row.querySelector(".layer-swatch")).backgroundColor,
     ink: getComputedStyle(row.querySelector(".layer-swatch")).color,
+    edge: getComputedStyle(row.querySelector(".layer-swatch")).borderTopColor,
+    label: row.querySelector(".layer-swatch").textContent,
   })));
 }
 const names = (rows) => rows.map((r) => r.name);
@@ -191,6 +193,8 @@ async function pick(page, text) {
     return {
       chipFill: chip.backgroundColor,
       chipInk: chip.color,
+      chipEdge: chip.borderTopColor,
+      chipLabel: document.querySelector("#highlight-chip .highlight-chip-swatch").textContent,
     };
   }) };
 }
@@ -200,7 +204,8 @@ scenario("a point's own color", async () => {
   const { context, page } = await open({
     colorScheme: "light", groups: { Infield: false, Marshals: false } });
   const r = {};
-  for (const [key, text] of [["pale", "toilets"], ["location", "bravo"], ["plain", "alpha"]]) {
+  for (const [key, text] of [["pale", "toilets"], ["location", "bravo"], ["plain", "alpha"],
+    ["chip", "first aid"]]) {
     r[key] = await pick(page, text);
   }
   await context.close();

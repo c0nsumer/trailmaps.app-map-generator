@@ -11233,7 +11233,7 @@ function highlightPoiSet(pois, label) {
         poiType: types.size === 1 ? pois[0].type : null,
         // Trail markers show their own chip ("23") when the whole set
         // shares it; mixed labels keep the generic "#".
-        markerLabel: sharedTrailMarkerLabel(pois),
+        markerLabel: sharedTrailMarkerLabel(pois) ?? sharedLocationLabel(pois),
         eventKind: sharedEventKind(pois),
         eventColor: sharedEventColor(pois),
         stats: "",
@@ -13129,6 +13129,15 @@ function applyEventPointColor(el, props) {
     if (!props?.color) return;
     el.style.setProperty("--event-poi-color", props.color);
     el.style.setProperty("--event-poi-text-color", props.text_color);
+}
+
+// The name every entry of a set shows on the map, when all are
+// locations: a location's marker is its name in a label, so its Search
+// row and chip show that label. Undefined for anything else.
+function sharedLocationLabel(pois) {
+    if (!pois.length || pois.some((p) => p.type !== POI.EVENT || p.kind !== "location")) return undefined;
+    const names = new Set(pois.map((p) => eventPointName(p)));
+    return names.size === 1 ? [...names][0] : undefined;
 }
 
 // The entry whose color a set of POI index entries shares, or null (the
@@ -15624,7 +15633,8 @@ function makePoiRow(p) {
     swatch.className = "layer-swatch finder-row-poi-swatch";
     swatch.setAttribute("aria-hidden", "true");
     const members = p.isGroup ? p.members : [p];
-    poiSwatchContent(swatch, p.type, trailMarkerSwatchLabel(p),
+    poiSwatchContent(swatch, p.type,
+        trailMarkerSwatchLabel(p) ?? sharedLocationLabel(members),
         sharedEventKind(members), sharedEventColor(members));
     row.appendChild(swatch);
 
@@ -15664,7 +15674,8 @@ function makePoiRow(p) {
 // content), we just slap on the type class and inject the glyph
 // (text or SVG) that the on-map marker uses. `markerLabel` (trail
 // markers only) replaces the generic "#" with one marker's own text
-// (see trailMarkerSwatchLabel); omit it for the legend-style "#".
+// (see trailMarkerSwatchLabel); omit it for the legend-style "#". For
+// locations it is the name their label shows (sharedLocationLabel).
 // `eventKind` (event points only) picks the glyph; without it, the flag.
 // `eventColor` is the entry whose own color the swatch wears, if any.
 function poiSwatchContent(el, type, markerLabel, eventKind, eventColor) {
@@ -15727,9 +15738,16 @@ function poiSwatchContent(el, type, markerLabel, eventKind, eventColor) {
             // Same glyph as the on-map event-POI marker, so the
             // rider's mental model is consistent: "the red flag I
             // tap in the search results is the red flag I see on the
-            // map." A location draws no glyph there; its row shows a pin.
+            // map." A location is its name in a label there, so the
+            // swatch is that label; locations of several names (a
+            // category row) have no one label and show a pin.
             el.classList.add("event-swatch");
             applyEventPointColor(el, eventColor);
+            if (eventKind === "location" && markerLabel !== undefined) {
+                el.classList.add("event-location-swatch");
+                el.textContent = markerLabel;
+                break;
+            }
             el.innerHTML = eventKindGlyphSvg(eventKind, 'width="14" height="14" fill="currentColor"');
             break;
     }
