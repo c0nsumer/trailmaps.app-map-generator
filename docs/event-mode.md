@@ -9,8 +9,8 @@ normally so riders can still find facilities.
 
 An event can be described in two ways. An [event relation](#the-event-relation)
 in the map's `.osm` file holds the courses, points, zones, lines, and groups.
-The event relation is this generator's own tagging for a local file. It is not
-OpenStreetMap tagging, and it must never be uploaded to OpenStreetMap.
+**The event relation is this generator's own tagging for a local file. It is not
+OpenStreetMap tagging, and it must never be uploaded to OpenStreetMap.**
 The [`featured`, `routes`, and `pois`](#quick-start-without-an-event-relation)
 keys in the YAML are the lighter alternative, for a map with no `.osm` file.
 
@@ -25,10 +25,10 @@ Event mode is mostly visual. On its own it doesn't change data fetching, POI
 rendering, or search. An event relation adds routes, points, zones, lines, and
 groups to the map. At build time, the featured route(s) and background
 style are translated into per-route style overrides. At runtime, an event map
-differs from a normal map in three places: its
-[labels](#labels-in-event-mode), its
-[routes panel](#routes-panel-in-event-mode) rows, and difficulty symbols, which
-an event map does not draw.
+differs from a normal map in four places. It changes
+[labels](#labels-in-event-mode),
+[routes panel](#routes-panel-in-event-mode) rows, and
+[direction arrows](#direction-arrows), and it draws no difficulty symbols.
 
 ## Contents
 
@@ -40,13 +40,13 @@ an event map does not draw.
 - [Groups](#groups)
 - [Trails the event doesn't use](#trails-the-event-doesnt-use)
 - [The park's own markers](#the-parks-own-markers)
-- [Quick start without an event relation](#quick-start-without-an-event-relation)
 - [Schema](#schema)
 - [How featuring works](#how-featuring-works)
 - [Background style application](#background-style-application)
 - [Direction arrows](#direction-arrows)
 - [Event POIs](#event-pois)
 - [GPX downloads](#gpx-downloads)
+- [Quick start without an event relation](#quick-start-without-an-event-relation)
 - [Worked examples](#worked-examples)
 - [Branding](#branding)
 - [Welcome modal](#welcome-modal)
@@ -61,21 +61,21 @@ an event map does not draw.
 The event relation is a relation with `type=event` in the map's `osm_file`. Its
 members' roles say what the event is made of.
 
-**Warning: this is not OpenStreetMap tagging, and it must never be uploaded.**
-The `type=event` relation, its roles, and the tags on its members (`kind=`,
-`group=`, `directions=`, and the rest) are made up for this map generator. They
-are not part of the OpenStreetMap tagging schema, and the
-[OSM Wiki](https://wiki.openstreetmap.org/) does not document them. No other
-OSM software reads them. An event is also temporary, private data that does not
-belong on the public map.
-
-So an event file is for local use only, as the input to a build:
-
-- Never upload it to the public OpenStreetMap servers, in whole or in part.
-- Keep `upload='never'` on its root `<osm>` element. JOSM then refuses to
-  upload the file, and the build warns when the attribute is missing.
-- If you find something to fix in the real trail data, make that edit in a
-  separate, ordinary OSM session, not from the event file.
+> **Warning: this is not OpenStreetMap tagging, and it must never be uploaded.**
+> The `type=event` relation, its roles, and the tags on its members (`kind=`,
+> `group=`, `directions=`, and the rest) are made up for this map generator. They
+> are not part of the OpenStreetMap tagging schema, and the
+> [OSM Wiki](https://wiki.openstreetmap.org/) does not document them. No other
+> OSM software reads them. An event is also temporary, private data that does not
+> belong on the public map.
+>
+> So an event file is for local use only, as the input to a build:
+>
+> - Never upload it to the public OpenStreetMap servers, in whole or in part.
+> - Keep `upload='never'` on its root `<osm>` element. JOSM then refuses to
+>   upload the file, and the build warns when the attribute is missing.
+> - If you find something to fix in the real trail data, make that edit in a
+>   separate, ordinary OSM session, not from the event file.
 
 The roles are:
 
@@ -148,22 +148,22 @@ selecting the course shows that direction with arrows on its lane. The same tag
 works on a `no_preride` route. Don't use it on a `no_preride` route that covers a
 one-way trail ridden in reverse: the course carries the direction there, and a
 `no_preride` route made of a single way would be read in the direction that way
-was drawn, which disagrees with the course. With nothing selected, a stretch shows arrows only
-where the trail is one-way or the featured routes on it agree (see
-[Direction arrows](#direction-arrows)). See
-[Directed routes](osm-mapping.md#directed-routes) for how to order the members
-and what the build's warnings mean. In the example, both courses are directed,
-and the Long Course rides Short Cut down and back.
+was drawn, which disagrees with the course.
 
-Without that tag, a course's direction arrows come only from the `oneway` tags on
-its ways, as for any OSM route (see [Direction arrows](#direction-arrows)). The
-roles of a course's own members (eg: `forward`) are not read, and
-`event_mode.direction_arrows` does not add arrows to a course.
+See [Directed routes](osm-mapping.md#directed-routes) for member ordering and
+warnings, and [Direction arrows](#direction-arrows) for how course and way arrows
+combine. The roles of a course's own members (eg: `forward`) are not read, and
+`event_mode.direction_arrows` does not add arrows to a course. In the example,
+both courses are directed, and the Long Course rides Short Cut down and back.
 
-The routes panel lists the courses by name, whatever their order in the
-relation.
+The routes panel lists the `course` and `no_preride` routes by name, whatever
+their order in the relation.
 
 ## Making the file in JOSM
+
+> **Never upload this file to OpenStreetMap.** Event relation tags are local and
+> specific to this generator, not part of the OpenStreetMap schema or Wiki. See
+> the [full warning](#the-event-relation) before you start.
 
 The quickest way in is to open `example-event.osm` in JOSM and look at its
 `type=event` relation.
@@ -185,9 +185,7 @@ To make a file of your own:
    [Local .osm file support](building.md#local-osm-file-support).
 2. Mark the file private. Open it in a text editor and add `upload='never'` to
    the `<osm>` line at the top, as the example has it. The build warns when the
-   attribute is missing, so you'll know if it gets lost. Everything you add
-   from here on is this generator's own tagging, not OpenStreetMap's, and
-   [must never be uploaded](#the-event-relation).
+   attribute is missing, so you'll know if it gets lost.
 3. Make a route relation for each course, tagged `type=route`, `route=mtb`,
    `name=`, and `colour=`. Add the course's ways in riding order (JOSM's relation
    editor then shows whether the course is unbroken), and add a way once for
@@ -306,8 +304,7 @@ markers. A `location` has no chip on the map, so its glyph shows only in Search.
 
 `location` is a named spot and nothing more. The group's name says what it is for
 (eg: `kind=location` with `group=Marshals`). There is no config key for adding or
-restyling a kind. A point with an unknown kind, or no kind, draws with the flag
-glyph. A point with no name goes by its kind's name.
+restyling a kind. A point with no name goes by its kind's name.
 
 Points from the relation behave as [event POIs](#event-pois) do. A point with a
 `description` or `directions=yes` has a popup with its name and the
@@ -405,66 +402,19 @@ A marker farther than `poi_proximity_m` (default 50 m) from a visible trail is
 hidden. If the event's routes are the map's only routes, the markers along the
 course show and the ones on unused trails don't.
 
-## Quick start without an event relation
-
-`featured`, `routes`, and `pois` in the YAML are the lighter alternative to an
-[event relation](#the-event-relation), for a map with no `.osm` file. They also
-work alongside one. The sections from [GPX downloads](#gpx-downloads) on apply
-to both.
-
-The shortest possible event-mode config:
-
-```yaml
-name: My Race
-slug: my-race
-title: "2026 My Race Map"
-relations: [12345678]              # the OSM trail system the race runs on
-
-event_mode:
-  routes:
-    - id: race-2026
-      name: "2026 My Race Course"
-      color: "#FF0000"
-      geometry: race-2026.geojson  # path relative to this YAML
-```
-
-Drop the GeoJSON file (typically a single `LineString` or `MultiLineString`
-`FeatureCollection`) next to the YAML, build, and deploy. The race course
-renders bright red. Every OSM trail in relation 12345678 renders muted
-gray-dotted. POIs and the rest of the chrome behave normally.
-
-### Route-only event maps (no OSM relations)
-
-To show the event route *alone*, with no surrounding trail network, omit
-`relations` entirely. As long as `event_mode.routes` (or `custom_routes`)
-supplies geometry, the map builds with just those routes:
-
-```yaml
-name: My Race
-slug: my-race
-title: "2026 My Race Map"
-
-event_mode:
-  routes:
-    - id: race-2026
-      name: "2026 My Race Course"
-      color: "#FF0000"
-      geometry: race-2026.geojson
-```
-
-With no `relations` there's no background network to mute, so only the course
-renders. The map view (center / zoom / bounds) is computed from the route
-geometry. For a single route alone, `custom_routes` on its own is equivalent.
-Use `event_mode` when you also want featured-only
-[direction arrows](#direction-arrows), [event POIs](#event-pois), or
-[GPX downloads](#gpx-downloads). To hide the OSM POIs that would otherwise be
-fetched within the map's bounding box, set the relevant `show_*` gates to
-`false` (see [Build-time data gates](configuration.md#build-time-data-gates)).
-
 ## Schema
 
 ```yaml
 event_mode:
+  relation: auto                   # optional; "auto" or a type=event
+                                   # relation's ref= in osm_file
+  no_preride_style:                # optional; dash and tape style
+    pattern: [2, 1]
+    cap: butt
+    colors: [black, "#FFD400"]
+  default_groups: []               # optional; group names on at first visit
+  forced_groups: []                # optional; group names always on
+
   routes:                          # optional, list
     - id: <string>                 # required if entry present
       name: <string>               # required
@@ -512,9 +462,9 @@ event_mode:
         file: <path>               # required; .gpx relative to this YAML
 ```
 
-**Required**: at least one of `routes` or `featured` must be non-empty, unless
-`relation` is set. The keys that go with `relation` are in
-[Pointing the config at it](#pointing-the-config-at-it) and [Groups](#groups).
+**Required**: set at least one of `relation`, `routes`, or `featured`. See
+[Pointing the config at it](#pointing-the-config-at-it) and [Groups](#groups)
+for `relation`, `no_preride_style`, `default_groups`, and `forced_groups`.
 
 **`routes`**: inline-defined featured routes. Each entry is the same shape as a
 top-level [`custom_routes`](configuration.md#custom-routes-full-guide) entry.
@@ -564,9 +514,10 @@ config. The validator enforces this and points at the collision.
 
 The framework computes a featured set at build time:
 
-1. Every `event_mode.routes[].id` joins the set (inline routes are featured by
+1. Every `course` and `no_preride` member of `event_mode.relation` joins the set.
+2. Every `event_mode.routes[].id` joins the set (inline routes are featured by
    definition).
-2. Every entry in `event_mode.featured` joins the set:
+3. Every entry in `event_mode.featured` joins the set:
    - String references add their literal ID.
    - Int references add the literal ID. If the int is a super-relation in this
      map, they fan out to every child route ID instead.
@@ -608,8 +559,33 @@ are two options:
 
 ## Direction arrows
 
-For races and group rides where direction matters (one-way race courses, signed
-loops, etc.), set `event_mode.direction_arrows: true`:
+Featured OSM relations keep their normal OSM-tag-driven arrow behavior. That
+covers the IDs in `event_mode.featured` and an event relation's `course` and
+`no_preride` routes. Arrows render on ways tagged `oneway=yes` /
+`oneway=-1` / `oneway=reversible` per the standard rules, and `oneway:bicycle`
+wins over `oneway` where a way has both. A featured relation that is itself tagged
+`oneway=yes` is also directed, along the order it is ridden (see
+[Directed routes](osm-mapping.md#directed-routes)).
+
+An arrow means "ride this way", and all arrows look the same. With nothing
+selected, only featured routes count. A stretch shows arrows only where they
+agree on one direction. A tagged one-way way keeps its own arrows
+([one exception](configuration.md#reversible-is-required-to-pair-with-a-schedule)),
+unless a directed featured route rides it in reverse. If all the directed featured
+routes on it ride it in one and the same direction, its arrows show that direction.
+If they disagree, or one of them rides it both ways, it keeps its own arrows. The
+tap popup says "One-way" either way. Selecting a route shows its direction on its
+own lane. On a directed route's out-and-back stretch, the arrows alternate both ways. A selected route with
+no direction of its own (eg: a `no_preride` route) shows arrows only on its
+one-way trails. They point the same way as with nothing selected, so they show
+the race direction where the courses ride the trail in reverse.
+
+A `no_preride` route has no line on a taped stretch, so it has no say in the
+arrows there. They follow the courses, also while the `no_preride` route is
+selected.
+
+To strip arrows from background routes, hide the rider's arrow toggle, or give
+direction to inline GeoJSON routes, set `event_mode.direction_arrows: true`:
 
 ```yaml
 event_mode:
@@ -623,7 +599,7 @@ event_mode:
 
 Effect:
 
-- Every inline `event_mode.routes[i]` has its features stamped with
+- Any inline `event_mode.routes[i]` with no `oneway` of its own gets
   `oneway: "yes"`. This makes it a
   [directed route](osm-mapping.md#directed-routes), ridden in its digitized
   direction.
@@ -636,12 +612,17 @@ Effect:
   arrow renderer then skips it. Without this, an event map sitting on top
   of a trail system with OSM oneway flow trails would clutter with arrows on
   every flow segment. Those arrows would drown out the event-route arrows that
-  actually matter. The build log shows eg:
-  `Event mode: stripped oneway from 32 non-featured feature(s) ...` to make the
-  behavior visible.
+  actually matter. The build log prints a line such as
+  ``Event mode: stripped `oneway` from 32 non-featured feature(s) ...`` so you
+  can see the change.
 - **A route relation tagged `oneway=yes` is directed only if it is featured.** The
   other tagged relations draw as ordinary background routes, without arrows of
   their own. The build log says how many.
+
+`direction_arrows: true` doesn't add arrows to a relation or a way without the
+`oneway` tags described above. If every featured route is an OSM relation, it
+still does its other two jobs: it strips the arrows from the background routes,
+and it keeps the rider from turning arrows off.
 
 The arrows on an inline route follow the order of coordinates in your GeoJSON LineString. If the
 arrows point the wrong way, reverse the coord array. A tool like geojson.io's
@@ -669,44 +650,14 @@ event_mode:
       # no oneway, no arrows on this one
 ```
 
-Featured OSM relations keep their normal OSM-tag-driven arrow behavior. That
-covers the IDs in `event_mode.featured` and an event relation's `course` and
-`no_preride` routes. Arrows render on ways tagged `oneway=yes` /
-`oneway=-1` / `oneway=reversible` per the standard rules, and `oneway:bicycle`
-wins over `oneway` where a way has both. A featured relation that is itself tagged
-`oneway=yes` is also directed, along the order it is ridden (see
-[Directed routes](osm-mapping.md#directed-routes)).
-
-An arrow means "ride this way", and all arrows look the same. With nothing
-selected, only featured routes count. A stretch shows arrows only where they
-agree on one direction. A tagged one-way way keeps its own arrows
-([one exception](configuration.md#reversible-is-required-to-pair-with-a-schedule)),
-unless a directed featured route rides it in reverse. If all the directed featured
-routes on it ride it in one and the same direction, its arrows show that direction.
-If they disagree, or one of them rides it both ways, it keeps its own arrows. The
-tap popup says "One-way" either way.
-With `direction_arrows: true`, a one-way way that no featured route uses shows
-none. Selecting a route shows its direction on its own lane. On a directed
-route's out-and-back stretch, the arrows alternate both ways. A selected route with
-no direction of its own (eg: a `no_preride` route) shows arrows only on its
-one-way trails. They point the same way as with nothing selected, so they show
-the race direction where the courses ride the trail in reverse.
-
-A `no_preride` route has no line on a taped stretch, so it has no say in the
-arrows there. They follow the courses, also while the `no_preride` route is
-selected.
-
-`direction_arrows: true` doesn't add arrows to a relation or a way without these
-tags. On these maps it still does its other two
-jobs: it strips the arrows from the background routes, and it keeps the rider
-from turning arrows off.
-
 ## Event POIs
 
-Race-day fixtures: start / finish, aid stations, support areas, mechanical aid,
-registration, and similar. Event POIs are defined inline in `event_mode.pois`.
-Unless they have a group, they are always visible (no rider toggle). With no
-`kind`, they render with a distinctive saturated red chip and flag glyph.
+Event POIs mark race-day fixtures such as start / finish, aid stations, support
+areas, and registration. On a map with an
+[event relation](#the-event-relation), add them as `point` members. Without one
+(or alongside one), define them inline in `event_mode.pois`. Unless a POI has a
+group, it is always visible (no rider toggle). With no `kind`, it renders as a
+red chip with the flag glyph.
 
 ```yaml
 event_mode:
@@ -746,17 +697,15 @@ Event POIs differ from regular POIs in four ways:
 
 1. **Always visible, unless grouped.** A POI with no group has no Options row.
    A POI in a [group](#groups) shows and hides with that group.
-2. **No proximity gate.** Trail markers, features, toilets, and water hide when
-   they are far from any visible trail (`poi_proximity_m`). Event POIs ignore
-   that rule, so a finish-line tent 200 m off-trail still renders.
-3. **Distinct color and glyph.** Every kind draws in `event_mode.poi_color`
-   (default `#D32F2F`), unless a relation point has its own `colour=`. Every
-   kind but `location` is a chip in that color with a glyph for its kind, or the
-   flag (MDI `flag`) with no kind. The glyph is white, or dark on a pale
-   `colour=`.
-4. **Always-visible name label.** The POI's `name` shows below each chip, as
-   text with a thin halo. A `location` POI is the name label itself, with a
-   border and no chip.
+2. **No proximity gate.** Trail markers and features hide past `poi_proximity_m`
+   from visible trails. Toilets, water, and bike repair stations hide past
+   500 m. Event POIs ignore both limits, so a finish-line tent 200 m off-trail
+   still renders.
+3. **Distinct color and glyph.** Event POIs draw in `event_mode.poi_color`
+   (default `#D32F2F`) or a relation point's `colour=`, with the kind's glyph or
+   the flag glyph (see [Points and kinds](#points-and-kinds)).
+4. **Always-visible name label.** Each chip shows its `name` below it, and a
+   `location` draws as a bordered label with no chip.
 
 Event POIs are in Search alongside other places, so a rider
 can type "start" or "aid" to find them.
@@ -820,11 +769,66 @@ Generating GPX files from the map's own route data (OSM relations / GeoJSON)
 is planned but not yet implemented; the validator reserves `relation:` and
 `route:` source keys for that.
 
+## Quick start without an event relation
+
+`featured`, `routes`, and `pois` in the YAML are the lighter alternative to an
+[event relation](#the-event-relation), for a map with no `.osm` file. They also
+work alongside one.
+
+The shortest possible event-mode config:
+
+```yaml
+name: My Race
+slug: my-race
+title: "2026 My Race Map"
+relations: [12345678]              # the OSM trail system the race runs on
+
+event_mode:
+  routes:
+    - id: race-2026
+      name: "2026 My Race Course"
+      color: "#FF0000"
+      geometry: race-2026.geojson  # path relative to this YAML
+```
+
+Drop the GeoJSON file (typically a single `LineString` or `MultiLineString`
+`FeatureCollection`) next to the YAML, build, and deploy. The race course
+renders bright red. Every OSM trail in relation 12345678 renders muted
+gray-dotted. POIs and the rest of the chrome behave normally.
+
+### Route-only event maps (no OSM relations)
+
+To show the event route *alone*, with no surrounding trail network, omit
+`relations` entirely. As long as `event_mode.routes` (or `custom_routes`)
+supplies geometry, the map builds with just those routes:
+
+```yaml
+name: My Race
+slug: my-race
+title: "2026 My Race Map"
+
+event_mode:
+  routes:
+    - id: race-2026
+      name: "2026 My Race Course"
+      color: "#FF0000"
+      geometry: race-2026.geojson
+```
+
+With no `relations` there's no background network to mute, so only the course
+renders. The map view (center / zoom / bounds) is computed from the route
+geometry. For a single route alone, `custom_routes` on its own is equivalent.
+Use `event_mode` when you also want featured-only
+[direction arrows](#direction-arrows), [event POIs](#event-pois), or
+[GPX downloads](#gpx-downloads). To hide the OSM POIs that would otherwise be
+fetched within the map's bounding box, set the relevant `show_*` gates to
+`false` (see [Build-time data gates](configuration.md#build-time-data-gates)).
+
 ## Worked examples
 
-The first two examples use an [event relation](#the-event-relation). The rest
-use the [YAML keys](#quick-start-without-an-event-relation), for a map with no
-`.osm` file.
+The first example uses an [event relation](#the-event-relation). The rest use the
+[YAML keys](#quick-start-without-an-event-relation), for a map with no `.osm`
+file.
 
 ### A race from an event relation
 
@@ -842,65 +846,16 @@ event_mode:
   default_groups: [Infield]        # on at a first visit; Marshals starts off
 ```
 
-Everything else is in the `.osm` file, as members of one relation:
+The courses, the `no_preride` route, the points, the zones, and the line are all
+members of the event relation in `example-event.osm` (see
+[The event relation](#the-event-relation)). The `Infield` group starts on, and
+the `Marshals` group starts off. The `no_preride` route covers Orchard Flow,
+which the Long Course also rides, and Field Crossing, which no course rides.
 
-```xml
-<relation id='-200'>
-  <member type='relation' ref='-101' role='course' />      <!-- Long Course -->
-  <member type='relation' ref='-102' role='course' />      <!-- Short Course -->
-  <member type='relation' ref='-103' role='no_preride' />  <!-- Race Day Only -->
-  <member type='way' ref='-23' role='line' />              <!-- Start / Finish Line -->
-  <member type='way' ref='-21' role='zone' />              <!-- Team Tents -->
-  <member type='way' ref='-22' role='zone' />              <!-- Spectator Parking -->
-  <member type='node' ref='-31' role='point' />            <!-- Start / Finish -->
-  <!-- ...the other points... -->
-  <tag k='type' v='event' />
-  <tag k='ref' v='example-race' />
-</relation>
-```
-
-Result: both courses display in their own `colour=`, and the points draw as
-icon chips by their `kind=`. The `Infield` group shows at a first visit. The
-`Marshals` group stays off until the viewer turns it on.
-
-### A stretch ridden on race day only
-
-The same example has a "Race Day Only" route under the `no_preride` role. It
-holds Orchard Flow, which the Long Course rides against the trail's one-way
-direction, and Field Crossing, which is in no course. Both are marked on the
-map as race day only.
-
-### Single race on a single trail system
+### Multi-class race (two classes, different colors)
 
 This example and the ones after it describe the event in the YAML, with no
 event relation.
-
-```yaml
-name: Big Bang 2026
-slug: big-bang-2026
-title: "Shelden's Big Bang 2026"
-relations: [11298864]              # Shelden Trails
-
-event_mode:
-  routes:
-    - id: bb-2026
-      name: "2026 Big Bang Course"
-      color: "#C44035"
-      geometry: 2026_big_bang.json
-
-logo: BigBang-2026-Logo.png        # event-specific branding
-accent_color: auto                 # derive UI accent from the logo
-
-# Optional: keep parking + trailheads visible (they're on by default).
-# Toilets / water also default-on if OSM has them.
-default_visible: all
-```
-
-Result: the race course displays bright red over a Shelden Trails backdrop where
-every trail is gray dotted. Trailheads, parking, and any toilets / water in the
-bbox render with their normal swatches.
-
-### Multi-class race (two classes, different colors)
 
 ```yaml
 name: Trail Cup 2026
@@ -940,10 +895,9 @@ event_mode:
   featured: [8467566]              # Wolf Den (Al Quaal Loop), a child of RAMBA
 ```
 
-Validation requires the featured ID to appear in `relations`. Listing only the
-RAMBA super-relation fails, because Wolf Den is a child and not itself listed.
-Wolf Den renders in its OSM color; every other RAMBA child route goes muted. No
-GeoJSON needed; we're spotlighting an existing OSM loop.
+Wolf Den renders in its OSM color, and every other RAMBA child route is muted.
+Both IDs are needed in `relations` because a child of a super-relation must also
+be listed to be featured.
 
 ### Mixed inline + referenced
 
@@ -963,8 +917,9 @@ event_mode:
   featured: [99999999]             # also feature the emergency loop
 ```
 
-The race course (red) and the emergency loop (its OSM color) both display
-prominently; everything else is muted.
+The race course displays in red, and everything else is muted. When the rider
+turns on Emergency Access (or `default_visible` or `forced_visible` includes
+`emergency`), the emergency loop displays in its OSM color.
 
 ### Adjusting the background style
 
@@ -983,15 +938,6 @@ event_mode:
     cap: butt                      # crisp dash ends, each dash as long as the pattern says
 ```
 
-Or if you want crisp short dashes instead of dots:
-
-```yaml
-event_mode:
-  routes: [...]
-  background_style:
-    pattern: [2, 2]                # short dashes (override only the pattern)
-```
-
 ## Branding
 
 Event maps usually want event-specific logo and icon:
@@ -1007,11 +953,9 @@ event maps only need to set one of the two. See
 [Logo and icon assets](configuration.md#logo-and-icon-assets) in the
 configuration guide.
 
-The optional `accent_color: auto` runs a build-time Pillow analysis of the
-logo. It derives the UI accent palette from the logo's dominant saturated
-color. The palette is a vivid light-mode shade plus a lightened dark-mode
-shade, each with its own text color. This lets the whole UI feel branded for
-the event without manually picking a hex value.
+`accent_color: auto` (the default when omitted) derives the light-mode and
+dark-mode UI accent colors from the logo at build time. See
+[configuration.md](configuration.md).
 
 Event maps often carry co-branding: the organizing club's mark plus the
 event's own logo, or a title sponsor. Use
@@ -1064,9 +1008,10 @@ then shows the featured route's name.
 `default_labels: trails` puts the road and trail names along the course on the
 map. This suits a gravel or road event, where riders navigate by road names.
 
-Inline routes (`event_mode.routes`) carry no way names. If every featured route
-is inline, the Trails option is absent from the Labels control. The build warns
-if `default_labels` or `forced_labels` is `trails` on such a map.
+Custom routes (`event_mode.routes` and top-level `custom_routes`) carry no OSM
+way names. If every featured route is custom, the Trails option is absent from
+the Labels control. On such a map, the build warns if `default_labels` or
+`forced_labels` is `trails`.
 
 ## Routes panel in event mode
 
@@ -1101,10 +1046,15 @@ does on a normal map:
   (Summer / Winter) and the Emergency overlay work normally.
 - **Basemap, terrain, fonts, and the rest of the framework.**
 
-One thing is always off. An event map draws no difficulty symbols and has no
-Difficulty Symbols row in Options, whatever `show_difficulty` and `default_visible`
-say. The symbols sit on OSM ways, which span every background route, so they
-cannot be limited to the course.
+One thing is always off. An event map draws no difficulty symbols and hides the
+Difficulty Symbols (or Rating Symbols) row in Options, whatever
+`show_difficulty`, `default_visible`, or `forced_visible` say. The symbols sit on
+OSM ways, which span every background route, so they cannot be limited to the
+course.
+
+Event mode works only with route coloring (`color_by: route`). If
+`color_by: difficulty` or a non-empty `color_by_difficulty` is set alongside
+`event_mode`, validation fails.
 
 To hide controls that don't fit your event map (eg: the Season toggle), use the
 existing config keys:
@@ -1172,6 +1122,7 @@ These warnings let the build carry on:
 The YAML checks report these against the key they name:
 
 - ``at least one of `routes`, `featured`, or `relation` must be given (event mode needs something to feature)``
+- `event maps are routes maps; set color_by: route and empty color_by_difficulty, or remove event_mode`
 - `must be auto, or an event relation's ref= as a non-empty string` (the message
   goes on to show how to quote a number)
 - ``needs `osm_file`: the event relation is read from that file``
@@ -1181,8 +1132,10 @@ The YAML checks report these against the key they name:
 - `must be a list of group names, got <value>`
 - `<groups> also in default_groups; a forced group has no toggle, so list it in one only`
 - `must be a group name, got <value>` (on `event_mode.pois`)
-- `unknown kind <kind>, drawn with the flag glyph; built-in kinds: <kinds>`
+- `unknown kind '<kind>', drawn with the flag glyph; built-in kinds: <kinds>`
   (a warning, on `event_mode.pois`)
+- `inline event routes carry no way names, so trail labels show nothing along the course`
+  (a warning, on `default_labels` or `forced_labels`)
 
 A successful build logs one line about the event, eg:
 `Event "example-race": 2 courses, 16 points (13 kinds), 2 zones, 1 line, 2 groups`.
@@ -1201,3 +1154,7 @@ the event has lines.
   for branding asset specs.
 - [`configs/reference/reference.yaml`](../configs/reference/reference.yaml)
   for the canonical annotated YAML reference.
+- [`tools/josm/README.md`](../tools/josm/README.md) for the JOSM preset, map
+  paint style, and validator rules.
+- [`osm-mapping.md#directed-routes`](osm-mapping.md#directed-routes) for ordering
+  directed route members and reading build warnings.
