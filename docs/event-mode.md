@@ -111,8 +111,8 @@ If a course is tagged `oneway=yes`, it is ridden in the order of its members, an
 selecting the course shows that direction with arrows on its lane. The same tag
 works on a `no_preride` route. Don't use it on a `no_preride` route that covers a
 one-way trail ridden in reverse: the course carries the direction there, and a
-`no_preride` route of one way would run along the way and disagree with the
-course. With nothing selected, a stretch shows arrows only
+`no_preride` route made of a single way would be read in the direction that way
+was drawn, which disagrees with the course. With nothing selected, a stretch shows arrows only
 where the trail is one-way or the featured routes on it agree (see
 [Direction arrows](#direction-arrows)). See
 [Directed routes](osm-mapping.md#directed-routes) for how to order the members
