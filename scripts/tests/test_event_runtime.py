@@ -89,6 +89,9 @@ event_mode:
   featured: [-101]
   routes:
 {{routes}}
+  pois:  # as event maps had them before kinds and groups
+  - {{{{name: Old Start, coordinates: [-83.0925, 43.6040]}}}}
+  - {{{{name: Old Tent, coordinates: [-83.0927, 43.6042]}}}}
 custom_routes:  # not featured
 {{context}}
 trailheads:  # the driver waits for a point
@@ -242,9 +245,9 @@ def test_no_page_errors(seen):
     assert seen["errors"] == []
 
 
-def test_location_draws_as_a_callout(seen):
+def test_post_draws_as_a_callout(seen):
     alpha = _marker(seen, "ALPHA")
-    assert "event-location-callout" in alpha["className"] and alpha["text"] == "ALPHA"
+    assert "event-post-callout" in alpha["className"] and alpha["text"] == "ALPHA"
     assert "event-poi-marker" not in alpha["className"]
     assert alpha["hasSvg"] is False
 
@@ -276,7 +279,7 @@ def test_a_points_own_colour_fills_its_chip(seen, key):
 
 
 @pytest.mark.parametrize("key", ["markers", "markersDark"])
-def test_a_colored_location_changes_only_its_border(seen, key):
+def test_a_colored_post_changes_only_its_border(seen, key):
     blue, plain = _marker(seen, "BRAVO", key), _marker(seen, "ALPHA", key)
     assert (blue["borderColor"], plain["borderColor"]) == (BLUE, EVENT_RED)
     assert (blue["background"], blue["color"]) == (plain["background"], plain["color"])
@@ -288,10 +291,10 @@ def test_an_off_groups_colored_point_keeps_its_color_through_search(seen):
     assert (pale["chipFill"], pale["chipInk"]) == (YELLOW, NEAR_BLACK)
 
 
-def test_a_location_searches_as_its_label(seen):
+def test_a_post_searches_as_its_label(seen):
     # The row and the chip wear the on-map label: the name on the
     # sheet's colors, edged in the point's color or the event's.
-    blue, plain = seen["ownColor"]["location"], seen["ownColor"]["plain"]
+    blue, plain = seen["ownColor"]["post"], seen["ownColor"]["plain"]
     assert (blue["row"]["label"], blue["chipLabel"]) == ("BRAVO", "BRAVO")
     assert (plain["row"]["label"], plain["chipLabel"]) == ("ALPHA", "ALPHA")
     assert (blue["row"]["edge"], blue["chipEdge"]) == (BLUE, BLUE)
@@ -307,7 +310,7 @@ def test_a_point_without_a_colour_searches_as_before(seen):
 
 
 def test_a_row_for_differently_colored_points_takes_the_event_color(seen):
-    assert seen["searchRowFills"]["Event Markers"] == EVENT_RED
+    assert seen["searchRowFills"]["Infield"] == EVENT_RED
 
 
 def test_the_example_shows_a_colored_point(seen):
@@ -335,9 +338,7 @@ def test_unknown_kind_keeps_the_flag(seen):
         '<span class="event-poi-marker-label">Mystery</span>')
 
 
-def test_search_matches_group_and_kind_names(seen):
-    assert {"ALPHA", "BRAVO"} <= set(seen["searchMarshals"])
-    assert "Start" not in seen["searchMarshals"]
+def test_search_matches_kind_names(seen):
     assert "First Aid" in seen["searchAid"]
     # Neither is named for water; only one is of that kind.
     assert "Main" in seen["searchWater"] and "ALPHA" not in seen["searchWater"]
@@ -345,12 +346,12 @@ def test_search_matches_group_and_kind_names(seen):
 
 def test_search_rows_and_the_chip_show_the_kind(seen):
     glyphs, kinds = seen["searchRowGlyphs"], seen["kinds"]
-    # A location's row shows its label, as the map does, and no glyph.
+    # A post's row shows its label, as the map does, and no glyph.
     assert glyphs["ALPHA"] is None
     assert glyphs["Toilets"] == kinds["toilet"]
     assert glyphs["Mystery"] == FLAG
-    # The row for every event point at once stands for no one kind.
-    assert glyphs["Event Markers"] == FLAG
+    # The row for a whole group stands for no one kind.
+    assert glyphs["Infield"] == glyphs["On Course"] == FLAG
     assert seen["chipGlyph"] == kinds["medical"]
 
 
@@ -365,60 +366,76 @@ def test_same_named_points_of_two_kinds_get_a_row_each(seen):
     mains = [r for r in seen["awkwardRows"] if r["name"] == "Main"]
     assert sorted(r["glyph"] for r in mains) == sorted(
         [seen["kinds"]["water"], seen["kinds"]["toilet"]])
-    twins = [r for r in seen["families"]["all"] if r["name"] == "Twin"]
+    twins = [r for r in seen["groupSearch"]["all"] if r["name"] == "Twin"]
     assert sorted((r["meta"], r["members"]) for r in twins) == [
-        ("info", [["Twin", "info"]]), ("lap", [["Twin", "lap"]])]
+        ("info", [["Twin", "info", "infield"]]), ("lap", [["Twin", "lap", "course"]])]
     assert len({r["uid"] for r in twins}) == 2
 
 
 @pytest.mark.parametrize(("name", "meta"), [
-    ("Start", "start"), ("Coin", "token"), ("Feed", "aid station"),
-    # A point with no known kind, and a whole-family row, state the family.
-    ("Odd", "event marker"), ("Course Markers", "course marker"),
-    ("Event Markers", "event marker"),
+    ("Start", "start"), ("Coin", "token"), ("Feed", "aid station"), ("ALPHA", "post"),
+    # No known kind: a place in its group, or an event marker in neither.
+    ("Stage", "place"), ("Place", "place"), ("Odd", "event marker"),
+    ("Infield", "places (\u00d7 7)"), ("On Course", "places (\u00d7 8)"),
+    ("Event Markers", "event marker (\u00d7 2)"),
 ])
 def test_the_type_line_names_the_kind(seen, name, meta):
-    assert [r["meta"].split(" (")[0] for r in seen["families"]["all"]
-            if r["name"] == name] == [meta]
+    assert [r["meta"] for r in seen["groupSearch"]["all"] if r["name"] == name] == [meta]
 
 
-COURSE = {"start", "finish", "lap", "split", "merge", "token"}
+# A point's own group wins over its kind's.
+IN_SEARCH = {
+    "infield": {"First Aid", "Toilets", "Twin", "Jug", "Stage", "Place"},
+    "course": {"ALPHA", "BRAVO", "Start", "Coin", "Feed", "Twin", "Far Loo", "Jug"},
+    "": {"Mystery", "Odd"},
+}
 
 
-@pytest.mark.parametrize(("search", "course"), [("course", True), ("event", False)])
-def test_a_family_label_finds_that_family_only(seen, search, course):
-    rows = seen["families"][search]
-    kinds = [kind for r in rows for _, kind in r["members"]]
-    assert kinds and all((kind in COURSE) is course for kind in kinds)
-    every = {tuple(m) for r in seen["families"]["all"]
-             if r["name"] in ("Course Markers", "Event Markers") for m in r["members"]}
-    assert {tuple(m) for r in rows for m in r["members"]} == {
-        m for m in every if (m[1] in COURSE) is course}
-    # The row for the whole family leads the list.
-    assert rows[0]["name"] == f"{search.title()} Markers"
+@pytest.mark.parametrize(("search", "group", "row"), [
+    ("infield", "infield", "Infield"), ("course", "course", "On Course"),
+    ("onCourse", "course", "On Course"), ("event", "", "Event Markers")])
+def test_a_groups_name_finds_its_points_only(seen, search, group, row):
+    rows = seen["groupSearch"][search]
+    # The row for the whole group leads the list and holds all of it.
+    assert rows[0]["name"] == row
+    assert {name for name, _, _ in rows[0]["members"]} == IN_SEARCH[group]
+    assert {g for r in rows for _, _, g in r["members"]} == {group}
+    assert {r["name"] for r in rows[1:]} == IN_SEARCH[group]
 
 
-def test_the_course_markers_row_highlights_them_and_survives_its_link(seen):
-    picked = seen["families"]["pickedCourse"]
-    assert picked["names"] == ["Coin", "Start", "Twin"]
-    assert "Course Markers (\u00d7 3)" in picked["chip"]
-    assert seen["families"]["reopenedCourse"] == picked
+def test_a_groups_own_rows_do_not_reach_into_the_other(seen):
+    def jugs(search):
+        return [(r["meta"], [m[2] for m in r["members"]])
+                for r in seen["groupSearch"][search] if r["name"] == "Jug"]
+
+    assert jugs("infield") == [("water (\u00d7 2)", ["infield", "infield"])]
+    assert jugs("course") == [("water", ["course"])]
+    # Searched by name they are one row, whose link names all three.
+    [(meta, groups)] = jugs("jug")
+    assert meta == "water (\u00d7 3)" and sorted(groups) == ["course", "infield", "infield"]
+
+
+def test_the_course_row_highlights_its_points_and_survives_its_link(seen):
+    picked = seen["groupSearch"]["pickedCourse"]
+    assert picked["names"] == sorted(IN_SEARCH["course"])
+    assert "On Course (\u00d7 8)" in picked["chip"]
+    assert seen["groupSearch"]["reopenedCourse"] == picked
 
 
 def test_an_old_all_event_points_link_still_resolves(seen):
-    found, every = seen["families"]["oldCategory"]
+    found, every = seen["groupSearch"]["oldCategory"]
     assert found == every > 0
 
 
 def test_a_nameless_point_goes_by_its_kind(seen):
-    _, location, water, bare = seen["awkwardMarkers"][:4]
-    assert location["text"] == location["name"] == "Location"
-    assert location["popupTitle"] is None  # nothing to say, so no card
+    _, post, water, bare = seen["awkwardMarkers"][:4]
+    assert post["text"] == post["name"] == "Post"
+    assert post["popupTitle"] is None  # nothing to say, so no card
     assert water["label"] == water["name"] == water["popupTitle"] == "Water"
     # No name and no kind: the texts an event POI has always fallen back to.
     assert (bare["name"], bare["popupTitle"]) == ("Event marker", "Event Marker")
     rows = {r["name"] for r in seen["awkwardRows"]}
-    assert {"Location", "Water"} <= rows and "" not in rows
+    assert {"Post", "Water"} <= rows and "" not in rows
 
 
 def test_a_kind_the_runtime_does_not_know_draws_the_flag(seen):
@@ -590,7 +607,8 @@ def test_a_map_without_shapes_does_nothing_new(seen):
 
 
 EVERY_POINT = ["ALPHA", "BRAVO", "First Aid", "Mystery", "Start", "Toilets"]
-WITHOUT_MARSHALS = ["First Aid", "Mystery", "Start", "Toilets"]
+# Mystery has no known kind and no group, so no row hides it.
+WITHOUT_COURSE = ["First Aid", "Mystery", "Toilets"]
 WITHOUT_INFIELD = ["ALPHA", "BRAVO", "Mystery", "Start"]
 STORED = "event-fixture.mtb.event.group."
 
@@ -605,33 +623,37 @@ def test_group_rows_lead_the_places_section(seen):
     assert v["sections"] == ["Trails", "Places", "Preferences"]
     assert v["placesTitle"] == "Places"
     assert v["placesRowIds"][:3] == [
-        "toggle-event-group-0", "toggle-event-group-1", "toggle-markers"]
+        "toggle-event-group-infield", "toggle-event-group-course", "toggle-markers"]
 
 
 def test_a_group_row_wears_its_points_marker(seen):
     s, flag = seen["groupSwatches"], seen["flagGlyph"]
     event_color = "rgb(179, 38, 30)"
-    assert all(swatch["first"] for swatch in s.values())
-    assert {name: (swatch["glyph"], swatch["fill"]) for name, swatch in s.items()} == {
-        "Infield": (flag, event_color),  # two kinds, two colors
-        # One kind, two colors. A location is a label on the map, so its
-        # swatch is the label's sheet color with the pin in it.
-        "Marshals": (seen["kinds"]["location"], "rgb(252, 249, 240)"),
-        "Aid": (seen["kinds"]["aid"], "rgb(46, 111, 217)"),
-        "Tents": (flag, event_color)}  # a zone alone
-    assert not any(swatch["slash"] for swatch in s.values())
+    assert all(swatch["first"] and not swatch["slash"]
+               for rows in s.values() for swatch in rows.values())
+
+    def look(case, row):
+        return s[case][row]["glyph"], s[case][row]["fill"]
+
+    # Several kinds and colors.
+    assert look("mixed", "Infield") == look("mixed", "On Course") == (flag, event_color)
+    # One kind, two colors. A post is a label on the map, so its swatch is
+    # the label's sheet color with the pin in it.
+    assert look("posts", "On Course") == (seen["kinds"]["post"], "rgb(252, 249, 240)")
+    assert look("aid", "On Course") == (seen["kinds"]["aid"], "rgb(46, 111, 217)")
+    assert look("aid", "Infield") == (flag, event_color)  # zones and a line alone
 
 
 def test_an_off_groups_swatch_is_dimmed(seen):
-    infield, marshals = seen["afterToggle"]["swatches"]
+    infield, course = seen["afterToggle"]["swatches"]
     assert not infield["slash"] and infield["ink"] == "rgb(255, 255, 255)"
-    assert marshals["slash"] and marshals["fill"] == "rgba(0, 0, 0, 0)"
-    assert marshals["ink"] != infield["ink"]
+    assert course["slash"] and course["fill"] == "rgba(0, 0, 0, 0)"
+    assert course["ink"] != infield["ink"]
 
 
 def test_first_visit_shows_every_group(seen):
     v = seen["firstVisit"]
-    assert v["rows"] == v["pillLabels"] == ["Infield", "Marshals"]
+    assert v["rows"] == v["pillLabels"] == ["Infield", "On Course"]
     assert v["on"] == ["true", "true"]
     assert v["mounted"] == EVERY_POINT
     assert v["zonesRendered"] == ["Closed Parking", "Team Tents"]
@@ -640,11 +662,11 @@ def test_first_visit_shows_every_group(seen):
 
 
 def test_a_toggle_persists_across_a_reload(seen):
-    assert seen["afterToggle"]["mounted"] == WITHOUT_MARSHALS  # Start and Mystery have no group
+    assert seen["afterToggle"]["mounted"] == WITHOUT_COURSE
     after = seen["afterToggleAndReload"]
     assert after["mounted"] == WITHOUT_INFIELD
     assert after["on"] == ["false", "true"]
-    assert after["stored"] == {STORED + "Marshals": "true", STORED + "Infield": "false"}
+    assert after["stored"] == {STORED + "course": "true", STORED + "infield": "false"}
 
 
 def test_turning_a_group_off_hides_its_zones_and_lines(seen):
@@ -676,13 +698,13 @@ def test_lost_shape_layers_come_back_with_the_group_still_off(seen):
 def test_a_search_pick_shows_an_off_group_until_cleared(seen):
     s = seen["searchPick"]
     assert s["mountedWhilePicked"] == EVERY_POINT
-    assert "Marshal Tent" in s["zonesWhilePicked"] and "Marshal Tent" not in s["zonesAfterClear"]
+    assert "Far Tent" in s["zonesWhilePicked"] and "Far Tent" not in s["zonesAfterClear"]
     # The row still tells the rider's own choice.
     assert s["onWhilePicked"] == ["true", "false"]
-    assert s["mountedAfterClear"] == WITHOUT_MARSHALS
+    assert s["mountedAfterClear"] == WITHOUT_COURSE
     assert s["mountedAfter"] == dict.fromkeys(
-        ["escape", "anotherPoint", "route"], WITHOUT_MARSHALS)
-    assert s["storedAfter"] == {STORED + "Marshals": "false"}
+        ["escape", "anotherPoint", "route"], WITHOUT_COURSE)
+    assert s["storedAfter"] == {STORED + "course": "false"}
     assert s["shareHash"].startswith("#share=")
 
 
@@ -691,10 +713,10 @@ def test_a_shared_pick_shows_its_off_group_until_cleared(seen):
     assert s["path"].startswith("#share=")
     assert s["picked"] == ["ALPHA"]
     assert "ALPHA" in s["mountedWhilePicked"]
-    assert s["mountedAfterClear"] == WITHOUT_MARSHALS
+    assert s["mountedAfterClear"] == WITHOUT_COURSE
     assert s["on"] == ["true", "false"]
     # The pick changes nothing the rider set.
-    assert s["stored"] == {STORED + "Marshals": "false"}
+    assert s["stored"] == {STORED + "course": "false"}
 
 
 def test_a_toggle_under_a_search_pick(seen):
@@ -707,23 +729,28 @@ def test_a_toggle_under_a_search_pick(seen):
 def test_a_groups_hash_is_ignored(seen):
     g = seen["oldGroupsLink"]
     assert g["errors"] == [] and g["unavailable"] is False
-    assert g["rows"] == ["Infield", "Marshals"] and g["on"] == ["false", "true"]
+    assert g["rows"] == ["Infield", "On Course"] and g["on"] == ["false", "true"]
     assert g["mounted"] == WITHOUT_INFIELD
-    assert g["stored"] == {STORED + "Gone": "true", STORED + "Infield": "false"}
+    assert g["stored"] == {STORED + "Gone": "true", STORED + "infield": "false"}
 
 
-def test_a_hostile_group_name_works(seen):
-    h = seen["hostileName"]
-    assert h["rowLabel"] == "Food & Drink, 50% <b>" and h["rowHasChildElements"] is False
-    assert "ALPHA" in h["before"] and "ALPHA" not in h["mountedAfterReload"]
-    assert "ALPHA" in h["mountedAfterFlipBack"]
-
-
-def test_no_groups_means_no_group_rows(seen):
+def test_points_with_no_kind_and_no_group_have_no_rows(seen):
     state = seen["noGroups"]
-    assert state["rows"] == [] and state["placesRowIds"][0] == "toggle-markers"
-    assert state["mounted"] == EVERY_POINT
-    assert state["zonesRendered"] == ["Closed Parking", "Team Tents"]
+    assert state["config"] == [] and state["rows"] == []
+    assert state["placesRowIds"][0] == "toggle-markers"
+    assert state["mounted"] == ["Old Start", "Old Tent"]
+    assert set(state["uids"]) == {"event:event"}
+    for listed in (state["search"], state["typed"]):
+        assert [(r["name"], r["meta"], r["glyph"]) for r in listed
+                if r["name"].startswith(("Event", "Old"))] == [
+            ("Event Markers", "event marker (\u00d7 2)", FLAG),
+            ("Old Start", "event marker", FLAG), ("Old Tent", "event marker", FLAG)]
+    assert state["course"] == []
+
+
+def test_a_group_with_nothing_in_it_has_no_row(seen):
+    state = seen["oneGroup"]
+    assert state["rows"] == ["On Course"] and state["mounted"] == ["ALPHA", "BRAVO"]
 
 
 def test_a_page_without_the_places_section_still_boots(seen):

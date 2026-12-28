@@ -43,7 +43,7 @@ relations:
 #   featured: []                     # feature existing custom_routes ids / OSM relation ids
 #   background_style: {}             # how non-featured routes render (see docs/event-mode.md)
 #   direction_arrows: false          # give inline routes a direction, for arrows
-#   pois: []                         # event POIs, always on unless in a group ({name, coordinates, description, directions, kind, group})
+#   pois: []                         # event POIs, always on unless a kind or a group (infield, course) is set ({name, coordinates, description, directions, kind, group})
 #   poi_color: "#D32F2F"             # color of event POIs and points (a point's colour= wins)
 #   relation: auto                   # build from a type=event relation in osm_file: auto, or its ref= (quote one that is all digits)
 #                                    # the relation is private: never upload it to OpenStreetMap

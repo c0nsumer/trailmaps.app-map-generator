@@ -15,7 +15,7 @@ The kind and colour lists are written by make.py from kinds.py.
 meta {
     title: "trailmaps.app Event Relations";
     description: "Checks the tags and roles of a private trailmaps.app type=event relation. Not for OpenStreetMap data.";
-    version: "0.2.0";
+    version: "0.4.0";
     author: "Steve Vigneau";
 }
 
@@ -92,7 +92,7 @@ relation[type=event] >[role=point] node[!kind] {
 }
 
 /* BEGIN GENERATED: kinds (by make.py; do not edit) */
-relation[type=event] >[role=point] node[kind][kind!~/^(start|finish|aid|water|toilet|medical|parking|location|token|food|info|lap|neutral_support|split|merge)$/] {
+relation[type=event] >[role=point] node[kind][kind!~/^(start|finish|aid|water|toilet|medical|parking|post|token|food|info|lap|neutral_support|split|merge)$/] {
     throwWarning: tr("event point with an unknown kind= (it draws as a flag)");
     group: tr("trailmaps.app Event");
 }
@@ -139,6 +139,11 @@ relation[type=event] >[role=~/^(course|no_preride)$/] relation[oneway][oneway!=y
 
 relation[type=event] >[role=point] node[directions][directions!=yes] {
     throwWarning: tr("directions= on an event point with a value other than yes (the build reads only yes: the popup gets no link)");
+    group: tr("trailmaps.app Event");
+}
+
+relation[type=event] >[role=~/^(point|zone|line)$/] *[group][group!~/^(infield|course)$/] {
+    throwWarning: tr("group= that the map does not know (use infield or course)");
     group: tr("trailmaps.app Event");
 }
 

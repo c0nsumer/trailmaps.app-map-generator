@@ -195,7 +195,7 @@ is useful to copy to start a new map.
 | [`docs/configuration.md`](docs/configuration.md) | Full YAML config reference. Every key, every accepted value, and deep dives on route buckets, custom routes, direction schedules, dash patterns, the About / Welcome modals, logo / icon assets, and privacy posture. |
 | [`docs/building.md`](docs/building.md) | Build pipeline: prerequisites, CLI flags, the `build_and_deploy.sh` and `clean_config.py` helpers, the data cache, local `.osm` file support, vendor bundling, font trimming, and the project layout. |
 | [`docs/deployment.md`](docs/deployment.md) | Hosting the output: Caddy config, service worker update cadence, PWA install behavior by platform, PMTiles Range requests, Open Graph share previews. |
-| [`docs/event-mode.md`](docs/event-mode.md) | Event-specific maps (races, group rides). Feature one or more routes prominently while every other route renders as muted context. An event relation in a local `.osm` file can supply the courses, the event's points, zones, and lines, and groups the rider turns on and off. |
+| [`docs/event-mode.md`](docs/event-mode.md) | Event-specific maps (races, group rides). Feature one or more routes prominently while every other route renders as muted context. An event relation in a local `.osm` file can supply the courses, the event's points, zones, and lines. The rider can turn the infield and the course's places on and off. |
 | [`docs/osm-mapping.md`](docs/osm-mapping.md) | Mapping and tagging trail systems in OpenStreetMap: the standard tags this renderer reads (route relation `name` / `colour` / `ref` / `oneway`, way-level `mtb:scale:imba` / `mtb:scale:itrs:*` / `oneway`, POI categories), why "tagging for the renderer" is the wrong frame, and practical advice for trail-system mappers. |
 | [`docs/troubleshooting.md`](docs/troubleshooting.md) | Common build and runtime issues, and known cosmetic upstream warnings. |
 
@@ -213,7 +213,7 @@ example, `<slug>.mtb.colorScheme`):
 - `mtb.emergencyOn`: boolean (Emergency overlay)
 - `mtb.poi.<kind>`: one boolean per POI category (parking, trailheads, hubs,
   features, markers, toilets, drinking_water, bicycle_repair_stations, exposure)
-- `mtb.event.group.<name>`: one boolean per event group
+- `mtb.event.group.<group>`: one boolean per event group (infield, course)
 - `mtb.labels`: "routes", "trails", or "none"
 - `mtb.difficulty`: boolean (difficulty symbols, IMBA or ITRS)
 - `mtb.directionArrows`: boolean (direction arrows)

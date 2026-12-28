@@ -410,7 +410,7 @@ def test_no_preride_style_takes_the_dash_shape():
 
 def test_retired_group_lists_are_unknown_keys():
     for key in ("default_groups", "hidden_groups", "forced_groups"):
-        errors = _event_errors(**{key: ["Infield"]})
+        errors = _event_errors(**{key: ["infield"]})
         assert len(errors) == 1 and key in errors[0], (key, errors)
 
 
@@ -419,16 +419,19 @@ def test_poi_kind_and_group():
         entry = {"name": "Tent", "coordinates": [-83.1, 42.4], **poi}
         return validate_config(_event_config(pois=[entry]))
 
-    assert check(kind="aid", group="Infield") == ([], [])
+    assert check(kind="aid", group="infield") == check(group="course") == ([], [])
     for kind in ("medical", "lap", "neutral_support", "split", "merge"):
         assert check(kind=kind) == ([], []), kind
     errors, warnings = check(kind="banana")
     assert errors == [], errors
     assert len(warnings) == 1 and "pois[0].kind" in warnings[0], warnings
     assert all(kind in warnings[0] for kind in EVENT_KINDS), warnings
-    for bad in ("", 5):
+    # The kind posts had before, which is no alias.
+    assert len(check(kind="location")[1]) == 1
+    for bad in ("", 5, "Infield", "course ", "Marshals", ["infield"], None):
         errors, _ = check(group=bad)
-        assert any("pois[0].group" in e for e in errors), (bad, errors)
+        assert len(errors) == 1 and "pois[0].group" in errors[0], (bad, errors)
+        assert f"must be infield or course, got {bad!r}" in errors[0], errors
 
 
 def test_trails_labels_do_not_warn_with_an_event_relation():

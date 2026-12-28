@@ -1834,18 +1834,18 @@ button.highlight-chip::after {
     border: var(--poi-marker-border) solid #fff;
 }
 
-/* A location's swatch is its on-map label (.event-location-callout):
+/* A post's swatch is its on-map label (.event-post-callout):
  * the name on the sheet's colors, edged in the event color. A long
  * name is cut short, since the row's own name sits right beside it.
  * Specificity outranks the fixed-size .finder-row-poi-swatch and
  * .highlight-chip-swatch.is-poi boxes. */
-.layer-swatch.event-swatch.event-location-swatch {
+.layer-swatch.event-swatch.event-post-swatch {
     background: var(--sheet-bg-solid);
     border-color: var(--event-poi-color, #d32f2f);
     color: var(--sheet-text);
 }
 
-.layer-swatch.event-swatch.event-location-swatch.is-labeled {
+.layer-swatch.event-swatch.event-post-swatch.is-labeled {
     display: inline-block;
     width: auto;
     min-width: 22px;
@@ -2683,12 +2683,12 @@ button.highlight-chip::after {
     pointer-events: none;
 }
 
-/* A `kind=location` event point: its name in a bordered label, no chip
+/* A `kind=post` event point: its name in a bordered label, no chip
  * and no glyph, since the name is the whole message. It keeps
  * .poi-marker for the border, shadow, and search highlight, and takes
  * the sheet's colors so dozens of them read as labels and not as chips.
  * No `position` here, for the reason above .event-poi-marker. */
-.event-location-callout {
+.event-post-callout {
     width: auto;
     height: auto;
     padding: 3px 6px;

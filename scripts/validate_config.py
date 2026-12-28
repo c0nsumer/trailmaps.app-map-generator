@@ -271,13 +271,31 @@ def match_day_token(token):
 # dashed_relations[..], event_mode.background_style).
 VALID_LINE_CAPS = {"butt", "round", "square"}
 
-# The built-in kinds of an event point. A kind picks the glyph, so the list
-# is closed: there is no config key for adding one.
-EVENT_KINDS = (
-    "start", "finish", "aid", "water", "toilet", "medical", "parking", "location",
-    "token", "food", "info", "lap", "neutral_support",
-    "split", "merge",
-)
+# The two groups an event is split into, in the order Options lists them.
+EVENT_GROUPS = ("infield", "course")
+
+# The built-in kinds of an event point, each with the group a point of that
+# kind is in unless its own group says otherwise. A kind picks the glyph, so
+# the list is closed: there is no config key for adding one.
+EVENT_KIND_GROUPS = {
+    "start": "course",
+    "finish": "course",
+    "aid": "course",
+    "water": "course",
+    "toilet": "infield",
+    "medical": "infield",
+    "parking": "infield",
+    "post": "course",
+    "token": "course",
+    "food": "infield",
+    "info": "infield",
+    "lap": "course",
+    "neutral_support": "course",
+    "split": "course",
+    "merge": "course",
+}
+# A tuple, so that testing an unhashable value from a YAML file is safe.
+EVENT_KINDS = tuple(EVENT_KIND_GROUPS)
 
 # Matched with fullmatch, never `^...$` with match: `$` also accepts a
 # trailing newline.
@@ -1789,8 +1807,8 @@ def _validate_event_mode(report, config):
 
     # pois: optional list of {name, coordinates, description?, directions?,
     # kind?, group?} entries.
-    # Always-on at runtime (no rider toggle). Used for event-specific
-    # locations: start / finish, aid stations, support areas, etc.
+    # Always-on at runtime, unless a kind or a group puts one behind its
+    # group's toggle. Used for event-specific places: start / finish, aid stations, support areas, etc.
     pois = em.get("pois")
     if pois is not None:
         if not isinstance(pois, list):
@@ -1835,8 +1853,11 @@ def _validate_event_mode(report, config):
                         f"unknown kind {entry['kind']!r}, drawn with the flag glyph; "
                         f"built-in kinds: {', '.join(EVENT_KINDS)}",
                     )
-                if "group" in entry and not _is_name(entry["group"]):
-                    report.err(f"{where}.group", f"must be a group name, got {entry['group']!r}")
+                if "group" in entry and entry["group"] not in EVENT_GROUPS:
+                    report.err(
+                        f"{where}.group",
+                        f"must be {' or '.join(EVENT_GROUPS)}, got {entry['group']!r}",
+                    )
                 # Reject unknown keys in entry.
                 _reject_unknown_keys(
                     report, where, entry,

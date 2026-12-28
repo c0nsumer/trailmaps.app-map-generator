@@ -100,7 +100,7 @@ There are six items, under Presets -> trailmaps.app Event:
   `colour`, as the map doesn't use it.
 - Event Point: a node, with `name`, `kind`, `colour`, `description`,
   `directions=yes`, and `group`. Kind is a list of the fifteen kinds, each with
-  its icon.
+  its icon. Group is a list of the two values, `infield` and `course`.
 - Event Zone: a closed way, with `name`, `colour`, `description`, and `group`.
 - Event Line: a way, with `name`, `colour`, and `group`.
 
@@ -113,8 +113,17 @@ roles: `course`, `no_preride`, `point`, `zone`, and `line`. JOSM's validator
 then warns about a role that isn't one of the five, and about a member of the
 wrong type for its role (eg: a way as a `point`).
 
-The Group box completes from the group names already in the file, which helps
-keep one spelling per group.
+A group is one of the map's two sets, Infield and On Course. Each is an on/off
+row in the map's Options and a category in its Search. `group=` is optional, and
+only for exceptions: with none, a point is sorted by its kind, and a zone or
+line is Infield.
+
+- On Course: start, finish, lap, split, merge, token, aid, water, post, and
+  neutral support.
+- Infield: parking, toilets, medical, food, and info.
+
+A point with no kind and no group is always shown. The build warns about any
+other `group=` value and ignores it.
 
 ## The paint style
 
@@ -145,8 +154,8 @@ below.)
   or the event red (#D32F2F) with none. On a pale fill the glyph is near-black
   (#14140F), not white, by the same contrast rule the app uses. An unknown
   kind, or no kind, gets the flag.
-- Location (a point with `kind=location`): a chip with a pin glyph, like any
-  other point.
+- Post (a point with `kind=post`): a chip with a pin glyph, like any other
+  point.
 
 A `colour=` draws when the map would use it: a 3 or 6 digit hex color, or a CSS
 color name in any case. Anything else (eg: `#RRGGBBAA`, or `wite`) keeps the
@@ -164,8 +173,9 @@ Mistakes draw in magenta, so they're hard to miss:
 
 The style has four settings, in the Map Paint Styles panel's right-click menu:
 
-- Show each member's group after its name: on (It adds eg: `[Marshals]` to a
-  point's or zone's label.)
+- Show a member's group= after its name: on (It adds `[Infield]` or
+  `[On Course]` to the label of a point or zone that has a `group=`. A member
+  with none shows nothing, though the map still sorts it by its kind.)
 - Labels for a dark background: on (Light text with a dark edge, as the app's
   dark mode has. Turn it off over the Potlatch 2 style, which has a light
   background, or over light imagery. Labels then have the light mode's dark text
@@ -196,6 +206,7 @@ Warnings, which the build drops, ignores, or warns about:
   `highway=` or `amenity=`). It would be gone from the park's data.
 - A point with no `kind=`, or an unknown one (it draws as a flag).
 - A `colour=` the map can't use, on a course, point, zone, or line.
+- A `group=` on a point, zone, or line that isn't `infield` or `course`.
 - A `group=` on a course.
 - A `oneway=` on a course or race-day-only route, or a `directions=` on a point,
   with any value but `yes`. (The build reads only `yes`.)
@@ -225,9 +236,9 @@ events share a `ref=`.
 - The style shows the map's default look. A map's own styling is in its YAML,
   which JOSM never sees, so it doesn't show here (eg: with
   `event_mode.poi_color` set, a point with no `colour=` is still #D32F2F).
-- A location is a bordered label on the map: the name on the app's sheet color,
+- A post is a bordered label on the map: the name on the app's sheet color,
   with a 2 px border in the point's color. JOSM can't draw a box behind text, so
-  a location is a chip with a pin glyph there, and its name is below.
+  a post is a chip with a pin glyph there, and its name is below.
 - Labels are in JOSM's own font, not the app's Inter, and in bold, as JOSM has
   no semi-bold.
 - A way in two or more courses shows them as a band with rings. (The built map

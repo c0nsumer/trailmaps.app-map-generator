@@ -35,7 +35,7 @@ try {
 
 const PHONE = { width: 412, height: 915 };
 const SLUG = "event-fixture";
-const GROUPS = ["Infield", "Marshals"];
+const GROUPS = ["infield", "course"];
 const out = { errors: [], crashed: {} };
 
 const booted = (page) => page.waitForFunction(
@@ -45,12 +45,12 @@ const booted = (page) => page.waitForFunction(
 // Opens the map with each group's stored state from `groups` (every group
 // on unless a scenario says otherwise) and waits for boot. `addPoints`
 // and `addShapes` are extra features appended to pois.geojson and
-// event.geojson on their way to the page, and `mapGroup` renames the
-// group of every feature in both files. `eventGroups` replaces the list
-// the build wrote into CONFIG. `before` gets the page ahead of its first
+// event.geojson on their way to the page, and `keep` drops the features of
+// either file it returns false for. `eventGroups` replaces the list the
+// build wrote into CONFIG. `before` gets the page ahead of its first
 // navigation.
 async function open({ groups = Object.fromEntries(GROUPS.map((g) => [g, true])),
-                      addPoints = [], addShapes = [], mapGroup = null,
+                      addPoints = [], addShapes = [], keep = null,
                       eventGroups = null, before = null, path = "",
                       ...contextOpts } = {}) {
   const context = await browser.newContext({
@@ -65,13 +65,11 @@ async function open({ groups = Object.fromEntries(GROUPS.map((g) => [g, true])),
   page.on("pageerror", (e) => out.errors.push(String(e && e.message ? e.message : e)));
   for (const [pattern, extra] of [
     [/\/pois\.geojson/, addPoints], [/\/event\.geojson/, addShapes]]) {
-    if (!extra.length && !mapGroup) continue;
+    if (!extra.length && !keep) continue;
     await page.route(pattern, async (route) => {
       const response = await route.fetch();
       const collection = await response.json();
-      if (mapGroup) {
-        for (const f of collection.features) f.properties.group = mapGroup(f.properties.group || "");
-      }
+      if (keep) collection.features = collection.features.filter((f) => keep(f.properties));
       collection.features.push(...extra);
       await route.fulfill({ json: collection });
     });
@@ -168,7 +166,6 @@ scenario("fixture as built", async () => {
   r.markersDark = await page.evaluate(readMarkers);
   r.kinds = await page.evaluate(() => Object.fromEntries(
     Object.entries(EVENT_KINDS).map(([kind, { path }]) => [kind, path])));
-  r.searchMarshals = names(await search(page, "marshals"));
   r.searchAid = names(await search(page, "aid"));
   const allRows = await search(page, "");
   r.searchRowGlyphs = Object.fromEntries(allRows.map((row) => [row.name, row.glyph]));
@@ -204,9 +201,9 @@ async function pick(page, text) {
 // A colored point of each shape, its group off, then one without a color.
 scenario("a point's own color", async () => {
   const { context, page } = await open({
-    colorScheme: "light", groups: { Infield: false, Marshals: false } });
+    colorScheme: "light", groups: { infield: false, course: false } });
   const r = {};
-  for (const [key, text] of [["pale", "toilets"], ["location", "bravo"], ["plain", "alpha"],
+  for (const [key, text] of [["pale", "toilets"], ["post", "bravo"], ["plain", "alpha"],
     ["chip", "first aid"]]) {
     r[key] = await pick(page, text);
   }
@@ -237,11 +234,11 @@ const readCard = (page, name) => page.evaluate((n) => {
 scenario("the strip on a point's card", async () => {
   const blue = { color: "#2E6FD9", text_color: "#fff", description: "Cold" };
   const { context, page } = await open({
-    colorScheme: "light", groups: { Infield: false }, addPoints: [
+    colorScheme: "light", groups: { infield: false }, addPoints: [
       point(-83.1825, 42.8018, { name: "Plain card", description: "Cold" }),
       point(-83.1826, 42.8019, { name: "Own card", ...blue }),
-      point(-83.1827, 42.8020, { name: "Post card", kind: "location", ...blue }),
-      point(-83.1828, 42.8021, { name: "Hidden card", group: "Infield", ...blue }),
+      point(-83.1827, 42.8020, { name: "Post card", kind: "post", ...blue }),
+      point(-83.1828, 42.8021, { name: "Hidden card", group: "infield", ...blue }),
       point(-83.1829, 42.8022, { name: "Blank", description: " \n " }),
       point(-83.1830, 42.8023, { name: "Drive", description: "  ", directions: true }),
       point(-83.1831, 42.8024, { poi_type: "parking", name: "Lot" }),
@@ -336,12 +333,12 @@ scenario("cards only with something to say", async () => {
 // carry markup.
 scenario("awkward names", async () => {
   const { context, page } = await open({ addPoints: [
-    point(-83.1825, 42.8018, { name: "ALPHA", kind: "location", group: "Marshals" }),
-    point(-83.1826, 42.8019, { kind: "location" }),
+    point(-83.1825, 42.8018, { name: "ALPHA", kind: "post", group: "course" }),
+    point(-83.1826, 42.8019, { kind: "post" }),
     point(-83.1827, 42.8020, { kind: "water", description: "Cold" }),
     point(-83.1828, 42.8021, { description: "Bare" }),
     point(-83.1829, 42.8022,
-      { name: '<b>Tent</b> & "Co"', kind: "location", description: "Dry" }),
+      { name: '<b>Tent</b> & "Co"', kind: "post", description: "Dry" }),
     point(-83.1830, 42.8023, { name: '<i>Mess</i>', kind: "food", description: "<u>Hot</u>" }),
     point(-83.1831, 42.8024, { name: "Main", kind: "water" }),
     point(-83.1832, 42.8025, { name: "Main", kind: "toilet" }),
@@ -369,15 +366,23 @@ scenario("awkward names", async () => {
   return r;
 });
 
-// Course markers and event markers: the type line, the two type-label
-// searches, the row for each family, and same-named points of two kinds.
-scenario("marker families", async () => {
+// The infield and the course in Search: the type line, what each group's
+// name finds, the row for each whole group, and same-named points that
+// differ in kind or in group.
+scenario("groups in search", async () => {
   const { context, page } = await open({ addPoints: [
     point(-83.1825, 42.8018, { name: "Coin", kind: "token" }),
     point(-83.1826, 42.8019, { name: "Feed", kind: "aid" }),
     point(-83.1827, 42.8020, { name: "Odd", kind: "banana" }),
     point(-83.1828, 42.8021, { name: "Twin", kind: "lap" }),
     point(-83.1829, 42.8022, { name: "Twin", kind: "info" }),
+    // Tags that overrule their kind's group, and one with no kind to.
+    point(-83.1830, 42.8023, { name: "Far Loo", kind: "toilet", group: "course" }),
+    point(-83.1831, 42.8024, { name: "Jug", kind: "water", group: "infield" }),
+    point(-83.1832, 42.8025, { name: "Jug", kind: "water", group: "infield" }),
+    point(-83.1833, 42.8026, { name: "Jug", kind: "water" }),
+    point(-83.1834, 42.8027, { name: "Stage", group: "infield" }),
+    point(-83.1835, 42.8028, { group: "infield" }),
   ] });
   const rows = async (text) => {
     await search(page, text);
@@ -386,14 +391,15 @@ scenario("marker families", async () => {
       meta: row.querySelector(".finder-row-meta").textContent,
       uid: row.dataset.poiUid,
       members: row.dataset.poiUid.startsWith("poi:")
-        ? poiIndex.filter((p) => p.uid === row.dataset.poiUid).map((p) => [p.name, p.kind])
-        : poiRefMembers(row.dataset.poiUid).map((p) => [p.name, p.kind]),
+        ? poiIndex.filter((p) => p.uid === row.dataset.poiUid).map((p) => [p.name, p.kind, p.group])
+        : poiRefMembers(row.dataset.poiUid).map((p) => [p.name, p.kind, p.group]),
     })));
   };
-  const r = { all: await rows(""), course: await rows("course marker"),
-    event: await rows("event marker") };
+  const r = { all: await rows(""), course: await rows("course"),
+    onCourse: await rows("On Course"), infield: await rows("infield"),
+    event: await rows("event marker"), jug: await rows("jug") };
   // The course row, picked and then opened again from its own link.
-  await rows("course marker");
+  await rows("course");
   await page.locator(".finder-row-poi-group").first().click();
   await page.waitForFunction(() => _highlightedPois.length > 0);
   const picked = () => page.evaluate(() => ({
@@ -410,20 +416,20 @@ scenario("marker families", async () => {
     poiRefMembers("category:event").length,
     poiIndex.filter((p) => p.type === "event").length]);
   await context.close();
-  return { families: r };
+  return { groupSearch: r };
 });
 
 const zone = (west, south, east, north, props) => ({
   type: "Feature",
   geometry: { type: "Polygon", coordinates: [[
     [west, south], [east, south], [east, north], [west, north], [west, south]]] },
-  properties: { shape: "zone", name: "", color: "", description: "", group: "",
+  properties: { shape: "zone", name: "", color: "", description: "", group: "infield",
     label_minzoom: 10, ...props },
 });
 const line = (coordinates, props) => ({
   type: "Feature",
   geometry: { type: "LineString", coordinates },
-  properties: { shape: "line", name: "", color: "", group: "", ...props },
+  properties: { shape: "line", name: "", color: "", group: "infield", ...props },
 });
 
 const SHAPE_LAYERS = ["event-zone-fill", "event-zone-outline", "event-line", "event-zone-label"];
@@ -711,9 +717,9 @@ async function reload(page) {
 scenario("groups: first visit, toggles", async () => {
   const { context, page } = await open({ groups: {} });
   const r = { firstVisit: await groupState(page) };
-  await flipGroup(page, "Marshals");
+  await flipGroup(page, "On Course");
   r.afterToggle = await groupState(page);
-  await flipGroup(page, "Marshals");
+  await flipGroup(page, "On Course");
   await flipGroup(page, "Infield", { keyboard: true });
   await reload(page);
   r.afterToggleAndReload = await groupState(page);
@@ -721,18 +727,23 @@ scenario("groups: first visit, toggles", async () => {
   return r;
 });
 
-// Groups the fixture lacks: points of one kind and color, and a zone
-// with no point.
+// What the fixture lacks: a group whose points share a kind, or a kind and
+// a color, and one with no point.
 scenario("groups: swatches", async () => {
-  const blue = { kind: "aid", group: "Aid", color: "#2E6FD9", text_color: "#FFFFFF" };
-  const { context, page } = await open({ groups: {},
-    addPoints: [point(-83.1826, 42.8014, blue), point(-83.1820, 42.8018, blue)],
-    addShapes: [zone(-83.1826, 42.8014, -83.1820, 42.8018, { name: "Tent", group: "Tents" })],
-    eventGroups: [...GROUPS, "Aid", "Tents"] });
-  const { rows, swatches } = await groupState(page);
-  const r = { groupSwatches: Object.fromEntries(rows.map((name, i) => [name, swatches[i]])) };
-  r.flagGlyph = await page.evaluate(() => POI_GLYPHS[POI.EVENT].path);
-  await context.close();
+  const blue = { kind: "aid", color: "#2E6FD9", text_color: "#FFFFFF" };
+  const r = { groupSwatches: {} };
+  for (const [key, options] of Object.entries({
+    mixed: {},
+    posts: { keep: (p) => p.kind === "post" || p.shape },
+    aid: { keep: (p) => p.shape,
+      addPoints: [point(-83.1826, 42.8014, blue), point(-83.1820, 42.8018, blue)] },
+  })) {
+    const { context, page } = await open({ groups: {}, ...options });
+    const { rows, swatches } = await groupState(page);
+    r.groupSwatches[key] = Object.fromEntries(rows.map((name, i) => [name, swatches[i]]));
+    r.flagGlyph = await page.evaluate(() => POI_GLYPHS[POI.EVENT].path);
+    await context.close();
+  }
   return r;
 });
 
@@ -760,11 +771,11 @@ scenario("groups: one off", async () => {
   return r;
 });
 
-// Marshals is off; ALPHA is one of its points. Each round picks it and
+// The course is off; ALPHA is one of its points. Each round picks it and
 // clears it another way.
 scenario("groups: search pick", async () => {
-  const { context, page } = await open({ groups: { Marshals: false },
-    addShapes: [zone(-83.1826, 42.8014, -83.1820, 42.8018, { name: "Marshal Tent", group: "Marshals" })] });
+  const { context, page } = await open({ groups: { course: false },
+    addShapes: [zone(-83.1826, 42.8014, -83.1820, 42.8018, { name: "Far Tent", group: "course" })] });
   const pick = async (text) => {
     await search(page, text);
     await page.locator(".finder-row-poi").first().click();
@@ -797,18 +808,18 @@ scenario("groups: search pick", async () => {
   // Flipping the row under a pick: off keeps the picked point until the
   // pick clears, on outlives it.
   await pick("alpha");
-  await flipGroup(page, "Marshals");
-  await flipGroup(page, "Marshals");
+  await flipGroup(page, "On Course");
+  await flipGroup(page, "On Course");
   s.mountedOffUnderPick = await mountedNames(page);
-  await flipGroup(page, "Marshals");
+  await flipGroup(page, "On Course");
   await page.evaluate(() => clearHighlight());
   s.mountedOnOutlivesPick = await mountedNames(page);
-  await flipGroup(page, "Marshals");
+  await flipGroup(page, "On Course");
   s.mountedOffAgain = await mountedNames(page);
   await context.close();
 
   // A pick alone, with no row touched, stores nothing.
-  const fresh = await open({ groups: { Marshals: false } });
+  const fresh = await open({ groups: { course: false } });
   await search(fresh.page, "alpha");
   await fresh.page.locator(".finder-row-poi").first().click();
   await fresh.page.waitForFunction(() => _highlightedPois.length > 0);
@@ -823,7 +834,7 @@ scenario("groups: search pick", async () => {
 // turned one of them off, with a stored choice for a group that is gone.
 scenario("groups: an old link", async () => {
   const errors = [];
-  const { context, page } = await open({ groups: { Gone: true, Infield: false },
+  const { context, page } = await open({ groups: { Gone: true, infield: false },
     path: "#groups=Gone,%E0%A4%A,Infield&share=15/42.8/-83.18",
     before: (p) => p.on("pageerror", (e) => errors.push(String(e))) });
   const r = { oldGroupsLink: { ...await groupState(page), errors, unavailable: await page.evaluate(
@@ -842,7 +853,7 @@ scenario("groups: a shared pick", async () => {
   const hash = await sender.page.evaluate(() => new URL(buildShareUrl()).hash);
   await sender.context.close();
 
-  const { context, page } = await open({ groups: { Marshals: false }, path: hash });
+  const { context, page } = await open({ groups: { course: false }, path: hash });
   await page.waitForFunction(() => _highlightedPois.length > 0);
   const r = {
     path: hash,
@@ -884,28 +895,26 @@ scenario("groups: no Places section", async () => {
   return r;
 });
 
-scenario("groups: a hostile name", async () => {
-  const name = "Food & Drink, 50% <b>";
-  const build = { groups: {}, mapGroup: (g) => (g === "Marshals" ? name : g),
-    eventGroups: ["Infield", name] };
-  const { context, page } = await open(build);
-  const before = await mountedNames(page);
-  await flipGroup(page, name);
-  const r = { hostileName: { before, ...await page.evaluate(() => {
-    const label = document.querySelector("#toggle-event-group-1 .opt-toggle-row-label");
-    return { rowLabel: label.textContent, rowHasChildElements: label.childElementCount > 0 };
-  }) } };
-  await reload(page);
-  r.hostileName.mountedAfterReload = await mountedNames(page);
-  await flipGroup(page, name);
-  r.hostileName.mountedAfterFlipBack = await mountedNames(page);
+// An event map from before kinds and groups: points in the YAML, with
+// neither.
+scenario("groups: none to toggle", async () => {
+  const { context, page } = await openRide(inlineUrl);
+  const state = await groupState(page);
+  const r = { noGroups: { ...state, search: await search(page, ""),
+    typed: await search(page, "event marker"),
+    course: names(await search(page, "course")),
+    config: await page.evaluate(() => CONFIG.eventGroups),
+    uids: await page.evaluate(() => poiIndex.filter((p) => p.type === "event").map(poiCategory)),
+  } };
   await context.close();
   return r;
 });
 
-scenario("groups: none to toggle", async () => {
-  const { context, page } = await open({ groups: {}, mapGroup: () => "", eventGroups: [] });
-  const r = { noGroups: await groupState(page) };
+// The build lists only the groups that hold something.
+scenario("groups: one of the two", async () => {
+  const { context, page } = await open({ groups: {}, eventGroups: ["course"],
+    keep: (p) => p.kind === "post" });
+  const r = { oneGroup: await groupState(page) };
   await context.close();
   return r;
 });
@@ -913,7 +922,7 @@ scenario("groups: none to toggle", async () => {
 // A file that parses but is not what the build writes.
 scenario("malformed shapes", async () => {
   const { context, page } = await open({ addShapes: [
-    { type: "Feature", geometry: null, properties: { shape: "zone", group: "" } }] });
+    { type: "Feature", geometry: null, properties: { shape: "zone", group: "infield" } }] });
   await page.evaluate(() => showColorScheme("dark"));
   await lookAt(page, PARKING, 18);
   const r = { malformedShapes: { ...await shapeState(page), rows: await page.evaluate(

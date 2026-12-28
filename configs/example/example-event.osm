@@ -162,8 +162,10 @@
   <node id='-1152' lat='43.609764' lon='-83.087989' />
   <node id='-1153' lat='43.609472' lon='-83.087850' />
 
-  <!-- Event points. kind= picks the glyph, group= ties a point to an
-       Options row, and a point with no name goes by its kind's name. -->
+  <!-- Event points. kind= picks the glyph, group= says whether a
+       point is in the infield or out on the course, which are the two rows
+       in Options. Without it the kind decides. A point with no name goes by
+       its kind's name. -->
   <node id='-31' lat='43.605000' lon='-83.089628'>
     <tag k='name' v='Start / Finish' />
     <tag k='kind' v='start' />
@@ -183,22 +185,22 @@
   <node id='-35' lat='43.604731' lon='-83.088387'>
     <tag k='name' v='Registration' />
     <tag k='kind' v='info' />
-    <tag k='group' v='Infield' />
+    <tag k='group' v='infield' />
     <tag k='description' v='Opens at 7:00.' />
   </node>
   <node id='-36' lat='43.604479' lon='-83.088201'>
     <tag k='name' v='First Aid' />
     <tag k='kind' v='medical' />
-    <tag k='group' v='Infield' />
+    <tag k='group' v='infield' />
   </node>
   <node id='-37' lat='43.604596' lon='-83.090186'>
     <tag k='kind' v='toilet' />
-    <tag k='group' v='Infield' />
+    <tag k='group' v='infield' />
   </node>
   <node id='-38' lat='43.604236' lon='-83.088139'>
     <tag k='name' v='Food Trucks' />
     <tag k='kind' v='food' />
-    <tag k='group' v='Infield' />
+    <tag k='group' v='infield' />
   </node>
   <!-- Where the course splits between another lap and the finish -->
   <node id='-39' lat='43.605110' lon='-83.090100'>
@@ -219,23 +221,23 @@
   </node>
   <node id='-41' lat='43.606671' lon='-83.085832'>
     <tag k='name' v='M1' />
-    <tag k='kind' v='location' />
-    <tag k='group' v='Marshals' />
+    <tag k='kind' v='post' />
+    <tag k='group' v='course' />
   </node>
   <node id='-42' lat='43.609689' lon='-83.083226'>
     <tag k='name' v='M2' />
-    <tag k='kind' v='location' />
-    <tag k='group' v='Marshals' />
+    <tag k='kind' v='post' />
+    <tag k='group' v='course' />
   </node>
   <node id='-43' lat='43.609905' lon='-83.087196'>
     <tag k='name' v='M3' />
-    <tag k='kind' v='location' />
-    <tag k='group' v='Marshals' />
+    <tag k='kind' v='post' />
+    <tag k='group' v='course' />
   </node>
   <node id='-44' lat='43.607192' lon='-83.089826'>
     <tag k='name' v='M4' />
-    <tag k='kind' v='location' />
-    <tag k='group' v='Marshals' />
+    <tag k='kind' v='post' />
+    <tag k='group' v='course' />
   </node>
 
   <!-- The park's own trail markers. They are not event members. Marker 1
@@ -454,7 +456,7 @@
     <tag k='name' v='Orchard Return' />
   </way>
 
-  <!-- Team Tents: a zone with its own color, in the Infield group -->
+  <!-- Team Tents: a zone with its own color, in the infield group -->
   <way id='-21'>
     <nd ref='-1129' />
     <nd ref='-1130' />
@@ -463,9 +465,10 @@
     <nd ref='-1129' />
     <tag k='name' v='Team Tents' />
     <tag k='colour' v='#2E6FD9' />
-    <tag k='group' v='Infield' />
+    <tag k='group' v='infield' />
   </way>
-  <!-- Spectator Parking: a zone with no color (gray) and no group (always shown) -->
+  <!-- Spectator Parking: a zone with no color (gray) and no group
+       (a zone is then in the infield group) -->
   <way id='-22'>
     <nd ref='-1133' />
     <nd ref='-1134' />

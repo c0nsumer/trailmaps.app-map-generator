@@ -21,7 +21,10 @@
     </chunk>
 
     <chunk id="group">
-        <text key="group" text="Group (optional; members with the same group share one on/off row in the map's Options; case-sensitive)" />
+        <combo key="group" text="Group (optional; only to put this in the other of the map's two sets, Infield and On Course)" editable="false" values_sort="false">
+            <list_entry value="infield" display_value="Infield" />
+            <list_entry value="course" display_value="On Course" />
+        </combo>
     </chunk>
 
     <chunk id="colour">
@@ -38,7 +41,7 @@
         <list_entry value="toilet" display_value="Toilets" icon="icons/toilet.svg" />
         <list_entry value="medical" display_value="Medical" icon="icons/medical.svg" />
         <list_entry value="parking" display_value="Parking" icon="icons/parking.svg" />
-        <list_entry value="location" display_value="Location" short_description="A named spot, drawn as a name label. The group says what it is for (eg: Marshals)." icon="icons/location.svg" />
+        <list_entry value="post" display_value="Post" short_description="A named spot where support people are stationed, drawn as a name label." icon="icons/post.svg" />
         <list_entry value="token" display_value="Token" icon="icons/token.svg" />
         <list_entry value="food" display_value="Food" icon="icons/food.svg" />
         <list_entry value="info" display_value="Info" icon="icons/info.svg" />
@@ -112,6 +115,8 @@
             <check key="directions" text="Add a Get Directions link to the popup" value_on="yes" disable_off="true" />
             <reference ref="group" />
             <space />
+            <label text="With no group, the kind picks the set. On Course: start, finish, lap, split, merge, token, aid, water, post, neutral support." />
+            <label text="Infield: parking, toilets, medical, food, info. A point with no kind and no group is always shown." />
             <label text="Draw a new node. Don't reuse one of the park's own nodes." />
             <label text="Then add this node to the event with the role 'point'." />
         </item>
@@ -123,6 +128,7 @@
             <text key="description" text="Description (optional; shown when the zone is tapped)" />
             <reference ref="group" />
             <space />
+            <label text="With no group, a zone is Infield." />
             <label text="Draw a new closed way. Don't reuse one of the park's own ways." />
             <label text="Then add this way to the event with the role 'zone'." />
         </item>
@@ -133,6 +139,7 @@
             <reference ref="colour" />
             <reference ref="group" />
             <space />
+            <label text="With no group, a line is Infield." />
             <label text="Draw a new way. Don't reuse one of the park's own ways." />
             <label text="Then add this way to the event with the role 'line'." />
         </item>

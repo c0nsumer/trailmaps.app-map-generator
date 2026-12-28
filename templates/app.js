@@ -3907,8 +3907,12 @@ const _poiTypeColumn = (field) => Object.fromEntries(
 const POI_MARKER_ARRAYS = _poiTypeColumn("markers");
 const POI_TYPE_FALLBACK_NAME = Object.freeze(_poiTypeColumn("fallbackName"));
 const POI_TYPE_META_LABEL = Object.freeze(_poiTypeColumn("metaLabel"));
-const COURSE_MARKER_LABEL = "course marker";
-const COURSE_CATEGORY = `${POI.EVENT}:course`;
+// The two groups an event is split into, by their group= value, as Options
+// and Search name them. The names speak of places, never of markers: a
+// post may have nothing standing at it. The values are
+// validate_config.EVENT_GROUPS.
+const EVENT_GROUP_NAMES = { infield: "Infield", course: "On Course" };
+// The Search category of the event points in neither group.
 const EVENT_CATEGORY = `${POI.EVENT}:event`;
 let userLocation = null; // [lng, lat] from geolocate control
 let userAccuracy = null; // meters, of the fix userLocation came from
@@ -10740,12 +10744,14 @@ function highlightPoiGroup(group) {
 //   { mode: "group",    type, name }: all POIs of a (type, name)
 //   { mode: "group",    type, name, chip }: trail markers of a name whose
 //                       map chip reads `chip` (a named post with a ref)
-//   { mode: "group",    type, name, kind }: event points of a name and kind
+//   { mode: "group",    type, name, kind, group }: event points of a name
+//                       and kind, and of one group when `group` is set
 //   { mode: "category", category }: all POIs of a category (poiCategory)
 // or null if the ref is malformed. The `group:` form splits on the FIRST
 // colon after the prefix only, so a POI name containing ":" survives.
 // `refgroup:` percent-encodes the chip text, and `kindgroup:` the kind,
-// so their first colon is always the separator before the name.
+// so their first colon is always the separator before the name, and an
+// "@" ahead of it is always the one before an event group.
 function _parsePoiRef(ref) {
     if (typeof ref !== "string" || !ref) return null;
     if (ref.startsWith("poi:")) {
@@ -10767,13 +10773,14 @@ function _parsePoiRef(ref) {
         const rest = ref.slice("kindgroup:".length);
         const sep = rest.indexOf(":");
         if (sep < 0) return null;
+        const [encodedKind, group = ""] = rest.slice(0, sep).split("@");
         let kind;
         try {
-            kind = decodeURIComponent(rest.slice(0, sep));
+            kind = decodeURIComponent(encodedKind);
         } catch (_) {
             return null;
         }
-        return { mode: "group", type: POI.EVENT, name: rest.slice(sep + 1), kind };
+        return { mode: "group", type: POI.EVENT, name: rest.slice(sep + 1), kind, group };
     }
     if (ref.startsWith("group:")) {
         const rest = ref.slice("group:".length);
@@ -10802,10 +10809,13 @@ function poiRefMembers(ref) {
     } else if (parsed.mode === "group") {
         members = poiIndex.filter((p) => p.type === parsed.type && p.name === parsed.name
             && (parsed.chip === undefined || trailMarkerIdentity(p) === parsed.chip)
-            && (parsed.kind === undefined || p.kind === parsed.kind));
+            && (parsed.kind === undefined || (p.kind === parsed.kind
+                // No group named: any, for a kind whose points are in
+                // both groups, and for no kind, the points in neither.
+                && (parsed.group ? p.group === parsed.group : !!p.kind || !p.group))));
     } else { // category
         // A bare type still names all of it: links made before event
-        // points split into two categories say "category:event".
+        // points split into categories say "category:event".
         members = poiIndex.filter((p) => p.type === parsed.category
             || poiCategory(p) === parsed.category);
     }
@@ -10891,7 +10901,7 @@ let _highlightedPois = [];                       // module-scope state
 // Finder row the rider tapped: a single POI's `poi:<type>:<lng>,<lat>`
 // uid, a name-group's `group:<type>:<name>` uid (`refgroup:<ref>:<name>`
 // for same-named trail markers that share a different ref, `kindgroup:<kind>:<name>`
-// for event points), or a category row's `category:<category>` uid. buildShareUrl() serializes this so a POI
+// or `kindgroup:<kind>@<group>:<name>` for event points), or a category row's `category:<category>` uid. buildShareUrl() serializes this so a POI
 // highlight round-trips through a share link the way a route or rating does
 // via `highlight`. Set by highlightPoi / highlightPoiGroup, nulled by
 // clearPoiHighlight. The single-highlight invariant keeps this and `highlight` mutually exclusive: at most one is non-null.
@@ -11255,7 +11265,7 @@ function highlightPoiSet(pois, label) {
         poiType: types.size === 1 ? pois[0].type : null,
         // Trail markers show their own chip ("23") when the whole set
         // shares it; mixed labels keep the generic "#".
-        markerLabel: sharedTrailMarkerLabel(pois) ?? sharedLocationLabel(pois),
+        markerLabel: sharedTrailMarkerLabel(pois) ?? sharedPostLabel(pois),
         eventKind: sharedEventKind(pois),
         eventColor: sharedEventColor(pois),
         stats: "",
@@ -12389,9 +12399,8 @@ function buildPoiIndex() {
         // covers it (otherwise the rider sees two same-labeled
         // "Toilets (× N)" rows with no way to tell them apart).
         // A nameless event point goes by its kind ("Water"), which does
-        // not count as synthesized: the category row says "Event
-        // Markers" or "Course Markers", so it does not cover for a
-        // dropped "Water" row.
+        // not count as synthesized: the category row says "Infield" or
+        // "On Course", so it does not cover for a dropped "Water" row.
         const isEvent = type === POI.EVENT;
         let name = isEvent ? eventPointName(props) : props.name || "";
         let synthesized = false;
@@ -12415,7 +12424,7 @@ function buildPoiIndex() {
             lat: coords[1],
             ref: props.ref || "",
             ...(isEvent && {
-                kind: props.kind || "", group: props.group || "",
+                kind: props.kind || "", group: eventPointGroup(props),
                 color: props.color || "", text_color: props.text_color || "",
             }),
         });
@@ -12616,11 +12625,10 @@ function openEventShapePopup(props, lngLat) {
 // ============================================================
 // Event groups
 // ============================================================
-// Parts of the event a rider turns on and off by name (Options, under
-// Places): the points, zones and lines tagged group=. CONFIG.eventGroups
-// lists their names, empty on a map without any. A group starts on, as
-// other points do. The name is the only handle: a saved choice for one
-// the map no longer has does nothing.
+// The infield and the course: the two parts of the event a rider turns on
+// and off (Options, under Places), each with its points, zones and lines.
+// CONFIG.eventGroups lists the ones the map has anything in, empty on a
+// map without any. A group starts on, as other points do.
 //
 // Choices made on this page, over the stored ones, so a row still works
 // where the browser blocks storage.
@@ -12629,18 +12637,18 @@ const _eventGroupChoice = new Map();
 // The group of the zone or line whose card is open, "" for none.
 let _eventShapePopupGroup = "";
 
-function eventGroupKey(name) {
-    return `mtb.event.group.${name}`;
+function eventGroupKey(group) {
+    return `mtb.event.group.${group}`;
 }
 
-function eventGroupOn(name) {
-    if (_eventGroupChoice.has(name)) return _eventGroupChoice.get(name);
-    return !!LS.get(eventGroupKey(name), true);
+function eventGroupOn(group) {
+    if (_eventGroupChoice.has(group)) return _eventGroupChoice.get(group);
+    return !!LS.get(eventGroupKey(group), true);
 }
 
-function setEventGroup(name, on) {
-    _eventGroupChoice.set(name, on);
-    LS.set(eventGroupKey(name), on);
+function setEventGroup(group, on) {
+    _eventGroupChoice.set(group, on);
+    LS.set(eventGroupKey(group), on);
     applyEventGroups();
 }
 
@@ -12652,15 +12660,15 @@ function setEventGroup(name, on) {
 function applyEventGroups() {
     if (!map || !CONFIG.eventGroups.length) return;
     const shown = CONFIG.eventGroups
-        .filter((name) => eventGroupOn(name) || _forcedEventGroups.has(name));
+        .filter((group) => eventGroupOn(group) || _forcedEventGroups.has(group));
     const isShown = (group) => !group || shown.includes(group);
     for (const m of eventPoiMarkers) {
         // Not addTo on a mounted marker: see updateMarkerProximity.
         if (!isShown(m.getElement().dataset.group)) m.remove();
         else if (!m._map) m.addTo(map);
     }
-    const inShownGroup = ["any", ["==", ["get", "group"], ""],
-        ["in", ["get", "group"], ["literal", shown]]];
+    // The build puts every zone and line in a group.
+    const inShownGroup = ["in", ["get", "group"], ["literal", shown]];
     for (const [id, clauses] of Object.entries(EVENT_SHAPE_CLAUSES)) {
         if (map.getLayer(id)) map.setFilter(id, ["all", ...clauses, inShownGroup]);
     }
@@ -12711,8 +12719,8 @@ async function loadPOIs() {
         // Event POIs, no toggle for the type and no proximity gate.
         // Race-day fixtures (start / finish, aid stations, support
         // areas) are essential to the event map's purpose, so one is
-        // hidden only when the curator gave it a group and that group
-        // is off (applyEventGroups).
+        // hidden only when it is in a group and that group is off
+        // (applyEventGroups).
         if (!t.lsKey) {
             if (CONFIG[t.showGate]) t.addMarkers(true);
             continue;
@@ -13046,42 +13054,41 @@ function glyphSvg(path, attrs) {
 
 // What an event point is, from its `kind`: its glyph (an mdi icon, as in
 // POI_GLYPHS), and the label Search matches and a nameless point goes
-// by. The names and their order are validate_config.EVENT_KINDS (a test
-// holds the two together). `course` marks the kinds that are the course
-// as it is laid out on the day, which Search lists apart from the rest.
-// A field, not a list of names elsewhere, so a new kind has to say which
-// it is.
+// by. `group` is where the kind belongs unless the point's own group=
+// says otherwise: a field, not a list of names elsewhere, so a new kind
+// has to say which it is. The kinds, their order and their groups are
+// validate_config.EVENT_KIND_GROUPS (a test holds the two together).
 const EVENT_KINDS = {
     // mdi:flag-variant
-    start: { course: true, label: "Start", path: "M6,3A1,1 0 0,1 7,4V4.88C8.06,4.44 9.5,4 11,4C14,4 14,6 16,6C19,6 20,4 20,4V12C20,12 19,14 16,14C13,14 13,12 11,12C8,12 7,14 7,14V21H5V4A1,1 0 0,1 6,3Z" },
+    start: { group: "course", label: "Start", path: "M6,3A1,1 0 0,1 7,4V4.88C8.06,4.44 9.5,4 11,4C14,4 14,6 16,6C19,6 20,4 20,4V12C20,12 19,14 16,14C13,14 13,12 11,12C8,12 7,14 7,14V21H5V4A1,1 0 0,1 6,3Z" },
     // mdi:flag-checkered
-    finish: { course: true, label: "Finish", path: "M14.4,6H20V16H13L12.6,14H7V21H5V4H14L14.4,6M14,14H16V12H18V10H16V8H14V10L13,8V6H11V8H9V6H7V8H9V10H7V12H9V10H11V12H13V10L14,12V14M11,10V8H13V10H11M14,10H16V12H14V10Z" },
+    finish: { group: "course", label: "Finish", path: "M14.4,6H20V16H13L12.6,14H7V21H5V4H14L14.4,6M14,14H16V12H18V10H16V8H14V10L13,8V6H11V8H9V6H7V8H9V10H7V12H9V10H11V12H13V10L14,12V14M11,10V8H13V10H11M14,10H16V12H14V10Z" },
     // mdi:food-apple
-    aid: { course: false, label: "Aid Station", path: "M20,10C22,13 17,22 15,22C13,22 13,21 12,21C11,21 11,22 9,22C7,22 2,13 4,10C6,7 9,7 11,8V5C5.38,8.07 4.11,3.78 4.11,3.78C4.11,3.78 6.77,0.19 11,5V3H13V8C15,7 18,7 20,10Z" },
-    water: { course: false, label: "Water", path: POI_GLYPHS[POI.DRINKING_WATER].path },
-    toilet: { course: false, label: "Toilets", path: POI_GLYPHS[POI.TOILET].path },
+    aid: { group: "course", label: "Aid Station", path: "M20,10C22,13 17,22 15,22C13,22 13,21 12,21C11,21 11,22 9,22C7,22 2,13 4,10C6,7 9,7 11,8V5C5.38,8.07 4.11,3.78 4.11,3.78C4.11,3.78 6.77,0.19 11,5V3H13V8C15,7 18,7 20,10Z" },
+    water: { group: "course", label: "Water", path: POI_GLYPHS[POI.DRINKING_WATER].path },
+    toilet: { group: "infield", label: "Toilets", path: POI_GLYPHS[POI.TOILET].path },
     // mdi:plus-thick
-    medical: { course: false, label: "Medical", path: "M20 14H14V20H10V14H4V10H10V4H14V10H20V14Z" },
+    medical: { group: "infield", label: "Medical", path: "M20 14H14V20H10V14H4V10H10V4H14V10H20V14Z" },
     // mdi:parking
-    parking: { course: false, label: "Parking", path: "M13.2,11H10V7H13.2A2,2 0 0,1 15.2,9A2,2 0 0,1 13.2,11M13,3H6V21H10V15H13A6,6 0 0,0 19,9C19,5.68 16.31,3 13,3Z" },
+    parking: { group: "infield", label: "Parking", path: "M13.2,11H10V7H13.2A2,2 0 0,1 15.2,9A2,2 0 0,1 13.2,11M13,3H6V21H10V15H13A6,6 0 0,0 19,9C19,5.68 16.31,3 13,3Z" },
     // mdi:map-marker
-    location: { course: false, label: "Location", path: "M12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5M12,2A7,7 0 0,0 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9A7,7 0 0,0 12,2Z" },
+    post: { group: "course", label: "Post", path: "M12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5M12,2A7,7 0 0,0 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9A7,7 0 0,0 12,2Z" },
     // mdi:ticket
-    token: { course: true, label: "Token", path: "M15.58,16.8L12,14.5L8.42,16.8L9.5,12.68L6.21,10L10.46,9.74L12,5.8L13.54,9.74L17.79,10L14.5,12.68M20,12C20,10.89 20.9,10 22,10V6C22,4.89 21.1,4 20,4H4A2,2 0 0,0 2,6V10C3.11,10 4,10.9 4,12A2,2 0 0,1 2,14V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V14A2,2 0 0,1 20,12Z" },
+    token: { group: "course", label: "Token", path: "M15.58,16.8L12,14.5L8.42,16.8L9.5,12.68L6.21,10L10.46,9.74L12,5.8L13.54,9.74L17.79,10L14.5,12.68M20,12C20,10.89 20.9,10 22,10V6C22,4.89 21.1,4 20,4H4A2,2 0 0,0 2,6V10C3.11,10 4,10.9 4,12A2,2 0 0,1 2,14V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V14A2,2 0 0,1 20,12Z" },
     // mdi:food
-    food: { course: false, label: "Food", path: "M18.06 23H19.72C20.56 23 21.25 22.35 21.35 21.53L23 5.05H18V1H16.03V5.05H11.06L11.36 7.39C13.07 7.86 14.67 8.71 15.63 9.65C17.07 11.07 18.06 12.54 18.06 14.94V23M1 22V21H16.03V22C16.03 22.54 15.58 23 15 23H2C1.45 23 1 22.54 1 22M16.03 15C16.03 7 1 7 1 15H16.03M1 17H16V19H1V17Z" },
+    food: { group: "infield", label: "Food", path: "M18.06 23H19.72C20.56 23 21.25 22.35 21.35 21.53L23 5.05H18V1H16.03V5.05H11.06L11.36 7.39C13.07 7.86 14.67 8.71 15.63 9.65C17.07 11.07 18.06 12.54 18.06 14.94V23M1 22V21H16.03V22C16.03 22.54 15.58 23 15 23H2C1.45 23 1 22.54 1 22M16.03 15C16.03 7 1 7 1 15H16.03M1 17H16V19H1V17Z" },
     // mdi:information-outline
-    info: { course: false, label: "Info", path: "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z" },
+    info: { group: "infield", label: "Info", path: "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z" },
     // mdi:repeat-variant
-    lap: { course: true, label: "Lap", path: "M6,5.75L10.25,10H7V16H13.5L15.5,18H7A2,2 0 0,1 5,16V10H1.75L6,5.75M18,18.25L13.75,14H17V8H10.5L8.5,6H17A2,2 0 0,1 19,8V14H22.25L18,18.25Z" },
+    lap: { group: "course", label: "Lap", path: "M6,5.75L10.25,10H7V16H13.5L15.5,18H7A2,2 0 0,1 5,16V10H1.75L6,5.75M18,18.25L13.75,14H17V8H10.5L8.5,6H17A2,2 0 0,1 19,8V14H22.25L18,18.25Z" },
     // mdi:tools
-    neutral_support: { course: false, label: "Neutral Support", path: "M21.71 20.29L20.29 21.71A1 1 0 0 1 18.88 21.71L7 9.85A3.81 3.81 0 0 1 6 10A4 4 0 0 1 2.22 4.7L4.76 7.24L5.29 6.71L6.71 5.29L7.24 4.76L4.7 2.22A4 4 0 0 1 10 6A3.81 3.81 0 0 1 9.85 7L21.71 18.88A1 1 0 0 1 21.71 20.29M2.29 18.88A1 1 0 0 0 2.29 20.29L3.71 21.71A1 1 0 0 0 5.12 21.71L10.59 16.25L7.76 13.42M20 2L16 4V6L13.83 8.17L15.83 10.17L18 8H20L22 4Z" },
+    neutral_support: { group: "course", label: "Neutral Support", path: "M21.71 20.29L20.29 21.71A1 1 0 0 1 18.88 21.71L7 9.85A3.81 3.81 0 0 1 6 10A4 4 0 0 1 2.22 4.7L4.76 7.24L5.29 6.71L6.71 5.29L7.24 4.76L4.7 2.22A4 4 0 0 1 10 6A3.81 3.81 0 0 1 9.85 7L21.71 18.88A1 1 0 0 1 21.71 20.29M2.29 18.88A1 1 0 0 0 2.29 20.29L3.71 21.71A1 1 0 0 0 5.12 21.71L10.59 16.25L7.76 13.42M20 2L16 4V6L13.83 8.17L15.83 10.17L18 8H20L22 4Z" },
     // split and merge are drawn 1.25 times their size about the center:
     // a 2-unit line was lost beside the filled glyphs.
     // mdi:call-split
-    split: { course: true, label: "Course Split", path: "M14.5,2L17.36,4.86L13.76,8.46L15.54,10.24L19.14,6.64L22,9.5V2M9.5,2H2V9.5L4.86,6.64L10.75,12.51V22H13.25V11.49L6.64,4.86" },
+    split: { group: "course", label: "Course Split", path: "M14.5,2L17.36,4.86L13.76,8.46L15.54,10.24L19.14,6.64L22,9.5V2M9.5,2H2V9.5L4.86,6.64L10.75,12.51V22H13.25V11.49L6.64,4.86" },
     // mdi:call-merge
-    merge: { course: true, label: "Course Merge", path: "M18.25,22.51L20.01,20.75L15.75,16.49L13.99,18.25M6.38,7H10.75V13.99L3.99,20.75L5.75,22.51L13.25,15.01V7H17.62L12,1.38" },
+    merge: { group: "course", label: "Course Merge", path: "M18.25,22.51L20.01,20.75L15.75,16.49L13.99,18.25M6.38,7H10.75V13.99L3.99,20.75L5.75,22.51L13.25,15.01V7H17.62L12,1.38" },
 };
 
 // The kind's entry, or null. Own keys only: a kind is text from a file,
@@ -13095,41 +13102,55 @@ function eventKindGlyphSvg(kind, attrs) {
     return glyphSvg((eventKind(kind) || POI_GLYPHS[POI.EVENT]).path, attrs);
 }
 
-// The type a Search row states, and the one a typed type label matches.
-// Event points say which family they are; a point with no known kind is
-// an event marker.
+// The event group a point is in, or "". The build has already dropped a
+// group= it does not know. A point with no known kind and no group is in
+// neither, so it always shows: the points of an event map written before
+// kinds and groups are all like that.
+function eventPointGroup(props) {
+    return props.group || eventKind(props.kind)?.group || "";
+}
+
+// The type label a typed query matches. An event point in a group answers
+// to the group's name; one in neither is an event marker.
 function poiMetaLabel(p) {
-    if (p.type === POI.EVENT && eventKind(p.kind)?.course) return COURSE_MARKER_LABEL;
+    if (p.type === POI.EVENT && p.group) return EVENT_GROUP_NAMES[p.group];
     return POI_TYPE_META_LABEL[p.type] || p.type;
 }
 
-// The type a point's own Search row states. An event point states its
-// kind, as a toilet or a water point on any map states what it is: the
-// family is only how Search sorts them. A whole-category row states the
-// family, and so does a point with no known kind.
+// The type a Search row states. An event point states its kind, as a
+// toilet or a water point on any map states what it is: the group is
+// only how Search sorts them, and a group's own row is named for it.
 function poiRowTypeLabel(p, members) {
-    const kind = p.type === POI.EVENT && !p.uid.startsWith("category:")
-        && eventKind(sharedEventKind(members));
-    return kind ? kind.label.toLowerCase() : poiMetaLabel(members[0]);
+    if (p.type === POI.EVENT) {
+        const inGroup = !!members[0].group;
+        if (p.uid.startsWith("category:")) return inGroup ? "places" : poiMetaLabel(members[0]);
+        const kind = eventKind(sharedEventKind(members));
+        if (kind) return kind.label.toLowerCase();
+        if (inGroup) return "place";
+    }
+    return poiMetaLabel(members[0]);
 }
 
 // What a whole-category row stands for: a POI type, except that event
-// points are two categories, "event:course" and "event:event".
+// points are a category per group ("event:infield", "event:course"), and
+// "event:event" for the ones in neither.
 function poiCategory(p) {
     if (p.type !== POI.EVENT) return p.type;
-    return eventKind(p.kind)?.course ? COURSE_CATEGORY : EVENT_CATEGORY;
+    return p.group ? `${POI.EVENT}:${p.group}` : EVENT_CATEGORY;
 }
 
 function poiCategoryName(category) {
-    if (category === COURSE_CATEGORY) return "Course Markers";
+    for (const [group, name] of Object.entries(EVENT_GROUP_NAMES)) {
+        if (category === `${POI.EVENT}:${group}`) return name;
+    }
     const type = category === EVENT_CATEGORY ? POI.EVENT : category;
     return POI_TYPE_FALLBACK_NAME[type] || type;
 }
 
-// "" when the point has neither a name nor a kind; each surface then
+// "" when the point has no name, no kind and no group; each surface then
 // supplies its own generic text.
 function eventPointName(props) {
-    return props.name || eventKind(props.kind)?.label || "";
+    return props.name || eventKind(props.kind)?.label || (props.group ? "Place" : "");
 }
 
 // The kind a set of POI index entries shares, or "" (the flag) when
@@ -13151,10 +13172,10 @@ function applyEventPointColor(el, props) {
 }
 
 // The name every entry of a set shows on the map, when all are
-// locations: a location's marker is its name in a label, so its Search
+// posts: a post's marker is its name in a label, so its Search
 // row and chip show that label. Undefined for anything else.
-function sharedLocationLabel(pois) {
-    if (!pois.length || pois.some((p) => p.type !== POI.EVENT || p.kind !== "location")) return undefined;
+function sharedPostLabel(pois) {
+    if (!pois.length || pois.some((p) => p.type !== POI.EVENT || p.kind !== "post")) return undefined;
     const names = new Set(pois.map((p) => eventPointName(p)));
     return names.size === 1 ? [...names][0] : undefined;
 }
@@ -13324,14 +13345,15 @@ function addEventPoiMarkers(addToMap) {
         poiType: POI.EVENT,
         className: "poi-marker event-poi-marker",
         // A callout sits beside its point, its left edge on the spot.
-        anchorFn: (p) => (p.kind === "location" ? "left" : "center"),
+        anchorFn: (p) => (p.kind === "post" ? "left" : "center"),
         contentFn: (el, props) => {
-            if (props.group) el.dataset.group = props.group;  // for applyEventGroups
+            const group = eventPointGroup(props);
+            if (group) el.dataset.group = group;  // for applyEventGroups
             applyEventPointColor(el, props);
-            // A location (a volunteer post, say) is known by its name
+            // A post (a marshal's, say) is known by its name
             // alone, so the name is the whole marker.
-            if (props.kind === "location") {
-                el.classList.replace("event-poi-marker", "event-location-callout");
+            if (props.kind === "post") {
+                el.classList.replace("event-poi-marker", "event-post-callout");
                 el.textContent = eventPointName(props);
                 return;
             }
@@ -14512,16 +14534,16 @@ function setupFloatingChrome() {
     }
     // Event groups: one row each, in the build's order, at the top of
     // Places: on race day they matter more than the park's own points.
-    // Names come from the event's file, so they are only ever set as
-    // text. Places is found by its first built-in row, which a cached
+    // Places is found by its first built-in row, which a cached
     // older index.html has too. Without it the map does without the rows
     // rather than failing to boot.
     const firstPlaceRow = document.getElementById("toggle-markers");
     const rowGroups = firstPlaceRow ? CONFIG.eventGroups : [];
-    rowGroups.forEach((name, i) => {
+    rowGroups.forEach((group) => {
+        const name = EVENT_GROUP_NAMES[group];
         const row = document.createElement("div");
         row.className = "opt-row opt-toggle-row";
-        row.id = `toggle-event-group-${i}`;
+        row.id = `toggle-event-group-${group}`;
         row.innerHTML = '<span class="layer-swatch" aria-hidden="true"></span>'
             + '<span class="opt-toggle-row-label"></span>'
             + '<button type="button" class="opt-toggle-pill" role="switch">'
@@ -14531,12 +14553,12 @@ function setupFloatingChrome() {
         row.querySelector(".opt-toggle-pill").setAttribute("aria-label", name);
         // The marker its points share. A group of zones and lines alone
         // has no point to match, so it gets the event's flag and color.
-        const points = poiIndex.filter((p) => p.type === POI.EVENT && p.group === name);
+        const points = poiIndex.filter((p) => p.type === POI.EVENT && p.group === group);
         poiSwatchContent(row.querySelector(".layer-swatch"), POI.EVENT, undefined,
             sharedEventKind(points), sharedEventColor(points));
         firstPlaceRow.before(row);
-        wirePeekToggle(row.id, eventGroupKey(name), eventGroupOn(name),
-            (on) => setEventGroup(name, on));
+        wirePeekToggle(row.id, eventGroupKey(group), eventGroupOn(group),
+            (on) => setEventGroup(group, on));
     });
     // Built whenever the map can show exposure points, whatever the
     // row's state right now: the row's hidden and Off states hide the
@@ -15093,10 +15115,9 @@ function buildFinderList() {
             // named markers as `name (ref)` in the result row.
             return searchRank(p.name, q) >= 0 || typeLabel.includes(query)
                 || (p.ref != null && p.ref !== "" && searchRank(p.ref, q) >= 0)
-                // An event point also answers to its group and its
-                // kind: "marshals" lists every marshal's post, "aid"
-                // every aid station, whatever each one is named.
-                || (!!p.group && searchRank(p.group, q) >= 0)
+                // An event point also answers to its kind: "aid" lists
+                // every aid station, whatever each one is named. Its
+                // group is its type label, matched above.
                 || (!!p.kind && searchRank(eventKind(p.kind)?.label || "", q) >= 0);
         })
                  : inScopePois);
@@ -15186,11 +15207,12 @@ function groupPoisByName(pois) {
         // first): posts that share a name but carry different refs
         // ("Junction" A and B) are different signs on the ground, so
         // they stay separate rows. Only posts identical in both collapse.
-        // Event points also key on their kind, so a row's glyph and type
-        // line are true of every member.
+        // Event points also key on their kind, and one without a kind on
+        // its group, so a row's glyph and type line are true of every
+        // member.
         const key = JSON.stringify(p.type === POI.TRAIL_MARKER
             ? [p.type, p.name, trailMarkerIdentity(p)]
-            : [p.type, p.name, p.kind || ""]);
+            : [p.type, p.name, p.kind || "", p.kind ? "" : p.group || ""]);
         if (!buckets.has(key)) buckets.set(key, []);
         buckets.get(key).push(p);
     }
@@ -15209,10 +15231,14 @@ function groupPoisByName(pois) {
             const identity = first.type === POI.TRAIL_MARKER && !first.synthesized
                 ? trailMarkerIdentity(first) : first.name;
             // An event point's set is named by kind and name, as the
-            // key above splits it.
+            // key above splits it, and by the group its members share: a
+            // group's section lists only its own, so its "Water (× 2)"
+            // must not reopen the other group's water stops.
             let uid;
             if (first.type === POI.EVENT) {
-                uid = `kindgroup:${encodeURIComponent(first.kind)}:${first.name}`;
+                const at = first.group && members.every((m) => m.group === first.group)
+                    ? `@${first.group}` : "";
+                uid = `kindgroup:${encodeURIComponent(first.kind)}${at}:${first.name}`;
             } else if (identity === first.name) {
                 uid = `group:${first.type}:${first.name}`;
             } else {
@@ -15678,7 +15704,7 @@ function makePoiRow(p) {
     swatch.setAttribute("aria-hidden", "true");
     const members = p.isGroup ? p.members : [p];
     poiSwatchContent(swatch, p.type,
-        trailMarkerSwatchLabel(p) ?? sharedLocationLabel(members),
+        trailMarkerSwatchLabel(p) ?? sharedPostLabel(members),
         sharedEventKind(members), sharedEventColor(members));
     row.appendChild(swatch);
 
@@ -15719,7 +15745,7 @@ function makePoiRow(p) {
 // (text or SVG) that the on-map marker uses. `markerLabel` (trail
 // markers only) replaces the generic "#" with one marker's own text
 // (see trailMarkerSwatchLabel); omit it for the legend-style "#". For
-// locations it is the name their label shows (sharedLocationLabel).
+// posts it is the name their label shows (sharedPostLabel).
 // `eventKind` (event points only) picks the glyph; without it, the flag.
 // `eventColor` is the entry whose own color the swatch wears, if any.
 function poiSwatchContent(el, type, markerLabel, eventKind, eventColor) {
@@ -15782,15 +15808,15 @@ function poiSwatchContent(el, type, markerLabel, eventKind, eventColor) {
             // Same glyph as the on-map event-POI marker, so the
             // rider's mental model is consistent: "the red flag I
             // tap in the search results is the red flag I see on the
-            // map." A location is its name in a label there, so the
-            // swatch is that label. Locations of several names (a group's
+            // map." A post is its name in a label there, so the
+            // swatch is that label. Posts of several names (a group's
             // Options row, a category row) have no one name, so theirs is
             // the label with a pin in it, as "#" stands for every trail
             // marker.
             el.classList.add("event-swatch");
             applyEventPointColor(el, eventColor);
-            if (eventKind === "location") {
-                el.classList.add("event-location-swatch");
+            if (eventKind === "post") {
+                el.classList.add("event-post-swatch");
                 if (markerLabel !== undefined) {
                     el.classList.add("is-labeled");
                     el.textContent = markerLabel;

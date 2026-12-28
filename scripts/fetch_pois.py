@@ -20,12 +20,12 @@ import os
 import cli
 import console
 from config_io import load_config_for_fetch
-from event_relation import group_name, points_as_pois, resolve_into_config
+from event_relation import points_as_pois, resolve_into_config
 from geodesy import haversine_m
 from osm_parser import EXPOSURE_TAG, POI_TAG_FILTERS
 from overpass import describe_outcomes, drain_outcomes
 from overpass import query as overpass_query
-from validate_config import EVENT_KINDS, EXPOSURE_POINT_MIN, EXPOSURE_POINT_RANGE
+from validate_config import EVENT_GROUPS, EVENT_KINDS, EXPOSURE_POINT_MIN, EXPOSURE_POINT_RANGE
 
 # Every show_* flag that gates a POI category in build_pois_geojson.
 # build.py iterates this same tuple for its skip-the-fetch gate and the
@@ -481,9 +481,8 @@ def build_pois_geojson(
         # pois.geojson byte for byte.
         if ep.get("kind") in EVENT_KINDS:
             properties["kind"] = ep["kind"]
-        group = group_name(ep.get("group"))
-        if group:
-            properties["group"] = group
+        if ep.get("group") in EVENT_GROUPS:
+            properties["group"] = ep["group"]
         # A relation point's own colour=, already checked by event_relation.
         if ep.get("color"):
             properties["color"] = ep["color"]

@@ -94,7 +94,7 @@ def test_points_ship_with_kind_and_group(built):
     ev = _event_props(built)
     by = {p["name"]: p for p in ev}
     assert len(ev) == 6
-    assert (by["ALPHA"]["kind"], by["ALPHA"]["group"]) == ("location", "Marshals")
+    assert (by["ALPHA"]["kind"], by["ALPHA"]["group"]) == ("post", "course")
     assert "kind" not in by["Mystery"] and "group" not in by["Start"]
 
 
@@ -106,13 +106,14 @@ def test_shapes_ship(built):
     feats = _json(built, "event.geojson")["features"]
     assert sorted(f["properties"]["shape"] for f in feats) == ["line", "zone", "zone"]
     by = {f["properties"]["name"]: f["properties"] for f in feats}
+    assert {p["group"] for p in by.values()} == {"infield"}  # one of them untagged
     assert by["Team Tents"]["label_minzoom"] < by["Closed Parking"]["label_minzoom"]
 
 
 def test_config_carries_the_groups(built):
     c = _config(built)
     assert c["hasEventPois"] is True and c["hasEventShapes"] is True
-    assert c["eventGroups"] == ["Infield", "Marshals"]
+    assert c["eventGroups"] == ["infield", "course"]
 
 
 def test_event_geojson_is_precached(built):

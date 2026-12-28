@@ -8,7 +8,7 @@ POIs (parking, trailheads, water, toilets, features, trail markers) all render
 normally so riders can still find facilities.
 
 An event can be described in two ways. An [event relation](#the-event-relation)
-in the map's `.osm` file holds the courses, points, zones, lines, and groups.
+in the map's `.osm` file holds the courses, points, zones, and lines.
 **The event relation is this generator's own tagging for a local file. It is not
 OpenStreetMap tagging, and it must never be uploaded to OpenStreetMap.**
 The [`featured`, `routes`, and `pois`](#quick-start-without-an-event-relation)
@@ -22,8 +22,8 @@ Use event mode for:
   is the focus.
 
 Event mode is mostly visual. On its own it doesn't change data fetching, POI
-rendering, or search. An event relation adds routes, points, zones, lines, and
-groups to the map. At build time, the featured route(s) and background
+rendering, or search. An event relation adds routes, points, zones, and lines
+to the map. At build time, the featured route(s) and background
 style are translated into per-route style overrides. At runtime, an event map
 differs from a normal map in four places. It changes
 [labels](#labels-in-event-mode),
@@ -101,10 +101,10 @@ relation  type=event  name=Example Race  ref=example-race
   role=course      relation    name=Short Course         colour=#F08A1C  oneway=yes
   role=no_preride  relation    name=Race Day Only
   role=line        way         name=Start / Finish Line
-  role=zone        closed way  name=Team Tents           colour=#2E6FD9  group=Infield
+  role=zone        closed way  name=Team Tents           colour=#2E6FD9  group=infield
   role=zone        closed way  name=Spectator Parking
-  role=point       node        name=M1                   kind=location   group=Marshals
-  role=point       node        name=First Aid            kind=medical    group=Infield
+  role=point       node        name=M1                   kind=post       group=course
+  role=point       node        name=First Aid            kind=medical    group=infield
   role=point       node        name=Start / Finish       kind=start
 ```
 
@@ -253,7 +253,7 @@ The automatic map bounds cover the courses and every point, zone, and line.
 
 ## Points and kinds
 
-A point's `kind` picks how it draws. The `location` kind draws as a bordered label holding
+A point's `kind` picks how it draws. The `post` kind draws as a bordered label holding
 the point's name, with its left edge on the point. Every other kind draws as an
 icon chip with the name under it, and each kind has its own glyph.
 
@@ -263,7 +263,7 @@ A point's color comes from the first of these that is set:
 2. `event_mode.poi_color`.
 3. The built-in deep red.
 
-The color fills the chip, or borders a `location` label. The label's text and
+The color fills the chip, or borders a `post` label. The label's text and
 background don't change. The same color is a strip on the left edge of the
 point's popup. If a point's `colour=` is pale, its glyph is dark
 instead of white. A point's `colour=` also shows in its Search result. A Search
@@ -272,42 +272,41 @@ point's `colour=` follows the same rule as a zone's or line's
 [`colour=`](#zones-and-lines). Points listed in `event_mode.pois` have no color
 of their own.
 
-The fifteen kinds are in two families. A course marker stands for the course as
-it is laid out at the event. Every other kind is an event marker. So is a point
-with an unknown kind, or no kind. The family changes only what Search calls the
-point, not how it draws.
+Each of the fifteen kinds has a default [group](#groups), `infield` or `course`.
+A point is in its kind's group unless its own `group` says otherwise. The group
+doesn't change how a point draws.
 
 In the table below, the name is what Search knows the kind by. The icon is the
 kind's glyph, from [Material Design Icons](https://pictogrammers.com/library/mdi/):
 
-| Kind | Family | Draws as | Name | Icon |
+| Kind | Default group | Draws as | Name | Icon |
 |---|---|---|---|---|
-| `start` | course marker | icon chip | "Start" | `flag-variant` |
-| `finish` | course marker | icon chip | "Finish" | `flag-checkered` |
-| `aid` | event marker | icon chip | "Aid Station" | `food-apple` |
-| `water` | event marker | icon chip | "Water" | `water` |
-| `toilet` | event marker | icon chip | "Toilets" | `human-male-female` |
-| `medical` | event marker | icon chip | "Medical" | `plus-thick` |
-| `parking` | event marker | icon chip | "Parking" | `parking` |
-| `location` | event marker | name label | "Location" | `map-marker` |
-| `token` | course marker | icon chip | "Token" | `ticket` |
-| `food` | event marker | icon chip | "Food" | `food` |
-| `info` | event marker | icon chip | "Info" | `information-outline` |
-| `lap` | course marker | icon chip | "Lap" | `repeat-variant` |
-| `neutral_support` | event marker | icon chip | "Neutral Support" | `tools` |
-| `split` | course marker | icon chip | "Course Split" | `call-split` |
-| `merge` | course marker | icon chip | "Course Merge" | `call-merge` |
+| `start` | `course` | icon chip | "Start" | `flag-variant` |
+| `finish` | `course` | icon chip | "Finish" | `flag-checkered` |
+| `aid` | `course` | icon chip | "Aid Station" | `food-apple` |
+| `water` | `course` | icon chip | "Water" | `water` |
+| `toilet` | `infield` | icon chip | "Toilets" | `human-male-female` |
+| `medical` | `infield` | icon chip | "Medical" | `plus-thick` |
+| `parking` | `infield` | icon chip | "Parking" | `parking` |
+| `post` | `course` | name label | "Post" | `map-marker` |
+| `token` | `course` | icon chip | "Token" | `ticket` |
+| `food` | `infield` | icon chip | "Food" | `food` |
+| `info` | `infield` | icon chip | "Info" | `information-outline` |
+| `lap` | `course` | icon chip | "Lap" | `repeat-variant` |
+| `neutral_support` | `course` | icon chip | "Neutral Support" | `tools` |
+| `split` | `course` | icon chip | "Course Split" | `call-split` |
+| `merge` | `course` | icon chip | "Course Merge" | `call-merge` |
 
 A point with an unknown kind, or no kind, gets `flag`. `split` and `merge` are
 drawn 1.25 times the icon's own size, as their thin lines were hard to see.
 `water` and `toilet` share their glyphs with the map's drinking water and toilet
-markers. A `location` has no chip on the map, and its Search row shows its label.
+markers. A `post` has no chip on the map, and its Search row shows its label.
 Its glyph is what JOSM draws for it.
 
 `lap` marks where a course splits between another lap and the finish.
 
-`location` is a named spot and nothing more. The group's name says what it is for
-(eg: `kind=location` with `group=Marshals`). There is no config key for adding or
+`post` is a named spot where event staff are stationed (eg: a marshal at a road
+crossing). It doesn't need anything standing at it. There is no config key for adding or
 restyling a kind. A point with no name goes by its kind's name.
 
 Points from the relation behave as [event POIs](#event-pois) do. A point with a
@@ -315,16 +314,17 @@ Points from the relation behave as [event POIs](#event-pois) do. A point with a
 `description`. A point with neither has none. `directions=yes` adds the
 "Get Directions" link. Points show however far they are from a trail.
 
-Search finds a point by its name, its group's name, its kind's name, or its
-family's name. So "marshals" finds every point in the Marshals group, and "aid"
-finds every aid station. "course marker" finds every course marker, and "event
-marker" finds every event marker.
+Search finds a point by its name, its kind's name, or its group's name. So "aid"
+finds every aid station, "infield" finds every point in the infield, and
+"course" or "on course" finds every point out on the course.
 
 A point's Search result states its kind beside its name (eg: "aid station"), as
 a toilet or a water point does on any map. A point with no known kind states
-"event marker". Points with the same name and the same kind share one result,
-with a count. "Course Markers" and "Event Markers" results can also stand for a
-whole family. Picking one highlights all of its points.
+"place" if it has a `group`, and "event marker" if it has none. Points with the
+same name and the same kind share one result, with a count. "Infield" and "On
+Course" results can also stand for a whole group. Picking one highlights all of
+its points. An "Event Markers" result does the same for the points in neither
+group.
 
 ## Zones and lines
 
@@ -356,24 +356,35 @@ under a mistyped role.
 
 ## Groups
 
-A group is any distinct `group=` value among the points, zones, and lines. An
-`event_mode.pois` entry can name a group too. A member has at most one group.
-Names are case-sensitive, and surrounding whitespace is trimmed, in the file and
-in the YAML.
+An event has two groups, and a rider can turn each one on and off:
 
-A group is for things a rider may want to turn off (eg: marshal posts or the
-infield). If something should always show, give it no group.
+| `group` | Shown as | Holds |
+|---|---|---|
+| `infield` | "Infield" | Things around the start, finish, and parking (eg: registration or team tents) |
+| `course` | "On Course" | Things out on the course (eg: aid stations and marshal posts) |
 
-Each group gets one row in Options, at the top of Places. The row's swatch is the
-group's marker. If the group's points differ in kind, the swatch shows the event
-flag. If they differ in color, it takes the event color. A group with only zones
-or lines gets the flag in the event color. Rows follow the order in which the
-groups first appear in the relation. Groups used only by `event_mode.pois` come
-after them. Members with no group are always shown.
+`group=` takes only those two values, in lowercase. In the `.osm` file, any other
+value is ignored with a build warning. In `event_mode.pois`, any other value is
+a validation error.
 
-Every group is on at a first visit. The rider's own choices are saved per map.
-Group names don't go in `default_visible` or `forced_visible`, which take the
-built-in layers.
+A member's group comes from the first of these that applies:
+
+1. Its own `group`.
+2. For a point, its kind's default group (see [Points and kinds](#points-and-kinds)).
+3. For a zone or line, `infield`.
+
+A point with no known kind and no `group` is in neither group. It is always
+shown.
+
+Each group gets one row in Options, at the top of Places: "Infield", then "On
+Course". A row appears only if the map has a point, zone, or line in that group.
+The row's swatch is the marker the group's points share. If the points differ in
+kind, the swatch shows the event flag. If they differ in color, it takes the
+event color. A group with only zones or lines gets the flag in the event color.
+
+Turning a group off hides its points, zones, and lines. Both groups are on at a
+first visit. The rider's own choices are saved per map. Groups don't go in
+`default_visible` or `forced_visible`, which take the built-in layers.
 
 If a point is in a group that is off, Search still finds it. Picking it shows its
 group until the selection clears.
@@ -438,14 +449,15 @@ event_mode:
                                    # disable arrows.
 
   pois:                            # optional list of event POIs; always
-                                   # on, unless in a group
+                                   # on, unless in a group by its
+                                   # kind or its group
     - name: <string>               # required; shown on the map
       coordinates: [<lon>, <lat>]  # required
       # description: <string>      # optional; shown below name in popup
       # directions: <bool>         # optional; "Get Directions" link in
                                    # the popup (default false)
       # kind: <kind>               # optional; see Points and kinds
-      # group: <string>            # optional; an event group's name
+      # group: <group>             # optional; infield or course
 
   poi_color: <css color>           # optional; color of event POIs and
                                    # points (default: deep red #D32F2F).
@@ -651,9 +663,9 @@ event_mode:
 Event POIs mark race-day fixtures such as start / finish, aid stations, support
 areas, and registration. On a map with an
 [event relation](#the-event-relation), add them as `point` members. Without one
-(or alongside one), define them inline in `event_mode.pois`. Unless a POI has a
-group, it is always visible (no rider toggle). With no `kind`, it renders as a
-red chip with the flag glyph.
+(or alongside one), define them inline in `event_mode.pois`. A POI with
+no `kind` and no `group` is always visible (no rider toggle). With no `kind`, it
+renders as a red chip with the flag glyph.
 
 ```yaml
 event_mode:
@@ -687,12 +699,13 @@ Each entry needs:
   as the start, the finish and the aid stations. Those need no directions link.
   Turn it on for a place riders drive to, such as event parking.
 - **`kind`** (optional): one of the [built-in kinds](#points-and-kinds).
-- **`group`** (optional): the name of the [group](#groups) the POI belongs to.
+- **`group`** (optional): `infield` or `course`, the [group](#groups) the POI is
+  in. If it is not set, the `kind` decides.
 
 Event POIs differ from regular POIs in four ways:
 
-1. **Always visible, unless grouped.** A POI with no group has no Options row.
-   A POI in a [group](#groups) shows and hides with that group.
+1. **Always visible, unless grouped.** A POI with no `kind` and no `group`
+   has no Options row. Any other POI shows and hides with its [group](#groups).
 2. **No proximity gate.** Trail markers and features hide past `poi_proximity_m`
    from visible trails. Toilets, water, and bike repair stations hide past
    500 m. Event POIs ignore both limits, so a finish-line tent 200 m off-trail
@@ -701,7 +714,7 @@ Event POIs differ from regular POIs in four ways:
    (default `#D32F2F`) or a relation point's `colour=`, with the kind's glyph or
    the flag glyph (see [Points and kinds](#points-and-kinds)).
 4. **Always-visible name label.** Each chip shows its `name` below it, and a
-   `location` draws as a bordered label with no chip.
+   `post` draws as a bordered label with no chip.
 
 Event POIs are in Search alongside other places, so a rider
 can type "start" or "aid" to find them.
@@ -845,7 +858,7 @@ event_mode:
 
 The courses, the `no_preride` route, the points, the zones, and the line are all
 members of the event relation in `example-event.osm` (see
-[The event relation](#the-event-relation)). The `Infield` and `Marshals`
+[The event relation](#the-event-relation)). The `infield` and `course`
 groups both start on. The `no_preride` route covers Orchard Flow,
 which the Long Course also rides, and Field Crossing, which no course rides.
 
@@ -1099,6 +1112,8 @@ These warnings let the build carry on:
 - `<member>: unknown kind=<kind>, drawn with the flag glyph`
 - `<member>: no kind=, drawn with the flag glyph`
 - `course <member>: group= is ignored on a course` (also for `no_preride`)
+- `point <member>: group='<value>' ignored, the map knows infield and course`
+  (also for `zone` and `line`)
 - `zone <member>: some of its nodes are not in the file, skipped`
 - `zone <member>: fewer than 4 nodes, skipped`
 - `line <member>: fewer than 2 nodes, skipped`
@@ -1124,7 +1139,7 @@ The YAML checks report these against the key they name:
 - `expected dict, got <type>` (on `event_mode.no_preride_style`; its `pattern`,
   `cap`, and `colors` get the same checks as in
   [Dash patterns](configuration.md#dash-patterns))
-- `must be a group name, got <value>` (on `event_mode.pois`)
+- `must be infield or course, got <value>` (on `event_mode.pois[].group`)
 - `unknown kind '<kind>', drawn with the flag glyph; built-in kinds: <kinds>`
   (a warning, on `event_mode.pois`)
 - `inline event routes carry no way names, so trail labels show nothing along the course`

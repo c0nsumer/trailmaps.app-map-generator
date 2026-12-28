@@ -11,7 +11,7 @@ import pytest
 from basemap_paths import local_file_ways
 from conftest import MINIMAL_CONFIG, inject_config
 from osm_parser import extract_pois, parse_osm_file, upload_policy
-from validate_config import EVENT_KINDS
+from validate_config import EVENT_GROUPS, EVENT_KIND_GROUPS, EVENT_KINDS
 
 import build
 from build import load_config
@@ -70,7 +70,7 @@ def test_courses_and_no_preride_keep_member_order():
 
 def test_points_carry_kind_and_group():
     pts = {p["name"]: p for p in _event()["points"]}
-    assert pts["ALPHA"]["kind"] == "location" and pts["ALPHA"]["group"] == "Marshals"
+    assert pts["ALPHA"]["kind"] == "post" and pts["ALPHA"]["group"] == "course"
     assert pts["Start"]["group"] == ""
     assert pts["Mystery"]["kind"] == ""          # unknown kind: flag glyph, noted
     assert len(_event()["points"]) == 6          # -31 listed twice draws once
@@ -84,8 +84,8 @@ def test_zones_and_lines():
     assert [ln["name"] for ln in ev["lines"]] == ["Start/Finish lane"]
 
 
-def test_groups_in_first_appearance_order():
-    assert _event()["groups"] == ["Infield", "Marshals"]
+def test_groups_come_in_row_order():
+    assert _event()["groups"] == ["infield", "course"]
 
 
 def test_member_ids_cover_points_zones_and_lines():
@@ -155,7 +155,7 @@ def test_point_node_not_in_the_file(tmp_path):
 
 def test_zone_with_too_few_nodes(tmp_path):
     parsed = _parse(tmp_path, _nodes(-1, -2)
-                    + _way(-10, [-1, -2, -1], name="Sliver", group="Ghost")
+                    + _way(-10, [-1, -2, -1], name="Sliver", group="infield")
                     + _rel(-20, _member("way", -10, "zone"), type="event"))
     ev = event_relation.parse_event(parsed, "auto")
     assert ev["zones"] == [] and "Sliver" in "\n".join(ev["warnings"])
@@ -195,26 +195,68 @@ def test_a_skipped_member_is_not_a_stray(tmp_path):
     # A role typo and a wrong member type: each already has its own warning.
     parsed = _parse(tmp_path, "<node id='-1' lat='42.8' lon='-83.18'>"
                     "<tag k='kind' v='aid' /></node>"
-                    + _way(-10, [-1], group="Infield")
+                    + _way(-10, [-1], group="infield")
                     + _rel(-20, _member("node", -1, "pont") + _member("way", -10, "point"),
                            type="event"))
     assert event_relation.stray_event_objects(parsed) == []
 
 
-def test_group_names_are_stripped(tmp_path):
-    point = ("<node id='{}' lat='42.8' lon='-83.18'>"
-             "<tag k='kind' v='aid' /><tag k='group' v='{}' /></node>")
+def _tagged_point(ref, **tags):
+    return (f"<node id='{ref}' lat='42.8' lon='-83.18'>"
+            + "".join(f"<tag k='{k}' v='{v}' />" for k, v in tags.items()) + "</node>")
+
+
+def _groups_of_point(tmp_path, **tags):
+    parsed = _parse(tmp_path, _tagged_point(-1, **tags)
+                    + _rel(-20, _member("node", -1, "point"), type="event"))
+    return event_relation.parse_event(parsed, "auto")["groups"]
+
+
+@pytest.mark.parametrize(("kind", "group"), EVENT_KIND_GROUPS.items())
+def test_a_kind_has_a_default_group(tmp_path, kind, group):
+    assert _groups_of_point(tmp_path, kind=kind) == [group]
+    # The point's own group wins.
+    other = next(g for g in EVENT_GROUPS if g != group)
+    assert _groups_of_point(tmp_path, kind=kind, group=other) == [other]
+
+
+def test_a_point_with_no_known_kind_is_in_a_group_only_by_its_tag(tmp_path):
+    assert _groups_of_point(tmp_path, kind="banana") == []
+    # The kind posts had before, which is no alias.
+    assert _groups_of_point(tmp_path, kind="location") == []
+    assert _groups_of_point(tmp_path, name="Stage", group="infield") == ["infield"]
+
+
+def test_an_unknown_group_warns_once_and_is_ignored(tmp_path):
     parsed = _parse(tmp_path, _nodes(-1, -2, -3)
-                    + point.format(-4, "Infield ") + point.format(-5, "  ")
-                    + _way(-10, [-1, -2, -3, -1], group=" Infield")
-                    + _way(-11, [-1, -2], group="Infield")
+                    + _tagged_point(-4, name="M1", kind="post", group="Marshals")
+                    + _tagged_point(-5, name="M2", kind="post", group="course ")
+                    + _way(-10, [-1, -2, -3, -1], name="Tents", group="Infield")
+                    + _way(-11, [-1, -2], name="Chute", group="Finish")
                     + _rel(-20, _member("node", -4, "point") + _member("node", -5, "point")
                            + _member("way", -10, "zone") + _member("way", -11, "line"),
                            type="event"))
     ev = event_relation.parse_event(parsed, "auto")
-    assert ev["groups"] == ["Infield"]
-    assert [p["group"] for p in ev["points"]] == ["Infield", ""]
-    assert ev["zones"][0]["group"] == ev["lines"][0]["group"] == "Infield"
+    assert ev["warnings"] == [
+        f"{member}: group='{value}' ignored, the map knows infield and course"
+        for member, value in (
+            ("point node -4 (M1)", "Marshals"), ("point node -5 (M2)", "course "),
+            ("zone way -10 (Tents)", "Infield"), ("line way -11 (Chute)", "Finish"))]
+    # Each then goes where it would with no group at all.
+    assert [p["group"] for p in ev["points"]] == ["", ""]
+    assert ev["zones"][0]["group"] == ev["lines"][0]["group"] == "infield"
+    assert ev["groups"] == ["infield", "course"]
+
+
+def test_a_zone_or_line_is_in_the_infield_unless_tagged(tmp_path):
+    parsed = _parse(tmp_path, _nodes(-1, -2, -3) + _way(-10, [-1, -2, -3, -1])
+                    + _way(-11, [-1, -2], group="course") + _way(-12, [-1, -2])
+                    + _rel(-20, _member("way", -10, "zone") + _member("way", -11, "line")
+                           + _member("way", -12, "line"), type="event"))
+    ev = event_relation.parse_event(parsed, "auto")
+    assert ev["zones"][0]["group"] == "infield"
+    assert [ln["group"] for ln in ev["lines"]] == ["course", "infield"]
+    assert ev["warnings"] == []
 
 
 def test_every_events_members_stay_off_the_map(tmp_path):
@@ -251,7 +293,7 @@ def test_points_as_pois_match_the_yaml_shape():
     pois = {p["name"]: p for p in event_relation.points_as_pois(_event())}
     assert pois["ALPHA"] == {
         "name": "ALPHA", "coordinates": [-83.1811, 42.8016], "description": "",
-        "directions": False, "kind": "location", "group": "Marshals"}
+        "directions": False, "kind": "post", "group": "course"}
 
 
 def test_relation_points_come_before_the_yaml_ones(tmp_path):
@@ -273,13 +315,13 @@ def test_shapes_geojson():
     assert len(ring) == 5 and ring[0] == ring[-1]
     assert parking["properties"] == {
         "shape": "zone", "name": "Closed Parking", "color": "",
-        "description": "Closed on race day", "group": "Infield",
+        "description": "Closed on race day", "group": "infield",
         "label_minzoom": parking["properties"]["label_minzoom"]}
     line = feats["Start/Finish lane"]
     assert line["geometry"] == {
         "type": "LineString", "coordinates": [[-83.1830, 42.8002], [-83.1824, 42.8002]]}
     assert line["properties"] == {
-        "shape": "line", "name": "Start/Finish lane", "color": "", "group": "Infield"}
+        "shape": "line", "name": "Start/Finish lane", "color": "", "group": "infield"}
 
 
 def test_label_minzoom_is_where_the_name_fits():
@@ -396,9 +438,13 @@ def test_config_keys_follow_the_event():
 
     assert keys() == (False, False, [])
     assert keys(_event={**_event(), "zones": [], "lines": []}, event_mode={})[:2] == (True, False)
-    pois = [{"name": "Lot", "coordinates": [0, 0], "group": "Parking"}]
-    assert keys(event_mode={"featured": [1], "pois": pois}) == (
-        True, False, ["Parking"])
+    lot = {"name": "Lot", "coordinates": [0, 0]}
+    # As every event map had its points before kinds and groups.
+    assert keys(event_mode={"featured": [1], "pois": [lot]}) == (True, False, [])
+    for extra, groups in (({"kind": "parking"}, ["infield"]), ({"group": "course"}, ["course"]),
+                          ({"kind": "banana"}, []), ({"kind": ["aid"]}, [])):
+        pois = [{**lot, **extra}]
+        assert keys(event_mode={"featured": [1], "pois": pois})[2] == groups, extra
 
 
 def test_the_basemap_stage_leaves_out_event_ways(monkeypatch, tmp_path):
@@ -525,9 +571,10 @@ def test_a_bad_relation_stops_the_build(capsys):
     assert "ref=winter" in capsys.readouterr().out
 
 
-def test_groups_of_yaml_points_follow_the_relations():
-    c = _resolved(pois=[{"group": "Parking"}, {"group": "Infield"}, {}])
-    assert event_relation.event_groups(c) == ["Infield", "Marshals", "Parking"]
+def test_groups_of_yaml_points_join_the_relations():
+    config = {"_event": {"groups": ["course"]},
+              "event_mode": {"pois": [{"kind": "aid"}, {"group": "infield"}, {}]}}
+    assert event_relation.event_groups(config) == ["infield", "course"]
 
 
 def test_summary_line(capsys):
@@ -574,23 +621,25 @@ def test_strays_warn_once(tmp_path, capsys):
     assert len(warned) == 1 and "Lost" in warned[0] and "Found" in warned[0]
 
 
-def test_runtime_kinds_match_the_schema():
+def test_runtime_kinds_and_groups_match_the_schema():
     src = (REPO_ROOT / "templates" / "app.js").read_text(encoding="utf-8")
     block = re.search(r"const EVENT_KINDS = \{(.*?)\n\};", src, re.S).group(1)
     assert tuple(re.findall(r"^\s{4}(\w+):", block, re.M)) == EVENT_KINDS
+    assert dict(re.findall(r'^\s{4}(\w+): \{ group: "(\w+)",', block, re.M)) == EVENT_KIND_GROUPS
+    names = re.search(r"const EVENT_GROUP_NAMES = \{(.*?)\};", src).group(1)
+    assert tuple(re.findall(r"(\w+):", names)) == EVENT_GROUPS
 
 
-def test_every_runtime_kind_has_a_family():
-    src = (REPO_ROOT / "templates" / "app.js").read_text(encoding="utf-8")
-    block = re.search(r"const EVENT_KINDS = \{(.*?)\n\};", src, re.S).group(1)
-    families = dict(re.findall(r"^\s{4}(\w+): \{ course: (true|false),", block, re.M))
-    assert tuple(families) == EVENT_KINDS
-    assert {kind for kind, course in families.items() if course == "true"} == {
-        "start", "finish", "lap", "split", "merge", "token"}
+def test_the_kinds_out_on_the_course():
+    assert {kind for kind, group in EVENT_KIND_GROUPS.items() if group == "course"} == {
+        "start", "finish", "lap", "split", "merge", "token", "aid", "water", "post",
+        "neutral_support"}
+    assert set(EVENT_KIND_GROUPS.values()) == set(EVENT_GROUPS)
 
 
 @pytest.mark.parametrize(("kind", "label", "icon"), [
     ("medical", "Medical", "plus-thick"),
+    ("post", "Post", "map-marker"),
     ("info", "Info", "information-outline"),
     ("token", "Token", "ticket"),
     ("lap", "Lap", "repeat-variant"),
@@ -601,7 +650,7 @@ def test_every_runtime_kind_has_a_family():
 def test_runtime_kind_has_its_name_and_glyph(kind, label, icon):
     src = (REPO_ROOT / "templates" / "app.js").read_text(encoding="utf-8")
     assert re.search(
-        rf'// mdi:{icon}\n {{4}}{kind}: {{ course: (true|false), label: "{label}", '
+        rf'// mdi:{icon}\n {{4}}{kind}: {{ group: "\w+", label: "{label}", '
         r'path: "M[^"]+" },', src)
 
 
@@ -620,10 +669,10 @@ def test_the_shipped_example_is_a_clean_event():
     assert (len(event["points"]), len(event["zones"]), len(event["lines"])) == (16, 2, 1)
     kinds = {p["kind"] for p in event["points"]}
     assert kinds <= set(EVENT_KINDS)
-    assert {"medical", "lap", "neutral_support", "split", "merge"} <= kinds
+    assert {"medical", "lap", "neutral_support", "split", "merge", "post"} <= kinds
     assert {p["kind"]: p["color"] for p in event["points"] if p["color"]} == {
         "neutral_support": "#2E6FD9"}
-    assert event["groups"] == ["Infield", "Marshals"]
+    assert event["groups"] == ["infield", "course"]
 
 
 def test_the_example_courses_are_directed(tmp_path, capsys):

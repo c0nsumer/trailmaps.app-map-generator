@@ -218,11 +218,11 @@ def icon_files():
 def preset_kinds():
     lines = []
     for kind, (name, _mdi, _path) in KINDS.items():
-        if kind == "location":
+        if kind == "post":
             lines.append(
                 f'        <list_entry value="{kind}" display_value="{name}" '
-                'short_description="A named spot, drawn as a name label. '
-                'The group says what it is for (eg: Marshals)." icon="icons/location.svg" />'
+                'short_description="A named spot where support people are stationed, drawn as a name label." '
+                f'icon="icons/{kind}.svg" />'
             )
         else:
             lines.append(f'        <list_entry value="{kind}" display_value="{name}" icon="icons/{kind}.svg" />')

@@ -4,7 +4,6 @@ hand-built `elements` list."""
 
 import console
 import pytest
-from event_relation import event_groups
 from fetch_pois import POI_SHOW_FLAGS, build_pois_geojson
 
 # (poi_type, OSM tags, the show_* flag that drops it). Each node sits far
@@ -98,16 +97,11 @@ def _event_poi(**extra):
 def test_yaml_pois_take_kind_and_group():
     plain = {"poi_type": "event", "name": "Aid 1", "description": "", "directions": False}
     assert _event_poi() == plain
-    assert _event_poi(kind="aid", group="Infield") == {**plain, "kind": "aid", "group": "Infield"}
-    # A blank group and a kind the runtime has no glyph for are left out.
+    assert _event_poi(kind="aid", group="infield") == {**plain, "kind": "aid", "group": "infield"}
+    # A group the map does not have and a kind the runtime has no glyph for
+    # are left out.
     for kind in ("banana", 5, ["aid"], None):
-        assert _event_poi(kind=kind, group="  ") == plain
-
-
-def test_a_yaml_group_is_named_the_same_everywhere():
-    poi = {"name": "Aid 1", "coordinates": [-83.3, 42.6], "group": "Infield "}
-    config = {"_event": {"groups": ["Infield"]}, "event_mode": {"pois": [poi]}}
-    assert event_groups(config) == [_event_poi(group=poi["group"])["group"]] == ["Infield"]
+        assert _event_poi(kind=kind, group="Infield") == plain
 
 
 # --- ITRS exposure points -----------------------------------------------------

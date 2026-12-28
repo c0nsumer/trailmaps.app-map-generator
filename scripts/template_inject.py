@@ -715,7 +715,8 @@ def inject_config_into_template(template_content, config, trails_geojson):
     #   - hasEventPois: presence flag so addEventPoiMarkers runs at boot.
     #   - hasEventShapes: whether event.geojson exists, so a map without
     #     one never requests it.
-    #   - eventGroups: the names of the group toggles, in row order.
+    #   - eventGroups: the groups (infield, course) with anything in them,
+    #     in the order of their Options rows.
     em = config.get("event_mode") or {}
     config_obj["eventModeActive"] = bool(em)
     config_obj["eventPoiColor"] = em.get("poi_color", "")

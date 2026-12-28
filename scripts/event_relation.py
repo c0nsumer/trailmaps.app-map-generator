@@ -28,12 +28,16 @@ from osm_parser import (
     upload_policy,
 )
 from PIL import ImageColor
-from validate_config import EVENT_KINDS, _is_line_color
+from validate_config import EVENT_GROUPS, EVENT_KIND_GROUPS, EVENT_KINDS, _is_line_color
 
 _ROUTE_ROLES = ("course", "no_preride")
 
 # The member type each drawn role takes.
 _DRAWN_ROLES = {"point": "node", "zone": "way", "line": "way"}
+
+# The group of a zone or line that names none. Tents, parking, and start lanes
+# are infield things, and a shape has no kind to say otherwise.
+_SHAPE_GROUP = "infield"
 
 # The colors of a way ridden on race day only, unless the config restyles it:
 # diagonal hazard stripes, on the route's own lane or down the sides of a
@@ -106,13 +110,28 @@ def _label(kind, ref, tags):
     return f"{kind} {ref} ({name})" if name else f"{kind} {ref}"
 
 
-def group_name(value):
-    """A group= tag or YAML ``group`` as the map knows it, "" for none.
+def _group(label, tags, warnings):
+    """A member's group= when the map knows it, else ""."""
+    value = tags.get("group", "")
+    if not value or value in EVENT_GROUPS:
+        return value
+    # Quoted, or a trailing space would leave nothing to see.
+    warnings.append(
+        f"{label}: group='{value}' ignored, the map knows {' and '.join(EVENT_GROUPS)}")
+    return ""
 
-    A trailing space is invisible where it was typed and would make a
-    second group with the same name.
-    """
-    return value.strip() if isinstance(value, str) else ""
+
+def _point_group(point):
+    """The group a point is in: its own, else its kind's, else "" for a point
+    that is always shown. app.js decides the same way (eventPointGroup)."""
+    group, kind = point.get("group"), point.get("kind")
+    if group in EVENT_GROUPS:
+        return group
+    return EVENT_KIND_GROUPS[kind] if kind in EVENT_KINDS else ""
+
+
+def _in_order(groups):
+    return [group for group in EVENT_GROUPS if group in groups]
 
 
 def _color(label, tags, warnings):
@@ -147,7 +166,7 @@ def _point(ref, node, warnings):
         "text_color": text_color,
         "description": tags.get("description", ""),
         "directions": tags.get("directions") == "yes",
-        "group": group_name(tags.get("group")),
+        "group": _group(f"point {_label('node', ref, tags)}", tags, warnings),
     }
 
 
@@ -171,7 +190,7 @@ def _zone(ref, way, nodes, warnings):
         "name": tags.get("name", ""),
         "color": _color(f"zone {label}", tags, warnings),
         "description": tags.get("description", ""),
-        "group": group_name(tags.get("group")),
+        "group": _group(f"zone {label}", tags, warnings) or _SHAPE_GROUP,
         "ring": ring,
     }
 
@@ -186,7 +205,7 @@ def _line(ref, way, nodes, warnings):
         "id": ref,
         "name": tags.get("name", ""),
         "color": _color(f"line {_label('way', ref, tags)}", tags, warnings),
-        "group": group_name(tags.get("group")),
+        "group": _group(f"line {_label('way', ref, tags)}", tags, warnings) or _SHAPE_GROUP,
         "coords": coords,
     }
 
@@ -202,7 +221,6 @@ def parse_event(parsed, selector):
     rel = find_event_relation(relations, selector)
     routes = {role: [] for role in _ROUTE_ROLES}
     drawn = {role: [] for role in _DRAWN_ROLES}
-    groups = {}  # insertion-ordered
     member_ids = {"node": set(), "way": set()}
     warnings = []
     seen = set()
@@ -248,8 +266,6 @@ def parse_event(parsed, selector):
         if item is None:
             continue
         drawn[role].append(item)
-        if item["group"]:
-            groups[item["group"]] = None
 
     return {
         "id": rel["id"],
@@ -260,7 +276,9 @@ def parse_event(parsed, selector):
         "points": drawn["point"],
         "zones": drawn["zone"],
         "lines": drawn["line"],
-        "groups": list(groups),
+        "groups": _in_order(
+            {_point_group(p) for p in drawn["point"]}
+            | {shape["group"] for shape in drawn["zone"] + drawn["line"]}),
         "member_ids": member_ids,
         # A venue file can hold several events, and another event's pieces
         # are no more the park's POIs or paths than this one's.
@@ -400,12 +418,11 @@ def stray_event_objects(parsed):
 
 
 def event_groups(config):
-    """Every group name on the map: the relation's, then any that only
-    ``event_mode.pois`` uses, each in order of first appearance."""
-    names = list((config.get("_event") or {}).get("groups") or [])
-    names += [group_name(p.get("group"))
-              for p in (config.get("event_mode") or {}).get("pois") or []]
-    return list(dict.fromkeys(name for name in names if name))
+    """The groups the map has anything in, from the relation or
+    ``event_mode.pois``, in the order Options lists them."""
+    pois = (config.get("event_mode") or {}).get("pois") or []
+    return _in_order({*((config.get("_event") or {}).get("groups") or []),
+                      *(_point_group(p) for p in pois)})
 
 
 def has_points(config):

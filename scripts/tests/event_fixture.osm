@@ -29,25 +29,25 @@
   <!-- Event points -->
   <node id='-31' lat='42.8016' lon='-83.1811'>
     <tag k='name' v='ALPHA' />
-    <tag k='kind' v='location' />
-    <tag k='group' v='Marshals' />
+    <tag k='kind' v='post' />
+    <tag k='group' v='course' />
   </node>
   <node id='-32' lat='42.7991' lon='-83.1839'>
     <tag k='name' v='BRAVO' />
-    <tag k='kind' v='location' />
+    <tag k='kind' v='post' />
     <tag k='colour' v='#2E6FD9' />
-    <tag k='group' v='Marshals' />
+    <tag k='group' v='course' />
   </node>
   <node id='-33' lat='42.8006' lon='-83.1820'>
     <tag k='name' v='First Aid' />
     <tag k='kind' v='medical' />
-    <tag k='group' v='Infield' />
+    <tag k='group' v='infield' />
   </node>
   <node id='-34' lat='42.8010' lon='-83.1820'>
     <tag k='name' v='Toilets' />
     <tag k='kind' v='toilet' />
     <tag k='colour' v='yellow' />
-    <tag k='group' v='Infield' />
+    <tag k='group' v='infield' />
     <tag k='amenity' v='toilets' />
   </node>
   <!-- More than 300 m east of every way, so only the points can put it
@@ -123,7 +123,7 @@
     <nd ref='-2001' />
     <tag k='name' v='Team Tents' />
     <tag k='colour' v='#2E6FD9' />
-    <tag k='group' v='Infield' />
+    <tag k='group' v='infield' />
     <tag k='highway' v='service' />
   </way>
   <way id='-22'>
@@ -133,14 +133,13 @@
     <nd ref='-2014' />
     <nd ref='-2011' />
     <tag k='name' v='Closed Parking' />
-    <tag k='group' v='Infield' />
     <tag k='description' v='Closed on race day' />
   </way>
   <way id='-23'>
     <nd ref='-2021' />
     <nd ref='-2022' />
     <tag k='name' v='Start/Finish lane' />
-    <tag k='group' v='Infield' />
+    <tag k='group' v='infield' />
   </way>
 
   <relation id='-101'>
@@ -161,7 +160,7 @@
     <tag k='route' v='mtb' />
     <tag k='name' v='Beginner Course' />
     <tag k='colour' v='#F08A1C' />
-    <tag k='group' v='Kids' />
+    <tag k='group' v='infield' />
   </relation>
   <relation id='-103'>
     <member type='way' ref='-15' role='' />

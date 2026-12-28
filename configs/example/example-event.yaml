@@ -1,5 +1,5 @@
 # An event map built from an event relation. Every course, point, zone,
-# line, and group is in example-event.osm; this file points at it and
+# and line is in example-event.osm; this file points at it and
 # sets the branding and text. Copy both files to start an event map.
 # See docs/event-mode.md. configs/reference/reference.yaml lists every key.
 

@@ -17,14 +17,14 @@ make.py from kinds.py.
 meta {
     title: "trailmaps.app Event Relations";
     description: "Draws the courses, points, zones, and lines of a private trailmaps.app type=event relation. Not for OpenStreetMap data.";
-    version: "0.3.0";
+    version: "0.4.0";
     author: "Steve Vigneau";
     icon: "icons/event.svg";
 }
 
 setting::show_groups {
     type: boolean;
-    label: tr("Show each member''s group after its name");
+    label: tr("Show a member''s group= after its name (Infield or On Course)");
     default: true;
 }
 
@@ -91,7 +91,7 @@ relation[type=event] >[role=point] node[kind=water] { tm_glyph: "water"; tm_kind
 relation[type=event] >[role=point] node[kind=toilet] { tm_glyph: "toilet"; tm_kind_name: "Toilets"; }
 relation[type=event] >[role=point] node[kind=medical] { tm_glyph: "medical"; tm_kind_name: "Medical"; }
 relation[type=event] >[role=point] node[kind=parking] { tm_glyph: "parking"; tm_kind_name: "Parking"; }
-relation[type=event] >[role=point] node[kind=location] { tm_glyph: "location"; tm_kind_name: "Location"; }
+relation[type=event] >[role=point] node[kind=post] { tm_glyph: "post"; tm_kind_name: "Post"; }
 relation[type=event] >[role=point] node[kind=token] { tm_glyph: "token"; tm_kind_name: "Token"; }
 relation[type=event] >[role=point] node[kind=food] { tm_glyph: "food"; tm_kind_name: "Food"; }
 relation[type=event] >[role=point] node[kind=info] { tm_glyph: "info"; tm_kind_name: "Info"; }
@@ -404,8 +404,8 @@ relation[type=event] >[role=point] node[!setting("dark_background")] {
     text-halo-color: #FFFFFF;
 }
 
-/* A location is a pin chip here, so it is found like any other point. */
-/* On the map it is its name in a label, which JOSM cannot draw.       */
+/* A post is a pin chip here, so it is found like any other point. On */
+/* the map it is its name in a label, which JOSM cannot draw.          */
 relation[type=event] >[role=point] node {
     icon-image: concat("icons/chip/", prop("tm_glyph"), "-", prop("tm_ink"), ".svg");
     text-anchor-horizontal: center;
@@ -413,15 +413,33 @@ relation[type=event] >[role=point] node {
 }
 
 /* ------------------------------------------------------------------ */
-/* Groups: the group's name after the member's name.                   */
+/* Groups: a member's group= after its name, as the map names the set  */
+/* (Infield or On Course). A value the map does not know is shown as   */
+/* it is. A member with no group= is sorted by its kind on the map,    */
+/* and shows nothing here.                                             */
 /* ------------------------------------------------------------------ */
 
+relation[type=event] >[role=point] node[group],
+relation[type=event] >[role=zone] way[group]:closed {
+    tm_group: tag("group");
+}
+
+relation[type=event] >[role=point] node[group=infield],
+relation[type=event] >[role=zone] way[group=infield]:closed {
+    tm_group: "Infield";
+}
+
+relation[type=event] >[role=point] node[group=course],
+relation[type=event] >[role=zone] way[group=course]:closed {
+    tm_group: "On Course";
+}
+
 relation[type=event] >[role=point] node[group][setting("show_groups")] {
-    text: eval(trim(concat(any(tag("name"), prop("tm_kind_name"), ""), " [", tag("group"), "]")));
+    text: eval(trim(concat(any(tag("name"), prop("tm_kind_name"), ""), " [", prop("tm_group"), "]")));
 }
 
 relation[type=event] >[role=zone] way[group]:closed[setting("show_groups")] {
-    text: eval(trim(concat(any(tag("name"), ""), " [", tag("group"), "]")));
+    text: eval(trim(concat(any(tag("name"), ""), " [", prop("tm_group"), "]")));
 }
 
 /* ------------------------------------------------------------------ */
