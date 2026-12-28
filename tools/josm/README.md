@@ -23,7 +23,7 @@ r19700.
 - `trailmaps-event.validator.mapcss`: the validator rules.
 - `kinds.py`: the kinds of a point. The one list everything else is made from.
 - `css_colors.py`: the CSS color names a `colour=` may hold.
-- `make.py`: writes the icons, the kind and colour parts of the preset, the
+- `make.py`: writes the icons, the kind, colour, and course parts of the preset, the
   style, and the validator rules, and the zip.
 - `icons/`: the icons (written by `make.py`).
 - `trailmaps-event-josm.zip`: the preset, the style, and the icons in one file,
@@ -58,7 +58,8 @@ And for the paint style:
 3. In URL / File pick `tools/josm/trailmaps-event-josm.zip`, and click OK
    twice.
 
-The style is added on top of JOSM's own, so leave the JOSM default style on.
+The style is added on top of a base style, so leave one on above it in the
+list: JOSM's default style, or Potlatch 2.
 
 And for the validator rules:
 
@@ -114,12 +115,22 @@ keep one spelling per group.
 
 ## The paint style
 
-Every rule selects through the event relation, so anything that isn't in an
-event keeps JOSM's normal look.
+Every rule but one selects through the event relation, so anything that isn't
+in an event keeps the base style's look. (The one is the Potlatch 2 setting,
+below.)
 
-- Course: a wide translucent band under the trail, in the course's `colour=`
-  (gray with none).
-- Race-day-only route: a black and yellow (#FFD400) dash under the trail.
+- Course: a solid band under the trail's own line, in the course's `colour=`
+  (gray with none, or with one the map can't use).
+- A way in two or more courses: each course's color. The first is the band, and
+  each of the others is a ring around it, 4 px to a side. A course with no
+  `colour=` is the outermost ring, in gray.
+- Race-day-only route: a black and yellow (#FFD400) dash along the middle of the
+  way, on top of any course band.
+- Route label: the names of the event routes a way is in, in small bold text
+  along the way (eg: "Long Course + Short Course"). It's left off a way that's
+  too short for it at the current zoom, so zoom in to see it there.
+- A way that's only in one of the park's own route relations gets no band and no
+  label. So a way with no band is in no course.
 - Zone: a translucent fill with a solid outline in its `colour=` (gray with
   none), and its name in the middle.
 - Line: a plain line in its `colour=`. With none it's light with a dark edge.
@@ -144,13 +155,20 @@ Mistakes draw in magenta, so they're hard to miss:
   `point`: a magenta dash or ring, and "event role?". (The build drops these,
   and they're gone from the park's own data too.)
 
-The style has two settings, in the Map Paint Styles panel's right-click menu:
+The style has four settings, in the Map Paint Styles panel's right-click menu:
 
 - Show each member's group after its name: on (It adds eg: `[Marshals]` to a
   point's or zone's label.)
-- Point labels for a dark background: on (Light text with a dark edge, as the
-  app's dark mode has. Turn it off over light imagery, for the light mode's
-  dark text with a light edge.)
+- Labels for a dark background: on (Light text with a dark edge, as the app's
+  dark mode has. Turn it off over the Potlatch 2 style, which has a light
+  background, or over light imagery. Labels then have the light mode's dark text
+  with a light edge.)
+- Name the event routes along each way they use: on (The route labels.)
+- Highlight the event's routes only: on (The Potlatch 2 style washes every way
+  of every route relation in one color, the park's own routes included. That
+  wash says nothing about the event and it tints the course bands, so this
+  setting hides it. Turn it off to get the wash back. With JOSM's default style
+  the setting does nothing.)
 
 ## The validator rules
 
@@ -197,8 +215,16 @@ The rules can't see two things the build checks: whether the file has
   a location is a chip with a pin glyph there, and its name is below.
 - Labels are in JOSM's own font, not the app's Inter, and in bold, as JOSM has
   no semi-bold.
-- A way in two courses shows only one course's color. (The built map draws them
-  side by side.) Select a course in the Relations panel to see all of it.
+- A way in two or more courses shows them as a band with rings. (The built map
+  draws them side by side.) The order is that of the `colour=` values, not of
+  the courses in the event, and two courses in one color show as one band.
+- The style looks at the first six `colour=` values, and the first six names,
+  among all the relations a way is in. A way in more relations than that can
+  miss a band or a name.
+- A route label is left off when the way looks too short for it. The style
+  works that out from the way's length and the zoom, without the latitude, so
+  near the equator JOSM can still draw a label that doesn't fit in a corner of
+  the map view.
 - Course direction isn't drawn. A paint style can't see the order of a route's
   members, so there are no arrows. JOSM's relation editor shows whether the
   members connect in order.
@@ -259,14 +285,16 @@ JDK and `xmllint`) and downloads JOSM's tested jar into `dist/`. It then:
   `dist/check-mistakes.png`.
 
 It fails on a parse error, an icon that doesn't load, a color JOSM can't read, a
-point in `check/mistakes.osm` that draws in the wrong fill or glyph color, or
+point in `check/mistakes.osm` that draws in the wrong fill or glyph color, a way
+there with the wrong course bands or route label, or
 any warning in JOSM's log. It also fails if the validator rules flag anything in
 the example event, or flag anything but the marked objects in
 `check/mistakes.osm` (or miss one of them). The two images are there to look at:
 the check can't judge them.
 
 `check/mistakes.osm` holds one point of every kind, points and zones in each
-sort of `colour=`, and each mistake the style or the rules mark. Its `check:`
+sort of `colour=`, ways in one, two, and three courses and in one of the park's
+own routes, and each mistake the style or the rules mark. Its `check:`
 tags say what the check expects of an object. It isn't an example of a good
 event file.
 

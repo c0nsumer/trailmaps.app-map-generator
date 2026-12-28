@@ -128,6 +128,28 @@ public class Check {
                 if (any) {
                     styled++;
                 }
+
+                // What the test file says a way's course bands and route label are.
+                String bands = primitive.get("check:bands");
+                if (bands != null) {
+                    java.util.TreeMap<Float, String> byWidth = new java.util.TreeMap<>();
+                    for (Map.Entry<String, Cascade> layer : cascades.getLayers()) {
+                        Float width = layer.getValue().get("width", null, Float.class);
+                        java.awt.Color color = layer.getValue().get("color", null, java.awt.Color.class);
+                        if (layer.getKey().startsWith("tm_course_") && width != null && color != null) {
+                            byWidth.put(width, String.format("#%02X%02X%02X", color.getRed(), color.getGreen(), color.getBlue()));
+                        }
+                    }
+                    String drawn = String.join(",", byWidth.values());
+                    if (!bands.equalsIgnoreCase(drawn)) {
+                        problems.add(args[i] + ": '" + primitive.get("name") + "' should have the bands " + bands + ", got " + drawn);
+                    }
+                    Cascade names = cascades.getCascade("tm_route_names");
+                    String label = names == null ? "" : names.get("text", "", String.class);
+                    if (!primitive.get("check:label").equals(label)) {
+                        problems.add(args[i] + ": '" + primitive.get("name") + "' should be labelled '" + primitive.get("check:label") + "', got '" + label + "'");
+                    }
+                }
             }
             System.out.println(args[i] + ": " + styled + " objects styled");
 

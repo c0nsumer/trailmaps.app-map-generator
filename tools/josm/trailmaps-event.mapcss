@@ -10,14 +10,14 @@ These tags are trailmaps.app's own. They are not OpenStreetMap tags, and a
 file that holds an event relation is private: it must never be uploaded to
 OpenStreetMap.
 
-The kind and colour rules, and the icons in icons/, are written by make.py
-from kinds.py.
+The kind, colour, and course rules, and the icons in icons/, are written by
+make.py from kinds.py.
 */
 
 meta {
     title: "trailmaps.app event relations";
     description: "Draws the courses, points, zones, and lines of a private trailmaps.app type=event relation. Not for OpenStreetMap data.";
-    version: "0.2.0";
+    version: "0.3.0";
     author: "Steve Vigneau";
     icon: "icons/event.svg";
 }
@@ -30,25 +30,41 @@ setting::show_groups {
 
 setting::dark_background {
     type: boolean;
-    label: tr("Point labels for a dark background (off: for light imagery)");
+    label: tr("Labels for a dark background (off: for a light style or light imagery)");
+    default: true;
+}
+
+setting::show_route_names {
+    type: boolean;
+    label: tr("Name the event routes along each way they use");
+    default: true;
+}
+
+setting::only_event_routes {
+    type: boolean;
+    label: tr("Highlight the event's routes only (hides the Potlatch 2 style's own route highlight)");
     default: true;
 }
 
 /* ------------------------------------------------------------------ */
-/* Courses: a wide band in the course's colour=, under the trail.      */
-/* A way in two courses shows one of them.                             */
-/* JOSM's MapCSS cannot chain event > course > way, so the course is   */
-/* found with a search: a route that has the role in an event.         */
-/* The colour= rules for a course are in the generated part below.     */
+/* The Potlatch 2 style washes every member of a route relation in one */
+/* colour, on a layer of its own named route. That says nothing about  */
+/* the event, and it tints the bands under it, so it is switched off.  */
+/* With another base style this rule does nothing.                     */
 /* ------------------------------------------------------------------ */
 
-relation[type=route][JOSM_search("child type=event role:course")] > way::tm_course {
-    z-index: -5;
-    width: 9;
-    color: #9E9E9E;
-    opacity: 0.6;
-    linecap: round;
+relation[type=route] > way[setting("only_event_routes")]::route {
+    opacity: 0;
 }
+
+/* ------------------------------------------------------------------ */
+/* Courses: a solid band in the course's colour=, under the trail's    */
+/* own line. A way in two or more courses shows each of them: the      */
+/* first is the band, and each of the others is a ring around it. The  */
+/* event routes a way is in are named along it. A way that is only in  */
+/* one of the park's own routes gets neither.                          */
+/* The rules are in the generated part named courses, below.           */
+/* ------------------------------------------------------------------ */
 
 /* ------------------------------------------------------------------ */
 /* Points, before they are drawn: what each one's chip holds.          */
@@ -88,11 +104,6 @@ relation[type=event] > *[colour=~/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/] { tm_colo
 relation[type=event] > *[colour=~/^(?i)(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$/] { tm_colour: lower(tag("colour")); }
 relation[type=event] > *[colour=~/^(?i)(rebeccapurple)$/] { tm_colour: "#663399"; }
 
-/* The same for a course, whose colour= is on its route relation. */
-relation[type=route][colour=~/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/][JOSM_search("child type=event role:course")] > way::tm_course { color: parent_tag("colour"); }
-relation[type=route][colour=~/^(?i)(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$/][JOSM_search("child type=event role:course")] > way::tm_course { color: lower(parent_tag("colour")); }
-relation[type=route][colour=~/^(?i)(rebeccapurple)$/][JOSM_search("child type=event role:course")] > way::tm_course { color: #663399; }
-
 /* A point on a pale colour takes the dark glyph, by the app's rule: white
    unless #14140F has the higher WCAG contrast. That is a luminance
    over 0.1943. The names are worked out by make.py. */
@@ -108,13 +119,173 @@ relation[type=event] >[role=point] node[is_prop_set("tm_r")] {
 relation[type=event] >[role=point] node[is_prop_set("tm_luminance")][prop("tm_luminance") > 0.1943] { tm_ink: "dark"; }
 /* END GENERATED: colours */
 
+/* BEGIN GENERATED: courses (by make.py from kinds.py; do not edit) */
+/* The colour= in place 1 of the way's relations. */
+way[JOSM_search("child (type=route role:course child type=event)")]::tm_course_0 {
+    tm_route_colour: get(parent_tags("colour"), 0);
+    tm_rank: 0;
+    tm_next: 0;
+}
+way[JOSM_search("child (type=route role:course child type=event)")][is_prop_set("tm_route_colour", "tm_course_0")][JOSM_search(concat("child (type=route role:course colour=\"", replace(replace(prop("tm_route_colour", "tm_course_0"), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)"))]::tm_course_0 {
+    z-index: -5.0;
+    width: eval(11 + 8 * prop("tm_rank"));
+    color: #9E9E9E;
+    opacity: 0.85;
+    linecap: none;
+    tm_next: eval(prop("tm_rank") + 1);
+}
+way[JOSM_search("child (type=route role:course child type=event)")][is_prop_set("tm_route_colour", "tm_course_0")][JOSM_search(concat("child (type=route role:course colour=\"", replace(replace(prop("tm_route_colour", "tm_course_0"), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)"))][regexp_test("^(?i)(#([0-9a-f]{3}|[0-9a-f]{6})|aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$", prop("tm_route_colour", "tm_course_0"))]::tm_course_0 {
+    color: eval(cond(lower(prop("tm_route_colour")) == "rebeccapurple", "#663399", lower(prop("tm_route_colour"))));
+}
+
+/* The colour= in place 2 of the way's relations. */
+way[JOSM_search("child (type=route role:course child type=event)")]::tm_course_1 {
+    tm_route_colour: get(parent_tags("colour"), 1);
+    tm_rank: any(prop("tm_next", "tm_course_0"), 0);
+    tm_next: any(prop("tm_next", "tm_course_0"), 0);
+}
+way[JOSM_search("child (type=route role:course child type=event)")][is_prop_set("tm_route_colour", "tm_course_1")][JOSM_search(concat("child (type=route role:course colour=\"", replace(replace(prop("tm_route_colour", "tm_course_1"), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)"))]::tm_course_1 {
+    z-index: -5.1;
+    width: eval(11 + 8 * prop("tm_rank"));
+    color: #9E9E9E;
+    opacity: 0.85;
+    linecap: none;
+    tm_next: eval(prop("tm_rank") + 1);
+}
+way[JOSM_search("child (type=route role:course child type=event)")][is_prop_set("tm_route_colour", "tm_course_1")][JOSM_search(concat("child (type=route role:course colour=\"", replace(replace(prop("tm_route_colour", "tm_course_1"), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)"))][regexp_test("^(?i)(#([0-9a-f]{3}|[0-9a-f]{6})|aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$", prop("tm_route_colour", "tm_course_1"))]::tm_course_1 {
+    color: eval(cond(lower(prop("tm_route_colour")) == "rebeccapurple", "#663399", lower(prop("tm_route_colour"))));
+}
+
+/* The colour= in place 3 of the way's relations. */
+way[JOSM_search("child (type=route role:course child type=event)")]::tm_course_2 {
+    tm_route_colour: get(parent_tags("colour"), 2);
+    tm_rank: any(prop("tm_next", "tm_course_1"), 0);
+    tm_next: any(prop("tm_next", "tm_course_1"), 0);
+}
+way[JOSM_search("child (type=route role:course child type=event)")][is_prop_set("tm_route_colour", "tm_course_2")][JOSM_search(concat("child (type=route role:course colour=\"", replace(replace(prop("tm_route_colour", "tm_course_2"), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)"))]::tm_course_2 {
+    z-index: -5.2;
+    width: eval(11 + 8 * prop("tm_rank"));
+    color: #9E9E9E;
+    opacity: 0.85;
+    linecap: none;
+    tm_next: eval(prop("tm_rank") + 1);
+}
+way[JOSM_search("child (type=route role:course child type=event)")][is_prop_set("tm_route_colour", "tm_course_2")][JOSM_search(concat("child (type=route role:course colour=\"", replace(replace(prop("tm_route_colour", "tm_course_2"), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)"))][regexp_test("^(?i)(#([0-9a-f]{3}|[0-9a-f]{6})|aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$", prop("tm_route_colour", "tm_course_2"))]::tm_course_2 {
+    color: eval(cond(lower(prop("tm_route_colour")) == "rebeccapurple", "#663399", lower(prop("tm_route_colour"))));
+}
+
+/* The colour= in place 4 of the way's relations. */
+way[JOSM_search("child (type=route role:course child type=event)")]::tm_course_3 {
+    tm_route_colour: get(parent_tags("colour"), 3);
+    tm_rank: any(prop("tm_next", "tm_course_2"), 0);
+    tm_next: any(prop("tm_next", "tm_course_2"), 0);
+}
+way[JOSM_search("child (type=route role:course child type=event)")][is_prop_set("tm_route_colour", "tm_course_3")][JOSM_search(concat("child (type=route role:course colour=\"", replace(replace(prop("tm_route_colour", "tm_course_3"), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)"))]::tm_course_3 {
+    z-index: -5.3;
+    width: eval(11 + 8 * prop("tm_rank"));
+    color: #9E9E9E;
+    opacity: 0.85;
+    linecap: none;
+    tm_next: eval(prop("tm_rank") + 1);
+}
+way[JOSM_search("child (type=route role:course child type=event)")][is_prop_set("tm_route_colour", "tm_course_3")][JOSM_search(concat("child (type=route role:course colour=\"", replace(replace(prop("tm_route_colour", "tm_course_3"), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)"))][regexp_test("^(?i)(#([0-9a-f]{3}|[0-9a-f]{6})|aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$", prop("tm_route_colour", "tm_course_3"))]::tm_course_3 {
+    color: eval(cond(lower(prop("tm_route_colour")) == "rebeccapurple", "#663399", lower(prop("tm_route_colour"))));
+}
+
+/* The colour= in place 5 of the way's relations. */
+way[JOSM_search("child (type=route role:course child type=event)")]::tm_course_4 {
+    tm_route_colour: get(parent_tags("colour"), 4);
+    tm_rank: any(prop("tm_next", "tm_course_3"), 0);
+    tm_next: any(prop("tm_next", "tm_course_3"), 0);
+}
+way[JOSM_search("child (type=route role:course child type=event)")][is_prop_set("tm_route_colour", "tm_course_4")][JOSM_search(concat("child (type=route role:course colour=\"", replace(replace(prop("tm_route_colour", "tm_course_4"), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)"))]::tm_course_4 {
+    z-index: -5.4;
+    width: eval(11 + 8 * prop("tm_rank"));
+    color: #9E9E9E;
+    opacity: 0.85;
+    linecap: none;
+    tm_next: eval(prop("tm_rank") + 1);
+}
+way[JOSM_search("child (type=route role:course child type=event)")][is_prop_set("tm_route_colour", "tm_course_4")][JOSM_search(concat("child (type=route role:course colour=\"", replace(replace(prop("tm_route_colour", "tm_course_4"), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)"))][regexp_test("^(?i)(#([0-9a-f]{3}|[0-9a-f]{6})|aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$", prop("tm_route_colour", "tm_course_4"))]::tm_course_4 {
+    color: eval(cond(lower(prop("tm_route_colour")) == "rebeccapurple", "#663399", lower(prop("tm_route_colour"))));
+}
+
+/* The colour= in place 6 of the way's relations. */
+way[JOSM_search("child (type=route role:course child type=event)")]::tm_course_5 {
+    tm_route_colour: get(parent_tags("colour"), 5);
+    tm_rank: any(prop("tm_next", "tm_course_4"), 0);
+    tm_next: any(prop("tm_next", "tm_course_4"), 0);
+}
+way[JOSM_search("child (type=route role:course child type=event)")][is_prop_set("tm_route_colour", "tm_course_5")][JOSM_search(concat("child (type=route role:course colour=\"", replace(replace(prop("tm_route_colour", "tm_course_5"), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)"))]::tm_course_5 {
+    z-index: -5.5;
+    width: eval(11 + 8 * prop("tm_rank"));
+    color: #9E9E9E;
+    opacity: 0.85;
+    linecap: none;
+    tm_next: eval(prop("tm_rank") + 1);
+}
+way[JOSM_search("child (type=route role:course child type=event)")][is_prop_set("tm_route_colour", "tm_course_5")][JOSM_search(concat("child (type=route role:course colour=\"", replace(replace(prop("tm_route_colour", "tm_course_5"), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)"))][regexp_test("^(?i)(#([0-9a-f]{3}|[0-9a-f]{6})|aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)$", prop("tm_route_colour", "tm_course_5"))]::tm_course_5 {
+    color: eval(cond(lower(prop("tm_route_colour")) == "rebeccapurple", "#663399", lower(prop("tm_route_colour"))));
+}
+
+/* A course with no colour= is the outermost band, in gray. */
+way[JOSM_search("child (type=route role:course -colour=* child type=event)")]::tm_course_plain {
+    z-index: -5.9;
+    width: eval(11 + 8 * any(prop("tm_next", "tm_course_5"), 0));
+    color: #9E9E9E;
+    opacity: 0.85;
+    linecap: none;
+}
+
+/* The names of the event routes a way is in, of the names of all its relations. */
+way[JOSM_search("child (type=route (role:course or role:no_preride) child type=event)")][setting("show_route_names")]::tm_route_names {
+    tm_names: "";
+    tm_names: eval(cond(JOSM_search(concat("child (type=route (role:course or role:no_preride) name=\"", replace(replace(any(get(parent_tags("name"), 0), ""), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)")), cond(prop("tm_names") == "", get(parent_tags("name"), 0), concat(prop("tm_names"), " + ", get(parent_tags("name"), 0))), prop("tm_names")));
+    tm_names: eval(cond(JOSM_search(concat("child (type=route (role:course or role:no_preride) name=\"", replace(replace(any(get(parent_tags("name"), 1), ""), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)")), cond(prop("tm_names") == "", get(parent_tags("name"), 1), concat(prop("tm_names"), " + ", get(parent_tags("name"), 1))), prop("tm_names")));
+    tm_names: eval(cond(JOSM_search(concat("child (type=route (role:course or role:no_preride) name=\"", replace(replace(any(get(parent_tags("name"), 2), ""), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)")), cond(prop("tm_names") == "", get(parent_tags("name"), 2), concat(prop("tm_names"), " + ", get(parent_tags("name"), 2))), prop("tm_names")));
+    tm_names: eval(cond(JOSM_search(concat("child (type=route (role:course or role:no_preride) name=\"", replace(replace(any(get(parent_tags("name"), 3), ""), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)")), cond(prop("tm_names") == "", get(parent_tags("name"), 3), concat(prop("tm_names"), " + ", get(parent_tags("name"), 3))), prop("tm_names")));
+    tm_names: eval(cond(JOSM_search(concat("child (type=route (role:course or role:no_preride) name=\"", replace(replace(any(get(parent_tags("name"), 4), ""), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)")), cond(prop("tm_names") == "", get(parent_tags("name"), 4), concat(prop("tm_names"), " + ", get(parent_tags("name"), 4))), prop("tm_names")));
+    tm_names: eval(cond(JOSM_search(concat("child (type=route (role:course or role:no_preride) name=\"", replace(replace(any(get(parent_tags("name"), 5), ""), "\\", "\\\\"), "\"", "\\\""), "\" child type=event)")), cond(prop("tm_names") == "", get(parent_tags("name"), 5), concat(prop("tm_names"), " + ", get(parent_tags("name"), 5))), prop("tm_names")));
+}
+
+/* The label is drawn only where the way is long enough for it: JOSM draws a
+   label that is longer than its way in a corner of the map. A way is at
+   least as many pixels long as these rules work out. */
+way|z15[setting("show_route_names")][JOSM_search("child (type=route (role:course or role:no_preride) child type=event)")]::tm_route_names { text: eval(cond(waylength() * 0.209323 >= length(prop("tm_names")) * 6 + 12, prop("tm_names"), "")); }
+way|z16[setting("show_route_names")][JOSM_search("child (type=route (role:course or role:no_preride) child type=event)")]::tm_route_names { text: eval(cond(waylength() * 0.418645 >= length(prop("tm_names")) * 6 + 12, prop("tm_names"), "")); }
+way|z17[setting("show_route_names")][JOSM_search("child (type=route (role:course or role:no_preride) child type=event)")]::tm_route_names { text: eval(cond(waylength() * 0.837291 >= length(prop("tm_names")) * 6 + 12, prop("tm_names"), "")); }
+way|z18[setting("show_route_names")][JOSM_search("child (type=route (role:course or role:no_preride) child type=event)")]::tm_route_names { text: eval(cond(waylength() * 1.674581 >= length(prop("tm_names")) * 6 + 12, prop("tm_names"), "")); }
+way|z19[setting("show_route_names")][JOSM_search("child (type=route (role:course or role:no_preride) child type=event)")]::tm_route_names { text: eval(cond(waylength() * 3.349162 >= length(prop("tm_names")) * 6 + 12, prop("tm_names"), "")); }
+way|z20[setting("show_route_names")][JOSM_search("child (type=route (role:course or role:no_preride) child type=event)")]::tm_route_names { text: eval(cond(waylength() * 6.698324 >= length(prop("tm_names")) * 6 + 12, prop("tm_names"), "")); }
+way|z21[setting("show_route_names")][JOSM_search("child (type=route (role:course or role:no_preride) child type=event)")]::tm_route_names { text: eval(cond(waylength() * 13.396649 >= length(prop("tm_names")) * 6 + 12, prop("tm_names"), "")); }
+way|z22[setting("show_route_names")][JOSM_search("child (type=route (role:course or role:no_preride) child type=event)")]::tm_route_names { text: eval(cond(waylength() * 26.793298 >= length(prop("tm_names")) * 6 + 12, prop("tm_names"), "")); }
+way|z23-[setting("show_route_names")][JOSM_search("child (type=route (role:course or role:no_preride) child type=event)")]::tm_route_names { text: eval(cond(waylength() * 53.586595 >= length(prop("tm_names")) * 6 + 12, prop("tm_names"), "")); }
+/* END GENERATED: courses */
+
+/* How a route label is drawn. */
+way[setting("show_route_names")]::tm_route_names {
+    z-index: 6;
+    text-position: line;
+    text-offset: -14;
+    font-size: 10;
+    font-weight: bold;
+    text-color: #F0F0F0;
+    text-halo-color: #000000;
+    text-halo-radius: 2;
+}
+
+way[setting("show_route_names")][!setting("dark_background")]::tm_route_names {
+    text-color: #1E1E1E;
+    text-halo-color: #FFFFFF;
+}
+
 /* ------------------------------------------------------------------ */
 /* Race day only: the black and yellow dash. Its colour= is not used.  */
 /* ------------------------------------------------------------------ */
 
 relation[type=route][JOSM_search("child type=event role:no_preride")] > way::tm_no_preride {
     z-index: -4;
-    width: 6;
+    width: 5;
     color: black;
     dashes: 12, 6;
     dashes-background-color: #FFD400;

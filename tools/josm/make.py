@@ -227,7 +227,6 @@ def style_colours():
     known = set(CSS_COLORS) - by_hand
     pale = {name for name, value in CSS_COLORS.items() if ink_for(value) == "dark"}
     member = "relation[type=event] > *"
-    course = 'relation[type=route]{}[JOSM_search("child type=event role:course")] > way::tm_course'
     rules = [
         "/* A colour= the map would use: a 3 or 6 digit hex colour, or a CSS colour name. */",
         f'{member}[colour=~/^{HEX}$/] {{ tm_colour: tag("colour"); }}',
@@ -235,16 +234,6 @@ def style_colours():
     ]
     rules += [
         f'{member}[colour=~{_names_regex([name])}] {{ tm_colour: "{CSS_COLORS[name]}"; }}' for name in sorted(by_hand)
-    ]
-    rules += [
-        "",
-        "/* The same for a course, whose colour= is on its route relation. */",
-        course.format(f"[colour=~/^{HEX}$/]") + ' { color: parent_tag("colour"); }',
-        course.format(f"[colour=~{_names_regex(known)}]") + ' { color: lower(parent_tag("colour")); }',
-    ]
-    rules += [
-        course.format(f"[colour=~{_names_regex([name])}]") + f" {{ color: {CSS_COLORS[name]}; }}"
-        for name in sorted(by_hand)
     ]
     channels = "\n".join(
         f'    tm_{c}: {fn}(html2color(tag("colour")));' for c, fn in (("r", "red"), ("g", "green"), ("b", "blue"))
@@ -265,6 +254,107 @@ def style_colours():
         f'{POINT}[is_prop_set("tm_r")] {{\n    tm_luminance: eval({linear});\n}}',
         f'{POINT}[is_prop_set("tm_luminance")][prop("tm_luminance") > {DARK_ABOVE:.4f}] {{ tm_ink: "dark"; }}',
     ]
+    return "\n".join(rules)
+
+
+# How many of a way's routes the style looks at: the colours of its courses,
+# and the names of its event routes. JOSM gives a way the colour= values (and
+# the name= values) of all the relations it is in, as one sorted list each, so
+# the park's own routes take up places in it too.
+ROUTE_SLOTS = 6
+BAND = 11  # px: the band of a way's first course
+RING = 8  # px: what each further course adds to the width (half on each side)
+NO_COLOUR = "#9E9E9E"
+LABEL_SIZE = 10  # px
+LABEL_GLYPH = 6  # px: room allowed for each character of a route label
+# Web Mercator metres to a pixel at zoom 0. A way is at least this many pixels
+# long at zoom z: its length in metres, times 2 to the z, divided by this.
+ZOOM_0 = 156543.03
+LABEL_ZOOMS = range(15, 24)
+
+
+def style_courses():
+    """The band of each course a way is in, and the names of its event routes.
+
+    MapCSS matches a way to one parent relation only, so a way in two courses
+    cannot be styled once for each. Instead the way asks for the colour= of
+    every relation it is in, and a search then says which of those belong to
+    one of the event's courses. Each such colour takes the next band out."""
+    in_course = 'way[JOSM_search("child (type=route role:course child type=event)")]'
+    in_route = 'way[JOSM_search("child (type=route (role:course or role:no_preride) child type=event)")]'
+    usable = "^(?i)(#([0-9a-f]{3}|[0-9a-f]{6})|" + "|".join(sorted(CSS_COLORS)) + ")$"
+    by_hand = "rebeccapurple"  # JOSM knows every CSS name but this one
+
+    def search(key, value, roles):
+        # The value goes into a search inside double quotes.
+        quoted = f'replace(replace({value}, "\\\\", "\\\\\\\\"), "\\"", "\\\\\\"")'
+        return f'JOSM_search(concat("child (type=route {roles} {key}=\\"", {quoted}, "\\" child type=event)"))'
+
+    rules = []
+    for slot in range(ROUTE_SLOTS):
+        layer = f"tm_course_{slot}"
+        before = f'any(prop("tm_next", "tm_course_{slot - 1}"), 0)' if slot else "0"
+        colour = f'prop("tm_route_colour", "{layer}")'
+        is_course = f'{in_course}[is_prop_set("tm_route_colour", "{layer}")][{search("colour", colour, "role:course")}]'
+        rules += [
+            f"/* The colour= in place {slot + 1} of the way's relations. */",
+            f"{in_course}::{layer} {{\n"
+            f'    tm_route_colour: get(parent_tags("colour"), {slot});\n'
+            f"    tm_rank: {before};\n"
+            f"    tm_next: {before};\n"
+            "}",
+            f"{is_course}::{layer} {{\n"
+            f"    z-index: {-5 - slot / 10:.1f};\n"
+            f'    width: eval({BAND} + {RING} * prop("tm_rank"));\n'
+            f"    color: {NO_COLOUR};\n"
+            "    opacity: 0.85;\n"
+            "    linecap: none;\n"
+            '    tm_next: eval(prop("tm_rank") + 1);\n'
+            "}",
+            f'{is_course}[regexp_test("{usable}", {colour})]::{layer} {{\n'
+            f'    color: eval(cond(lower(prop("tm_route_colour")) == "{by_hand}", "{CSS_COLORS[by_hand]}", '
+            'lower(prop("tm_route_colour"))));\n'
+            "}",
+            "",
+        ]
+    last = f'any(prop("tm_next", "tm_course_{ROUTE_SLOTS - 1}"), 0)'
+    rules += [
+        "/* A course with no colour= is the outermost band, in gray. */",
+        'way[JOSM_search("child (type=route role:course -colour=* child type=event)")]::tm_course_plain {\n'
+        "    z-index: -5.9;\n"
+        f"    width: eval({BAND} + {RING} * {last});\n"
+        f"    color: {NO_COLOUR};\n"
+        "    opacity: 0.85;\n"
+        "    linecap: none;\n"
+        "}",
+        "",
+        "/* The names of the event routes a way is in, of the names of all its relations. */",
+    ]
+    names = ['    tm_names: "";']
+    for slot in range(ROUTE_SLOTS):
+        name = f'get(parent_tags("name"), {slot})'
+        is_ours = search("name", f'any({name}, "")', "(role:course or role:no_preride)")
+        names.append(
+            f'    tm_names: eval(cond({is_ours}, cond(prop("tm_names") == "", {name}, '
+            f'concat(prop("tm_names"), " + ", {name})), prop("tm_names")));'
+        )
+    rules += [
+        f'{in_route}[setting("show_route_names")]::tm_route_names {{\n' + "\n".join(names) + "\n}",
+        "",
+        "/* The label is drawn only where the way is long enough for it: JOSM draws a",
+        "   label that is longer than its way in a corner of the map. A way is at",
+        "   least as many pixels long as these rules work out. */",
+    ]
+    for zoom in LABEL_ZOOMS:
+        last_zoom = zoom == LABEL_ZOOMS[-1]
+        selector = f"way|z{zoom}{'-' if last_zoom else ''}"
+        fits = (
+            f'waylength() * {2**zoom / ZOOM_0:.6f} >= length(prop("tm_names")) * {LABEL_GLYPH} + {2 * LABEL_GLYPH}'
+        )
+        rules.append(
+            f'{selector}[setting("show_route_names")][{in_route[4:-1]}]::tm_route_names {{ '
+            f'text: eval(cond({fits}, prop("tm_names"), "")); }}'
+        )
     return "\n".join(rules)
 
 
@@ -324,9 +414,15 @@ def text_files():
         ),
         PRESET: _fill(preset, "kinds", preset_kinds(), "<!--", "-->"),
         STYLE: _fill(
-            _fill(style, "kinds", style_kinds(), "/*", "*/"),
-            "colours",
-            style_colours(),
+            _fill(
+                _fill(style, "kinds", style_kinds(), "/*", "*/"),
+                "colours",
+                style_colours(),
+                "/*",
+                "*/",
+            ),
+            "courses",
+            style_courses(),
             "/*",
             "*/",
         ),

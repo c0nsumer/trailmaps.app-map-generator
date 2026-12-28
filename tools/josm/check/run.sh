@@ -65,5 +65,5 @@ docker run --rm --user "$(id -u):$(id -g)" \
             echo "rendered dist/$2"
         }
         render /example/example-event.osm check-example.png 17 -83.0925,43.6036,-83.0815,43.6108
-        render /josm-files/check/mistakes.osm check-mistakes.png 19 -83.0902,43.6042,-83.0850,43.6060
+        render /josm-files/check/mistakes.osm check-mistakes.png 19 -83.0902,43.6039,-83.0850,43.6060
     '

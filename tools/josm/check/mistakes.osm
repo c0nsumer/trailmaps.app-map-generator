@@ -41,13 +41,13 @@
   <!-- Trails, zones, and lines -->
   <node id='-30' lat='43.605040' lon='-83.089900' />
   <node id='-31' lat='43.605040' lon='-83.089250' />
-  <way id='-101'><nd ref='-30' /><nd ref='-31' /><tag k='highway' v='path' /><tag k='name' v='Course trail' /></way>
+  <way id='-101'><nd ref='-30' /><nd ref='-31' /><tag k='highway' v='path' /><tag k='name' v='Course trail' /><tag k='check:bands' v='#7A1F5C' /><tag k='check:label' v='Course' /></way>
   <node id='-32' lat='43.605040' lon='-83.089120' />
   <node id='-33' lat='43.605040' lon='-83.088470' />
-  <way id='-102'><nd ref='-32' /><nd ref='-33' /><tag k='highway' v='path' /><tag k='name' v='Race day only trail' /></way>
+  <way id='-102'><nd ref='-32' /><nd ref='-33' /><tag k='highway' v='path' /><tag k='name' v='Race day only trail' /><tag k='check:bands' v='' /><tag k='check:label' v='Race Day Only' /></way>
   <node id='-34' lat='43.605040' lon='-83.088340' />
   <node id='-35' lat='43.605040' lon='-83.087820' />
-  <way id='-103'><nd ref='-34' /><nd ref='-35' /><tag k='highway' v='path' /><tag k='name' v='Course with a bad colour' /></way>
+  <way id='-103'><nd ref='-34' /><nd ref='-35' /><tag k='highway' v='path' /><tag k='name' v='Course with a bad colour' /><tag k='check:bands' v='#9E9E9E' /><tag k='check:label' v='Bad colour course' /></way>
   <node id='-36' lat='43.604920' lon='-83.089900' />
   <node id='-37' lat='43.604920' lon='-83.089510' />
   <node id='-38' lat='43.604810' lon='-83.089510' />
@@ -104,14 +104,41 @@
   <relation id='-204'><member type='way' ref='-190' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Course with a group' /><tag k='colour' v='navy' /><tag k='group' v='Infield' /><tag k='check:flag' v='yes' /></relation>
   <relation id='-205'><member type='way' ref='-190' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Race day only with a colour' /><tag k='colour' v='red' /><tag k='check:flag' v='yes' /></relation>
   <relation id='-301'><member type='relation' ref='-201' role='course' /><tag k='type' v='event' /><tag k='check:flag' v='yes' /></relation>
+  <!-- Ways in more than one route: check:bands is the colour of each band, from
+       the middle out, and check:label is the route label along the way -->
+  <node id='-910' lat='43.604050' lon='-83.089900' />
+  <node id='-911' lat='43.604050' lon='-83.089280' />
+  <way id='-191'><nd ref='-910' /><nd ref='-911' /><tag k='highway' v='path' /><tag k='name' v='In two courses' /><tag k='check:bands' v='#7A1F5C,#FFA500' /><tag k='check:label' v='Course + Second course' /></way>
+  <node id='-912' lat='43.604050' lon='-83.089120' />
+  <node id='-913' lat='43.604050' lon='-83.088500' />
+  <way id='-192'><nd ref='-912' /><nd ref='-913' /><tag k='highway' v='path' /><tag k='name' v='In three courses' /><tag k='check:bands' v='#7A1F5C,#FFA500,#9E9E9E' /><tag k='check:label' v='Course + Plain course + Second course' /></way>
+  <node id='-914' lat='43.604050' lon='-83.088340' />
+  <node id='-915' lat='43.604050' lon='-83.087720' />
+  <way id='-193'><nd ref='-914' /><nd ref='-915' /><tag k='highway' v='path' /><tag k='name' v='In a course and a park route' /><tag k='check:bands' v='#FFA500' /><tag k='check:label' v='Second course' /></way>
+  <node id='-916' lat='43.604050' lon='-83.087560' />
+  <node id='-917' lat='43.604050' lon='-83.086940' />
+  <way id='-194'><nd ref='-916' /><nd ref='-917' /><tag k='highway' v='path' /><tag k='name' v='In a park route only' /><tag k='check:bands' v='' /><tag k='check:label' v='' /></way>
+  <node id='-918' lat='43.604050' lon='-83.086780' />
+  <node id='-919' lat='43.604050' lon='-83.086160' />
+  <way id='-195'><nd ref='-918' /><nd ref='-919' /><tag k='highway' v='path' /><tag k='name' v='In a course and race day only' /><tag k='check:bands' v='#FFA500' /><tag k='check:label' v='Race Day Only + Second course' /></way>
+  <node id='-920' lat='43.604050' lon='-83.086000' />
+  <node id='-921' lat='43.604050' lon='-83.085380' />
+  <way id='-196'><nd ref='-920' /><nd ref='-921' /><tag k='highway' v='path' /><tag k='name' v='In a course with a quoted name' /><tag k='check:bands' v='#0000FF' /><tag k='check:label' v='The &quot;A&quot; line \ B' /></way>
+  <relation id='-206'><member type='way' ref='-191' role='' /><member type='way' ref='-192' role='' /><member type='way' ref='-193' role='' /><member type='way' ref='-195' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Second course' /><tag k='colour' v='Orange' /></relation>
+  <relation id='-207'><member type='way' ref='-192' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Plain course' /></relation>
+  <relation id='-208'><member type='way' ref='-193' role='' /><member type='way' ref='-194' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Park loop' /><tag k='colour' v='green' /></relation>
+  <relation id='-209'><member type='way' ref='-196' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='The &quot;A&quot; line \ B' /><tag k='colour' v='blue' /></relation>
   <!-- The routes and the event -->
-  <relation id='-201'><member type='way' ref='-101' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Course' /><tag k='colour' v='#7A1F5C' /><tag k='oneway' v='yes' /></relation>
-  <relation id='-202'><member type='way' ref='-102' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Race Day Only' /></relation>
+  <relation id='-201'><member type='way' ref='-192' role='' /><member type='way' ref='-191' role='' /><member type='way' ref='-101' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Course' /><tag k='colour' v='#7A1F5C' /><tag k='oneway' v='yes' /></relation>
+  <relation id='-202'><member type='way' ref='-195' role='' /><member type='way' ref='-102' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Race Day Only' /></relation>
   <relation id='-203'><member type='way' ref='-103' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Bad colour course' /><tag k='check:flag' v='yes' /><tag k='colour' v='wibble' /></relation>
   <relation id='-300'>
     <member type='relation' ref='-201' role='course' />
     <member type='relation' ref='-202' role='no_preride' />
     <member type='relation' ref='-203' role='course' />
+    <member type='relation' ref='-206' role='course' />
+    <member type='relation' ref='-207' role='course' />
+    <member type='relation' ref='-209' role='course' />
     <member type='node' ref='-1' role='point' />
     <member type='node' ref='-2' role='point' />
     <member type='node' ref='-3' role='point' />
