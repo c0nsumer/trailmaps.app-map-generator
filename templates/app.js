@@ -16470,6 +16470,7 @@ function rebuildBasemapLayers() {
         registerDifficultyIcons();
     }
     registerLabelBlockImage();
+    if (map.getSource(TAPE_SOURCE)) registerTapeImage();
     // After style rebuild (including scheme-driven flavor swap),
     // re-apply the paint tokens so labels and arrows match
     // the current scheme. setStyle preserves overlay layers but

@@ -575,10 +575,11 @@ unless a directed featured route rides it in reverse. If all the directed featur
 routes on it ride it in one and the same direction, its arrows show that direction.
 If they disagree, or one of them rides it both ways, it keeps its own arrows. The
 tap popup says "One-way" either way. Selecting a route shows its direction on its
-own lane. On a directed route's out-and-back stretch, the arrows alternate both ways. A selected route with
-no direction of its own (eg: a `no_preride` route) shows arrows only on its
-one-way trails. They point the same way as with nothing selected, so they show
-the race direction where the courses ride the trail in reverse.
+own lane. On a directed route's out-and-back stretch, the arrows alternate both
+ways. A selected route with no direction of its own (eg: a `no_preride` route)
+shows arrows only on its one-way trails and its taped stretches. They point the
+same way as with nothing selected, so they show the race direction where the
+courses ride the trail in reverse.
 
 A `no_preride` route has no line on a taped stretch, so it has no say in the
 arrows there. They follow the courses, also while the `no_preride` route is
