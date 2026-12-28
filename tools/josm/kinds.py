@@ -4,6 +4,8 @@ the icons are made from. Run make.py after changing it.
 The order and the names are the map generator's (EVENT_KINDS in
 scripts/validate_config.py, and the kind table in templates/app.js). The glyphs
 are Material Design Icons (Pictogrammers, Apache 2.0), from @mdi/svg 7.4.47.
+The split and merge paths are 1.25 times the size of the originals about the
+center (12, 12), as in app.js: a 2-unit line was lost beside the filled glyphs.
 
 This file holds plain literals only, so it can be read without running it.
 """
@@ -37,8 +39,8 @@ KINDS = {
     ),
     "medical": (
         "Medical",
-        "hospital",
-        "M18 14H14V18H10V14H6V10H10V6H14V10H18",
+        "plus-thick",
+        "M20 14H14V20H10V14H4V10H10V4H14V10H20V14Z",
     ),
     "parking": (
         "Parking",
@@ -62,8 +64,8 @@ KINDS = {
     ),
     "info": (
         "Info",
-        "information",
-        "M13,9H11V7H13M13,17H11V11H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z",
+        "information-outline",
+        "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z",
     ),
     "lap": (
         "Lap",
@@ -78,12 +80,12 @@ KINDS = {
     "split": (
         "Course Split",
         "call-split",
-        "M14,4L16.29,6.29L13.41,9.17L14.83,10.59L17.71,7.71L20,10V4M10,4H4V10L6.29,7.71L11,12.41V20H13V11.59L7.71,6.29",
+        "M14.5,2L17.36,4.86L13.76,8.46L15.54,10.24L19.14,6.64L22,9.5V2M9.5,2H2V9.5L4.86,6.64L10.75,12.51V22H13.25V11.49L6.64,4.86",
     ),
     "merge": (
         "Course Merge",
         "call-merge",
-        "M17,20.41L18.41,19L15,15.59L13.59,17M7.5,8H11V13.59L5.59,19L7,20.41L13,14.41V8H16.5L12,3.5",
+        "M18.25,22.51L20.01,20.75L15.75,16.49L13.99,18.25M6.38,7H10.75V13.99L3.99,20.75L5.75,22.51L13.25,15.01V7H17.62L12,1.38",
     ),
 }
 

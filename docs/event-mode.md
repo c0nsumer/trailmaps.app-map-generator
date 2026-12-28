@@ -246,20 +246,21 @@ kind's glyph, from [Material Design Icons](https://pictogrammers.com/library/mdi
 | `aid` | event marker | icon chip | "Aid Station" | `food-apple` |
 | `water` | event marker | icon chip | "Water" | `water` |
 | `toilet` | event marker | icon chip | "Toilets" | `human-male-female` |
-| `medical` | event marker | icon chip | "Medical" | `hospital` |
+| `medical` | event marker | icon chip | "Medical" | `plus-thick` |
 | `parking` | event marker | icon chip | "Parking" | `parking` |
 | `location` | event marker | name label | "Location" | `map-marker` |
 | `token` | course marker | icon chip | "Token" | `ticket` |
 | `food` | event marker | icon chip | "Food" | `food` |
-| `info` | event marker | icon chip | "Info" | `information` |
+| `info` | event marker | icon chip | "Info" | `information-outline` |
 | `lap` | course marker | icon chip | "Lap" | `repeat-variant` |
 | `neutral_support` | event marker | icon chip | "Neutral Support" | `tools` |
 | `split` | course marker | icon chip | "Course Split" | `call-split` |
 | `merge` | course marker | icon chip | "Course Merge" | `call-merge` |
 
-A point with an unknown kind, or no kind, gets `flag`. `water` and `toilet` share
-their glyphs with the map's drinking water and toilet markers. A `location` has
-no chip on the map, so its glyph shows only in Search.
+A point with an unknown kind, or no kind, gets `flag`. `split` and `merge` are
+drawn 1.25 times the icon's own size, as their thin lines were hard to see.
+`water` and `toilet` share their glyphs with the map's drinking water and toilet
+markers. A `location` has no chip on the map, so its glyph shows only in Search.
 
 `lap` marks where a course splits between another lap and the finish.
 

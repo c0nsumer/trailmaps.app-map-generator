@@ -12744,8 +12744,8 @@ const EVENT_KINDS = {
     aid: { course: false, label: "Aid Station", path: "M20,10C22,13 17,22 15,22C13,22 13,21 12,21C11,21 11,22 9,22C7,22 2,13 4,10C6,7 9,7 11,8V5C5.38,8.07 4.11,3.78 4.11,3.78C4.11,3.78 6.77,0.19 11,5V3H13V8C15,7 18,7 20,10Z" },
     water: { course: false, label: "Water", path: POI_GLYPHS[POI.DRINKING_WATER].path },
     toilet: { course: false, label: "Toilets", path: POI_GLYPHS[POI.TOILET].path },
-    // mdi:hospital
-    medical: { course: false, label: "Medical", path: "M18 14H14V18H10V14H6V10H10V6H14V10H18" },
+    // mdi:plus-thick
+    medical: { course: false, label: "Medical", path: "M20 14H14V20H10V14H4V10H10V4H14V10H20V14Z" },
     // mdi:parking
     parking: { course: false, label: "Parking", path: "M13.2,11H10V7H13.2A2,2 0 0,1 15.2,9A2,2 0 0,1 13.2,11M13,3H6V21H10V15H13A6,6 0 0,0 19,9C19,5.68 16.31,3 13,3Z" },
     // mdi:map-marker
@@ -12754,16 +12754,18 @@ const EVENT_KINDS = {
     token: { course: true, label: "Token", path: "M15.58,16.8L12,14.5L8.42,16.8L9.5,12.68L6.21,10L10.46,9.74L12,5.8L13.54,9.74L17.79,10L14.5,12.68M20,12C20,10.89 20.9,10 22,10V6C22,4.89 21.1,4 20,4H4A2,2 0 0,0 2,6V10C3.11,10 4,10.9 4,12A2,2 0 0,1 2,14V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V14A2,2 0 0,1 20,12Z" },
     // mdi:food
     food: { course: false, label: "Food", path: "M18.06 23H19.72C20.56 23 21.25 22.35 21.35 21.53L23 5.05H18V1H16.03V5.05H11.06L11.36 7.39C13.07 7.86 14.67 8.71 15.63 9.65C17.07 11.07 18.06 12.54 18.06 14.94V23M1 22V21H16.03V22C16.03 22.54 15.58 23 15 23H2C1.45 23 1 22.54 1 22M16.03 15C16.03 7 1 7 1 15H16.03M1 17H16V19H1V17Z" },
-    // mdi:information
-    info: { course: false, label: "Info", path: "M13,9H11V7H13M13,17H11V11H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z" },
+    // mdi:information-outline
+    info: { course: false, label: "Info", path: "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z" },
     // mdi:repeat-variant
     lap: { course: true, label: "Lap", path: "M6,5.75L10.25,10H7V16H13.5L15.5,18H7A2,2 0 0,1 5,16V10H1.75L6,5.75M18,18.25L13.75,14H17V8H10.5L8.5,6H17A2,2 0 0,1 19,8V14H22.25L18,18.25Z" },
     // mdi:tools
     neutral_support: { course: false, label: "Neutral Support", path: "M21.71 20.29L20.29 21.71A1 1 0 0 1 18.88 21.71L7 9.85A3.81 3.81 0 0 1 6 10A4 4 0 0 1 2.22 4.7L4.76 7.24L5.29 6.71L6.71 5.29L7.24 4.76L4.7 2.22A4 4 0 0 1 10 6A3.81 3.81 0 0 1 9.85 7L21.71 18.88A1 1 0 0 1 21.71 20.29M2.29 18.88A1 1 0 0 0 2.29 20.29L3.71 21.71A1 1 0 0 0 5.12 21.71L10.59 16.25L7.76 13.42M20 2L16 4V6L13.83 8.17L15.83 10.17L18 8H20L22 4Z" },
+    // split and merge are drawn 1.25 times their size about the center:
+    // a 2-unit line was lost beside the filled glyphs.
     // mdi:call-split
-    split: { course: true, label: "Course Split", path: "M14,4L16.29,6.29L13.41,9.17L14.83,10.59L17.71,7.71L20,10V4M10,4H4V10L6.29,7.71L11,12.41V20H13V11.59L7.71,6.29" },
+    split: { course: true, label: "Course Split", path: "M14.5,2L17.36,4.86L13.76,8.46L15.54,10.24L19.14,6.64L22,9.5V2M9.5,2H2V9.5L4.86,6.64L10.75,12.51V22H13.25V11.49L6.64,4.86" },
     // mdi:call-merge
-    merge: { course: true, label: "Course Merge", path: "M17,20.41L18.41,19L15,15.59L13.59,17M7.5,8H11V13.59L5.59,19L7,20.41L13,14.41V8H16.5L12,3.5" },
+    merge: { course: true, label: "Course Merge", path: "M18.25,22.51L20.01,20.75L15.75,16.49L13.99,18.25M6.38,7H10.75V13.99L3.99,20.75L5.75,22.51L13.25,15.01V7H17.62L12,1.38" },
 };
 
 // The kind's entry, or null. Own keys only: a kind is text from a file,

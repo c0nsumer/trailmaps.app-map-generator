@@ -605,7 +605,8 @@ def test_every_runtime_kind_has_a_family():
 
 
 @pytest.mark.parametrize(("kind", "label", "icon"), [
-    ("medical", "Medical", "hospital"),
+    ("medical", "Medical", "plus-thick"),
+    ("info", "Info", "information-outline"),
     ("token", "Token", "ticket"),
     ("lap", "Lap", "repeat-variant"),
     ("neutral_support", "Neutral Support", "tools"),
