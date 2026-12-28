@@ -350,8 +350,9 @@ def test_search_rows_and_the_chip_show_the_kind(seen):
     assert glyphs["ALPHA"] is None
     assert glyphs["Toilets"] == kinds["toilet"]
     assert glyphs["Mystery"] == FLAG
-    # The row for a whole group stands for no one kind.
-    assert glyphs["Infield"] == glyphs["On Course"] == FLAG
+    # The row for a whole group wears the group's glyph, as in Options.
+    assert glyphs["Infield"] == seen["groupGlyphs"]["infield"]
+    assert glyphs["On Course"] == seen["groupGlyphs"]["course"]
     assert seen["chipGlyph"] == kinds["medical"]
 
 
@@ -626,22 +627,19 @@ def test_group_rows_lead_the_places_section(seen):
         "toggle-event-group-infield", "toggle-event-group-course", "toggle-markers"]
 
 
-def test_a_group_row_wears_its_points_marker(seen):
-    s, flag = seen["groupSwatches"], seen["flagGlyph"]
+def test_a_group_row_wears_the_groups_own_glyph(seen):
+    s, glyphs = seen["groupSwatches"], seen["groupGlyphs"]
     event_color = "rgb(179, 38, 30)"
-    assert all(swatch["first"] and not swatch["slash"]
-               for rows in s.values() for swatch in rows.values())
-
-    def look(case, row):
-        return s[case][row]["glyph"], s[case][row]["fill"]
-
-    # Several kinds and colors.
-    assert look("mixed", "Infield") == look("mixed", "On Course") == (flag, event_color)
-    # One kind, two colors. A post is a label on the map, so its swatch is
-    # the label's sheet color with the pin in it.
-    assert look("posts", "On Course") == (seen["kinds"]["post"], "rgb(252, 249, 240)")
-    assert look("aid", "On Course") == (seen["kinds"]["aid"], "rgb(46, 111, 217)")
-    assert look("aid", "Infield") == (flag, event_color)  # zones and a line alone
+    assert glyphs["infield"] != glyphs["course"]
+    assert glyphs["infield"] not in seen["kinds"].values()
+    assert glyphs["course"] not in seen["kinds"].values()
+    # Whatever the group holds (several kinds, posts alone, points of one
+    # color, zones and a line alone), its row is the same.
+    for rows in s.values():
+        for name, swatch in rows.items():
+            assert swatch["first"] and not swatch["slash"]
+            group = "infield" if name == "Infield" else "course"
+            assert (swatch["glyph"], swatch["fill"]) == (glyphs[group], event_color)
 
 
 def test_an_off_groups_swatch_is_dimmed(seen):

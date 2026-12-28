@@ -378,9 +378,9 @@ shown.
 
 Each group gets one row in Options, at the top of Places: "Infield", then "On
 Course". A row appears only if the map has a point, zone, or line in that group.
-The row's swatch is the marker the group's points share. If the points differ in
-kind, the swatch shows the event flag. If they differ in color, it takes the
-event color. A group with only zones or lines gets the flag in the event color.
+Each row's swatch is the group's own glyph in the event color: `account-group` for
+Infield and `ray-vertex` for On Course. The group's row in Search wears the same
+swatch.
 
 Turning a group off hides its points, zones, and lines. Both groups are on at a
 first visit. The rider's own choices are saved per map. Groups don't go in

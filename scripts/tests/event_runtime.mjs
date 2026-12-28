@@ -741,7 +741,7 @@ scenario("groups: swatches", async () => {
     const { context, page } = await open({ groups: {}, ...options });
     const { rows, swatches } = await groupState(page);
     r.groupSwatches[key] = Object.fromEntries(rows.map((name, i) => [name, swatches[i]]));
-    r.flagGlyph = await page.evaluate(() => POI_GLYPHS[POI.EVENT].path);
+    r.groupGlyphs = await page.evaluate(() => EVENT_GROUP_GLYPHS);
     await context.close();
   }
   return r;

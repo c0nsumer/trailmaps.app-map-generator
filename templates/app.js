@@ -3912,6 +3912,17 @@ const POI_TYPE_META_LABEL = Object.freeze(_poiTypeColumn("metaLabel"));
 // post may have nothing standing at it. The values are
 // validate_config.EVENT_GROUPS.
 const EVENT_GROUP_NAMES = { infield: "Infield", course: "On Course" };
+// A group's own glyph, for its Options row and its Search category row. A
+// group holds several kinds, so no kind's glyph can stand for it, and the
+// flag would make the two rows look the same. Infield is where people
+// gather (mdi:account-group); On Course is a place along a line
+// (mdi:ray-vertex).
+const EVENT_GROUP_GLYPHS = {
+    infield: "M12,5.5A3.5,3.5 0 0,1 15.5,9A3.5,3.5 0 0,1 12,12.5A3.5,3.5 0 0,1 8.5,9A3.5,3.5 0 0,1 12,5.5M5,8C5.56,8 6.08,8.15 6.53,8.42C6.38,9.85 6.8,11.27 7.66,12.38C7.16,13.34 6.16,14 5,14A3,3 0 0,1 2,11A3,3 0 0,1 5,8M19,8A3,3 0 0,1 22,11A3,3 0 0,1 19,14C17.84,14 16.84,13.34 16.34,12.38C17.2,11.27 17.62,9.85 17.47,8.42C17.92,8.15 18.44,8 19,8M5.5,18.25C5.5,16.18 8.41,14.5 12,14.5C15.59,14.5 18.5,16.18 18.5,18.25V20H5.5V18.25M0,20V18.5C0,17.11 1.89,15.94 4.45,15.6C3.86,16.28 3.5,17.22 3.5,18.25V20H0M24,20H20.5V18.25C20.5,17.22 20.14,16.28 19.55,15.6C22.11,15.94 24,17.11 24,18.5V20Z",
+    course: "M2,11H9.17C9.58,9.83 10.69,9 12,9C13.31,9 14.42,9.83 14.83,11H22V13H14.83C14.42,14.17 13.31,15 12,15C10.69,15 9.58,14.17 9.17,13H2V11Z",
+};
+// What poiSwatchContent() takes in place of a kind to draw a group's glyph.
+const eventGroupSwatchKind = (group) => `group:${group}`;
 // The Search category of the event points in neither group.
 const EVENT_CATEGORY = `${POI.EVENT}:event`;
 let userLocation = null; // [lng, lat] from geolocate control
@@ -10733,7 +10744,7 @@ function highlightPoiGroup(group) {
     // multiplied by 4". The count IS the aggregate signal, no need
     // to also flag the row as "All".
     const label = `${group.name} (× ${group.count})`;
-    highlightPoiSet(group.members, label);
+    highlightPoiSet(group.members, label, eventGroupSwatch(group.uid));
     // Record the share descriptor (the group's `group:`/`category:` uid).
     _poiHighlightRef = group.uid || null;
 }
@@ -11183,7 +11194,7 @@ function pulsePoiHighlightOnArrival() {
 // Set the persistent POI highlight to a list of POIs. Pans/zooms to
 // fit them all, outlines the markers, shows the highlight chip with the
 // label and count.
-function highlightPoiSet(pois, label) {
+function highlightPoiSet(pois, label, groupSwatch) {
     if (!pois || !pois.length) return;
 
     // Disarm the previous highlight's deferred popup (moveend +
@@ -11265,9 +11276,10 @@ function highlightPoiSet(pois, label) {
         poiType: types.size === 1 ? pois[0].type : null,
         // Trail markers show their own chip ("23") when the whole set
         // shares it; mixed labels keep the generic "#".
-        markerLabel: sharedTrailMarkerLabel(pois) ?? sharedPostLabel(pois),
-        eventKind: sharedEventKind(pois),
-        eventColor: sharedEventColor(pois),
+        markerLabel: groupSwatch ? undefined
+            : sharedTrailMarkerLabel(pois) ?? sharedPostLabel(pois),
+        eventKind: groupSwatch || sharedEventKind(pois),
+        eventColor: groupSwatch ? undefined : sharedEventColor(pois),
         stats: "",
     });
 }
@@ -13097,9 +13109,24 @@ function eventKind(kind) {
     return Object.prototype.hasOwnProperty.call(EVENT_KINDS, kind) ? EVENT_KINDS[kind] : null;
 }
 
-// The kind's glyph, or the event flag for a point with no known kind.
+// The kind's glyph, a group's own (eventGroupSwatchKind), or the event
+// flag for a point with no known kind.
 function eventKindGlyphSvg(kind, attrs) {
-    return glyphSvg((eventKind(kind) || POI_GLYPHS[POI.EVENT]).path, attrs);
+    const group = typeof kind === "string" && kind.startsWith("group:") ? kind.slice(6) : "";
+    const path = Object.prototype.hasOwnProperty.call(EVENT_GROUP_GLYPHS, group)
+        ? EVENT_GROUP_GLYPHS[group]
+        : (eventKind(kind) || POI_GLYPHS[POI.EVENT]).path;
+    return glyphSvg(path, attrs);
+}
+
+// The swatch of a set of event points picked as a whole group (its
+// Search category row), or null for any other set: the group's glyph in
+// the event color, whatever kinds and colors its points have.
+function eventGroupSwatch(uid) {
+    const prefix = `category:${POI.EVENT}:`;
+    const group = typeof uid === "string" && uid.startsWith(prefix) ? uid.slice(prefix.length) : "";
+    return Object.prototype.hasOwnProperty.call(EVENT_GROUP_GLYPHS, group)
+        ? eventGroupSwatchKind(group) : null;
 }
 
 // The event group a point is in, or "". The build has already dropped a
@@ -14551,11 +14578,8 @@ function setupFloatingChrome() {
             + '<span class="opt-toggle-pill-opt">Off</span></button>';
         row.querySelector(".opt-toggle-row-label").textContent = name;
         row.querySelector(".opt-toggle-pill").setAttribute("aria-label", name);
-        // The marker its points share. A group of zones and lines alone
-        // has no point to match, so it gets the event's flag and color.
-        const points = poiIndex.filter((p) => p.type === POI.EVENT && p.group === group);
         poiSwatchContent(row.querySelector(".layer-swatch"), POI.EVENT, undefined,
-            sharedEventKind(points), sharedEventColor(points));
+            eventGroupSwatchKind(group));
         firstPlaceRow.before(row);
         wirePeekToggle(row.id, eventGroupKey(group), eventGroupOn(group),
             (on) => setEventGroup(group, on));
@@ -15703,7 +15727,9 @@ function makePoiRow(p) {
     swatch.className = "layer-swatch finder-row-poi-swatch";
     swatch.setAttribute("aria-hidden", "true");
     const members = p.isGroup ? p.members : [p];
-    poiSwatchContent(swatch, p.type,
+    const groupSwatch = eventGroupSwatch(p.uid);
+    if (groupSwatch) poiSwatchContent(swatch, p.type, undefined, groupSwatch);
+    else poiSwatchContent(swatch, p.type,
         trailMarkerSwatchLabel(p) ?? sharedPostLabel(members),
         sharedEventKind(members), sharedEventColor(members));
     row.appendChild(swatch);
