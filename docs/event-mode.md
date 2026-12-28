@@ -828,8 +828,10 @@ file.
 
 ### A race from an event relation
 
-This is the shipped example, `configs/example/example-event.yaml`. The YAML
-only points at the file:
+This is the shipped example, `configs/example/example-event.yaml`. It is a
+starter file: copy it and `example-event.osm` to begin an event map. Its event
+part only points at the `.osm` file. The rest sets the logo, icon, About links,
+and welcome text.
 
 ```yaml
 name: "Example: Event Relation"

@@ -1,6 +1,7 @@
 # An event map built from an event relation. Every course, point, zone,
-# line, and group is in example-event.osm; this file only points at it.
-# See docs/event-mode.md.
+# line, and group is in example-event.osm; this file points at it and
+# sets the branding and text. Copy both files to start an event map.
+# See docs/event-mode.md. configs/reference/reference.yaml lists every key.
 
 # --- Identity ---
 name: "Example: Event Relation"
@@ -12,5 +13,35 @@ title: "Example Event Map"
 osm_file: example-event.osm
 event_mode:
   relation: auto                   # the file's one type=event relation
+  # poi_color: "#D32F2F"           # color of event points (a point's colour= wins)
   # no_preride_style:              # recolor the race-day-only line and tape
   #   colors: [black, orange]
+  # gpx:                           # downloadable GPX files
+  #   routes:
+  #   - name: Long Course          # label in the download sheet
+  #     file: long_course.gpx      # a .gpx next to this file
+
+# --- Branding ---
+logo: example_logo.png
+# logo_dark: logo-dark.webp        # for dark mode
+icon: example_icon.png
+# additional_logos:                # eg: sponsors
+#   - path: sponsor.webp
+#     invert_dark: true
+
+# --- About modal ---
+about:
+  links:
+  - label: Event Website
+    url: https://example.com
+  - label: Registration
+    url: https://example.com/register
+  curator:
+    name: Your Name
+    url: https://example.com
+
+# --- Welcome modal ---
+welcome:
+#   title: ""
+  body: |
+    Example Description: This is an example event map for trailmaps.app's map generator. The venue, courses, and points are invented.
