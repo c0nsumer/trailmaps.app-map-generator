@@ -90,7 +90,7 @@ dashed_relations:
 # --- Branding ---
 logo: example_logo.png
 # logo_dark: logo-dark.webp
-icon: example_icon.png
+icon: example_logo.png
 # additional_logos:
 #   - path: sponsor.webp
 #     invert_dark: true

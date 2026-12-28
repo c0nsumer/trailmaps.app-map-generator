@@ -721,7 +721,7 @@ configs/
     *.geojson           Optional: custom-route geometries (one per custom_routes entry)
   example/
     example.yaml        A worked example map (build it as a smoke test)
-    example_logo.png    Example logo and icon assets
+    example_logo.png    Example logo, also used as the icon
   reference/
     reference-minimal.yaml  Bare template; copy this to start a new map
     reference.yaml          Annotated reference, same key order

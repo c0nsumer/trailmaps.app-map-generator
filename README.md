@@ -134,7 +134,7 @@ The engine itself does not ship any specific trail data. The only configs
 tracked in this repo are:
 
 - [`configs/example/`](configs/example/) : a worked example with a small
-  config, an icon, and a logo. Build it as a smoke test, or copy it to
+  config and a logo that is also its icon. Build it as a smoke test, or copy it to
   start a new map. The same folder holds `example-event.yaml` and
   `example-event.osm`, an event map built from an event relation at an
   invented venue.
