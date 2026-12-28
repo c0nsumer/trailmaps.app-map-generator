@@ -26,25 +26,25 @@ r19700.
 - `make.py`: writes the icons, the kind and colour parts of the preset, the
   style, and the validator rules, and the zip.
 - `icons/`: the icons (written by `make.py`).
+- `trailmaps-event-josm.zip`: the preset, the style, and the icons in one file,
+  which is what JOSM loads (written by `make.py`, and kept in git).
 - `check/`: a check of all of the above against JOSM itself.
-- `dist/trailmaps-event-josm.zip`: the preset, the style, and the icons in one
-  file, which is what JOSM loads (written by `make.py`, and not kept in git).
 
 ## Loading in JOSM
 
 JOSM loads the one zip as both a preset and a style, and finds the icons inside
-it. The validator rules load from their own file. Build the zip first, from the
-repo root:
+it. The validator rules load from their own file.
 
-```bash
-python3 tools/josm/make.py
-```
+The zip in the repo is ready to use as downloaded, so there's nothing to build:
+download `tools/josm/trailmaps-event-josm.zip` (and
+`tools/josm/trailmaps-event.validator.mapcss` for the validator rules), or use
+them from a clone.
 
-Then, for the preset:
+For the preset:
 
 1. Go to Presets -> Preset preferences.
 2. Click the + beside Active presets.
-3. In URL / File pick `tools/josm/dist/trailmaps-event-josm.zip`, and click OK
+3. In URL / File pick `tools/josm/trailmaps-event-josm.zip`, and click OK
    twice.
 
 The items are then under Presets -> trailmaps.app Event, and in the preset
@@ -55,7 +55,7 @@ And for the paint style:
 1. Go to Edit -> Preferences -> Map Paint Styles. (The Map Paint Styles panel's
    own preferences button goes to the same place.)
 2. Click the + beside Active styles.
-3. In URL / File pick `tools/josm/dist/trailmaps-event-josm.zip`, and click OK
+3. In URL / File pick `tools/josm/trailmaps-event-josm.zip`, and click OK
    twice.
 
 The style is added on top of JOSM's own, so leave the JOSM default style on.
@@ -73,9 +73,12 @@ the wrong one as the paint style.)
 To see it all working, open
 [`configs/example/example-event.osm`](../../configs/example/example-event.osm).
 
-After changing anything here, run `make.py` again and restart JOSM. (A style
-alone reloads from the Map Paint Styles panel: right click it and pick Reload
-from file.)
+After changing anything here, run `python3 tools/josm/make.py` from the repo
+root, which writes the zip again, and restart JOSM. (A style alone reloads from
+the Map Paint Styles panel: right click it and pick Reload from file.) The zip
+is the same byte for byte each time it's made from the same files, so it only
+shows up in `git status` when something in it changed. Commit it with the
+change.
 
 The paint style also loads unzipped, straight from `trailmaps-event.mapcss`,
 as it finds `icons/` beside itself. The preset loads unzipped too, but without
@@ -116,7 +119,7 @@ event keeps JOSM's normal look.
 
 - Course: a wide translucent band under the trail, in the course's `colour=`
   (gray with none).
-- Race-day-only route: a black and red dash under the trail.
+- Race-day-only route: a black and yellow (#FFD400) dash under the trail.
 - Zone: a translucent fill with a solid outline in its `colour=` (gray with
   none), and its name in the middle.
 - Line: a plain line in its `colour=`. With none it's light with a dark edge.
@@ -217,7 +220,8 @@ python3 tools/josm/make.py
 ```
 
 That writes the kind's icons, its entry in the preset's Kind list, its rule in
-the style, and its place in the validator's list of kinds. To take a kind away, delete its line and run `make.py`, which
+the style, and its place in the validator's list of kinds. It also writes the
+zip again. To take a kind away, delete its line and run `make.py`, which
 removes its icons too.
 
 The kind also has to exist in the map generator itself (`EVENT_KINDS` in
@@ -230,8 +234,9 @@ those by hand. The rest of each file is edited as usual.
 
 ## Checking it
 
-To check that nothing is out of step with `kinds.py` (this needs only Python,
-and writes nothing):
+To check that nothing is out of step with `kinds.py`, and that the zip holds
+exactly the current preset, style, and icons (this needs only Python, and
+writes nothing):
 
 ```bash
 python3 tools/josm/make.py --check

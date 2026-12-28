@@ -109,7 +109,7 @@ relation[type=event] >[role=point] node[is_prop_set("tm_luminance")][prop("tm_lu
 /* END GENERATED: colours */
 
 /* ------------------------------------------------------------------ */
-/* Race day only: the black and red dash. Its colour= is not used.     */
+/* Race day only: the black and yellow dash. Its colour= is not used.  */
 /* ------------------------------------------------------------------ */
 
 relation[type=route][JOSM_search("child type=event role:no_preride")] > way::tm_no_preride {
@@ -117,7 +117,7 @@ relation[type=route][JOSM_search("child type=event role:no_preride")] > way::tm_
     width: 6;
     color: black;
     dashes: 12, 6;
-    dashes-background-color: red;
+    dashes-background-color: #FFD400;
     linecap: none;
 }
 

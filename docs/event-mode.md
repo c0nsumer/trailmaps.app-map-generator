@@ -169,8 +169,10 @@ The quickest way in is to open `example-event.osm` in JOSM and look at its
 `type=event` relation.
 
 A tagging preset, a map paint style, and validator rules for JOSM are in
-[`tools/josm/`](../tools/josm/README.md). The preset fills in the tags and
-offers the roles. The paint style draws the event's members as the built map
+[`tools/josm/`](../tools/josm/README.md). The preset, the style, and their
+icons are also in one ready-made file,
+[`trailmaps-event-josm.zip`](../tools/josm/trailmaps-event-josm.zip). The
+preset fills in the tags and offers the roles. The paint style draws the event's members as the built map
 does by default, and marks a member under a wrong role. The validator rules
 list what the build would warn about, drop, or stop on. None of them is needed
 to make a file, but they save typing and catch mistakes before a build.
@@ -869,9 +871,6 @@ direction, and Field Crossing, which is in no course. Both are marked on the
 map as race day only.
 
 ### Single race on a single trail system
-
-This example and the ones after it describe the event in the YAML, with no
-event relation.
 
 This example and the ones after it describe the event in the YAML, with no
 event relation.

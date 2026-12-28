@@ -18,5 +18,5 @@ configs/*
 .DS_Store
 .claude/
 CLAUDE.local.md
-# JOSM support files: the zip, and the check's downloads and renders, are written by tools/josm/make.py and check/run.sh
+# JOSM support files: the check's downloads and renders, written by tools/josm/check/run.sh
 tools/josm/dist/

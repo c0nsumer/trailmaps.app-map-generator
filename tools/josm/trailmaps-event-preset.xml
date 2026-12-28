@@ -93,7 +93,7 @@
             <text key="name" text="Name (required; shown in the map's routes panel)" />
             <check key="oneway" text="Set direction (ridden in the order of its members)" value_on="yes" value_off="no" disable_off="true" default="off" />
             <space />
-            <label text="A stretch ridden on race day only. It draws as a black and red dash." />
+            <label text="A stretch ridden on race day only. It draws as a black and yellow dash." />
             <label text="A colour= tag here is not used." />
             <label text="Then add this relation to the event with the role 'no_preride'." />
         </item>

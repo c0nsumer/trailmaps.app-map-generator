@@ -7,8 +7,8 @@
 # (a JDK and xmllint) and downloads JOSM's tested jar into tools/josm/dist/.
 # Then, inside the container, it:
 #
-#   1. checks that everything is in step with kinds.py (make.py --check runs
-#      on the host first, then make.py builds the zip);
+#   1. checks that everything, the zip included, is in step with kinds.py
+#      (make.py --check runs on the host first);
 #   2. validates the preset against JOSM's own tagging-preset.xsd;
 #   3. loads the zip as a preset and as a paint style, and the validator
 #      rules, with JOSM's classes; applies the style and the rules to the
@@ -29,7 +29,6 @@ image=trailmaps-josm-check
 jar="$dist/josm-tested.jar"
 
 python3 "$josm_dir/make.py" --check
-python3 "$josm_dir/make.py" > /dev/null
 
 mkdir -p "$dist"
 docker build -q -t "$image" "$here" > "$dist/check-image.log" 2>&1 || { cat "$dist/check-image.log"; exit 1; }
@@ -53,7 +52,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
         javac -cp /dist/josm-tested.jar -d . /josm-files/check/Check.java
         java -Djava.awt.headless=true -cp /dist/josm-tested.jar:. Check \
-            /dist/trailmaps-event-josm.zip /josm-files/trailmaps-event.validator.mapcss \
+            /josm-files/trailmaps-event-josm.zip /josm-files/trailmaps-event.validator.mapcss \
             /example/example-event.osm /josm-files/check/mistakes.osm
 
         # The render command takes one style, so JOSM standard style and ours are joined.

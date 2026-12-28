@@ -110,7 +110,7 @@ relation[type=event] > *[colour][colour!~/^(?i)(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})
 /* END GENERATED: colours */
 
 relation[type=event] >[role=no_preride] relation[colour] {
-    throwOther: tr("colour= on a race-day-only route (it is not used: the route draws as a black and red dash)");
+    throwOther: tr("colour= on a race-day-only route (it is not used: the route draws as a black and yellow dash)");
     group: tr("trailmaps.app event");
 }
 

@@ -10,13 +10,15 @@ It writes:
 - The generated parts of trailmaps-event-preset.xml, trailmaps-event.mapcss,
   and trailmaps-event.validator.mapcss (between their BEGIN GENERATED and END
   GENERATED lines).
-- dist/trailmaps-event-josm.zip: the preset, the style, and the icons, for JOSM
-  to load. The validator rules load from their own file.
+- trailmaps-event-josm.zip: the preset, the style, and the icons, for JOSM to
+  load. It is kept in git, so it can be downloaded and used as it is. The
+  validator rules load from their own file.
 
 The kinds are in kinds.py and the CSS color names are in css_colors.py. Nothing
 else names a kind by hand. The README says how to add one.
 """
 
+import io
 import re
 import sys
 import zipfile
@@ -31,6 +33,8 @@ from kinds import FALLBACK_GLYPH, KINDS  # noqa: E402
 PRESET = "trailmaps-event-preset.xml"
 STYLE = "trailmaps-event.mapcss"
 VALIDATOR = "trailmaps-event.validator.mapcss"
+ZIP = "trailmaps-event-josm.zip"
+ICON_LICENSE = "icons/LICENSE-material-design-icons.txt"
 
 # The app's chip, from templates/style.css: .poi-marker and .event-poi-marker.
 EVENT_RED = "#D32F2F"  # --event-poi-color's default
@@ -149,7 +153,7 @@ MENU_ICONS = {
         'd="M3,19C3,9 12,17 12,9C12,3 21,8 21,4"/>'
     ),
     "no_preride": (
-        '<path fill="none" stroke="#FF0000" stroke-width="4" d="M2,12H22"/>'
+        '<path fill="none" stroke="#FFD400" stroke-width="4" d="M2,12H22"/>'
         '<path fill="none" stroke="#000000" stroke-width="4" stroke-dasharray="5 2.5" d="M2,12H22"/>'
     ),
     "zone": (
@@ -340,19 +344,43 @@ def text_files():
 # ----------------------------------------------------------------------
 
 
-def build_zip(texts, icons):
-    """The preset, the style, and the icons. The validator rules stay out of it:
-    with two .mapcss files in one zip, JOSM takes the wrong one as the style."""
-    out = ROOT / "dist" / "trailmaps-event-josm.zip"
-    out.parent.mkdir(exist_ok=True)
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in (PRESET, STYLE):
-            z.writestr(name, texts[name])
-        for name, text in sorted(icons.items()):
-            z.writestr(f"icons/{name}", text)
-        license_name = "LICENSE-material-design-icons.txt"
-        z.write(ROOT / "icons" / license_name, f"icons/{license_name}")
-    return out
+def zip_entries(texts, icons):
+    """What the zip holds, in its order: the preset, the style, and the icons.
+    The validator rules stay out of it: with two .mapcss files in one zip, JOSM
+    takes the wrong one as the style."""
+    entries = [(name, texts[name].encode()) for name in (PRESET, STYLE)]
+    entries += [(f"icons/{name}", text.encode()) for name, text in sorted(icons.items())]
+    entries.append((ICON_LICENSE, (ROOT / ICON_LICENSE).read_bytes()))
+    return entries
+
+
+def zip_bytes(entries):
+    """The zip, the same each time for the same entries: every entry has the
+    same fixed date and permissions, and nothing of the machine it is made on."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as z:
+        for name, data in entries:
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.create_system = 3  # Unix, so the permissions below mean the same everywhere
+            info.external_attr = 0o100644 << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, data, compresslevel=9)
+    return buffer.getvalue()
+
+
+def zip_in_step(entries):
+    """Whether the zip on disk holds exactly these entries, in this order, with
+    the fixed date and permissions. It compares what is in the zip, not the
+    file's bytes, as another zlib can pack the same entries differently."""
+    path = ROOT / ZIP
+    if not path.is_file():
+        return False
+    try:
+        with zipfile.ZipFile(path) as z:
+            held = [(i.filename, z.read(i), i.date_time, i.external_attr, i.compress_type) for i in z.infolist()]
+    except zipfile.BadZipFile:
+        return False
+    return held == [(n, d, (1980, 1, 1, 0, 0, 0), 0o100644 << 16, zipfile.ZIP_DEFLATED) for n, d in entries]
 
 
 def main():
@@ -370,6 +398,9 @@ def main():
     fixture = (ROOT / "check" / "mistakes.osm").read_text()
     untested = [kind for kind in KINDS if f"<tag k='kind' v='{kind}' />" not in fixture]
 
+    entries = zip_entries(texts, icons)
+    zip_stale = bool(stale) or not zip_in_step(entries)
+
     if check:
         for kind in untested:
             print(f"no point of kind={kind} in check/mistakes.osm: add one")
@@ -377,9 +408,11 @@ def main():
             print(f"out of step with kinds.py: {name}")
         for name in extra:
             print(f"not made from kinds.py: {name}")
-        if stale or extra:
+        if zip_stale:
+            print(f"out of step with the files it is made from: {ZIP}")
+        if stale or extra or zip_stale:
             print("run: python3 tools/josm/make.py")
-        if stale or extra or untested:
+        if stale or extra or zip_stale or untested:
             return 1
         print(f"in step: {len(KINDS)} kinds, {len(icons)} icons")
         return 0
@@ -390,9 +423,11 @@ def main():
         path.write_text(wanted[name])
     for name in extra:
         (ROOT / name).unlink()
-    out = build_zip(texts, icons)
+    # The zip is written only when what it holds has changed, so git stays clean.
+    if zip_stale:
+        (ROOT / ZIP).write_bytes(zip_bytes(entries))
     print(f"{len(KINDS)} kinds, {len(icons)} icons; {len(stale)} files written, {len(extra)} removed")
-    print(f"wrote {out}")
+    print(f"{ZIP}: {'written' if zip_stale else 'already in step'}")
     return 0
 
 
