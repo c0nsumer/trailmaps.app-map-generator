@@ -130,3 +130,24 @@ def test_points_survive_every_show_flag_off(tmp_path):
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
     out = Path(_build_map(path, tmp_path))
     assert len(_poi_props(out)) == len(_event_props(out)) == 6
+
+
+def test_a_course_colour_the_map_cannot_use_is_dropped_with_a_warning(built, tmp_path):
+    # A point's rule, not only the route fetch's: that one keeps url() out
+    # of CSS and lets a typo through.
+    osm = FIXTURE_YAML.with_name("event_fixture.osm").read_text(encoding="utf-8")
+    assert osm.count("<tag k='colour' v='#7A1F5C' />") == 1
+    (tmp_path / "event.osm").write_text(
+        osm.replace("<tag k='colour' v='#7A1F5C' />", "<tag k='colour' v='purpel' />"),
+        encoding="utf-8")
+    config = yaml.safe_load(FIXTURE_YAML.read_text(encoding="utf-8"))
+    config["osm_file"] = str(tmp_path / "event.osm")
+    path = tmp_path / "event.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    out = tmp_path / "out"
+    printed = _run_build(path, str(out), str(built.parent / "cache"))
+    assert ("course relation -101 (Advanced Course): colour=purpel is not a CSS color "
+            "name or an opaque hex color, ignored") in printed
+    routes = _config(out)["routes"]
+    assert routes["-101"]["colour"] is None
+    assert routes["-102"]["colour"] == "#F08A1C"

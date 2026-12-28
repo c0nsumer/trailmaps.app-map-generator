@@ -486,6 +486,26 @@ def resolve_into_config(config):
             f"{os.path.basename(osm_file)} is not marked upload='never'; the event relation "
             "is private and must not be uploaded to OpenStreetMap")
 
+    # A course's colour= is held to the rule a point's is. The route fetch
+    # only keeps url() out of CSS, so a typo would otherwise reach the map
+    # with no warning, and draw as whatever each renderer falls back to.
+    relations = parsed[2]
+    expansions = detect_super_expansions(event["courses"], relations)
+    overridden = {int(k) for k in (config.get("relation_colors") or {})}
+    uncolored = []
+    for rel_id in event["courses"]:
+        for leaf in expansions.get(rel_id) or [rel_id]:
+            tags = (relations.get(leaf) or {}).get("tags") or {}
+            value = tags.get("colour", "")
+            if not value or leaf in overridden or leaf in uncolored:
+                continue
+            if not (plain_css_color(value) and _is_line_color(value)):
+                console.warn(
+                    f"course {_label('relation', leaf, tags)}: colour={value} is not a CSS "
+                    "color name or an opaque hex color, ignored")
+                uncolored.append(leaf)
+    config["_event_uncolored"] = uncolored
+
     route_ids = event["courses"] + event["no_preride"]
     if not (route_ids or em.get("routes") or em.get("featured")):
         _exit_with(

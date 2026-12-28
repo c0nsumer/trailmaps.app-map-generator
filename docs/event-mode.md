@@ -80,7 +80,8 @@ members' roles say what the event is made of.
 The roles are:
 
 - `course`: a route relation. It is featured, as an ID in `event_mode.featured`
-  is. Its color comes from its own `colour=` tag.
+  is. Its color comes from its own `colour=` tag, which follows the same rule as
+  a zone's or line's [`colour=`](#zones-and-lines).
 - `no_preride`: a route relation for a segment ridden on race day only. It is
   featured like a course. Where a course rides the same way, the course gets a
   yellow and black tape border. Elsewhere the segment draws as a strip of
@@ -340,7 +341,7 @@ with no `colour` draws in a theme color: dark in light mode, and light in dark
 mode. A line never joins the parallel lanes and has no label on the map.
 Tapping a line shows its name.
 
-A zone's, line's, or point's `colour` is a CSS color name or an opaque hex color.
+A course's, zone's, line's, or point's `colour` is a CSS color name or an opaque hex color.
 If it is anything else, the build drops it, draws the default color, and warns:
 `zone <member>: colour=<value> is not a CSS color name or an opaque hex color, ignored`.
 
@@ -1100,7 +1101,7 @@ These warnings let the build carry on:
 - `zone <member>: fewer than 4 nodes, skipped`
 - `line <member>: fewer than 2 nodes, skipped`
 - `zone <member>: colour=<value> is not a CSS color name or an opaque hex color, ignored`
-  (also for `line` and `point`)
+  (also for `line`, `point`, and `course`)
 - `tagged like event objects but in no event relation: <list of objects>` (a
   hand-drawn node or way with `kind=` or `group=`, eg: a zone you drew but didn't
   add to the relation)

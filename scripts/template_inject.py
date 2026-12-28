@@ -622,6 +622,10 @@ def inject_config_into_template(template_content, config, trails_geojson):
             # Also checked here: a cached trails snapshot predates the
             # check in relation_info and is reused without a refetch.
             route_info["colour"] = plain_css_color(route_info["colour"])
+            # An event course whose colour= the build turned down draws
+            # as a route with no colour tag does.
+            if route_id in (config.get("_event_uncolored") or ()):
+                route_info["colour"] = None
 
         # Dash pattern override
         raw = dashed_relations.get(route_id)
