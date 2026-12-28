@@ -9437,12 +9437,14 @@ function addRaceDayTapeLayers() {
     }
     // The lanes' own casing around the tape: without it a black stripe is
     // lost on the dark basemap.
-    add(TAPE_CASING_LAYER, "tape", "butt", {
+    // Round ends, as a lane has: the casing then runs around the end of
+    // the tape, which a square cut left open.
+    add(TAPE_CASING_LAYER, "tape", "round", {
         "line-color": laneCasingColor(),
         "line-width": byZoom((i) => TAPE_WIDTH[i] + 2 * TAPE_CASING[i]),
         ...tape,
     });
-    add(TAPE_STRIPE_LAYER, "tape", "butt", {
+    add(TAPE_STRIPE_LAYER, "tape", "round", {
         ...(tapeIsStriped() ? { "line-pattern": TAPE_IMAGE }
             : { "line-color": CONFIG.routes[raceDayRouteIds()[0]].tapeColors[0] }),
         "line-width": byZoom((i) => TAPE_WIDTH[i]),
