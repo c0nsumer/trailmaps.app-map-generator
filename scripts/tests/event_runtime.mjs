@@ -710,6 +710,7 @@ scenario("groups: first visit, toggles", async () => {
   const r = { firstVisit: await groupState(page) };
   await flipGroup(page, "Marshals");
   r.afterToggle = await groupState(page);
+  await flipGroup(page, "Marshals");
   await flipGroup(page, "Infield", { keyboard: true });
   await reload(page);
   r.afterToggleAndReload = await groupState(page);
@@ -724,7 +725,7 @@ scenario("groups: swatches", async () => {
   const { context, page } = await open({ groups: {},
     addPoints: [point(-83.1826, 42.8014, blue), point(-83.1820, 42.8018, blue)],
     addShapes: [zone(-83.1826, 42.8014, -83.1820, 42.8018, { name: "Tent", group: "Tents" })],
-    eventGroups: [...GROUPS, "Aid", "Tents"].map((name) => ({ name, on: true, forced: false })) });
+    eventGroups: [...GROUPS, "Aid", "Tents"] });
   const { rows, swatches } = await groupState(page);
   const r = { groupSwatches: Object.fromEntries(rows.map((name, i) => [name, swatches[i]])) };
   r.flagGlyph = await page.evaluate(() => POI_GLYPHS[POI.EVENT].path);
@@ -759,7 +760,7 @@ scenario("groups: one off", async () => {
 // Marshals is off; ALPHA is one of its points. Each round picks it and
 // clears it another way.
 scenario("groups: search pick", async () => {
-  const { context, page } = await open({ groups: {},
+  const { context, page } = await open({ groups: { Marshals: false },
     addShapes: [zone(-83.1826, 42.8014, -83.1820, 42.8018, { name: "Marshal Tent", group: "Marshals" })] });
   const pick = async (text) => {
     await search(page, text);
@@ -804,7 +805,7 @@ scenario("groups: search pick", async () => {
   await context.close();
 
   // A pick alone, with no row touched, stores nothing.
-  const fresh = await open({ groups: {} });
+  const fresh = await open({ groups: { Marshals: false } });
   await search(fresh.page, "alpha");
   await fresh.page.locator(".finder-row-poi").first().click();
   await fresh.page.waitForFunction(() => _highlightedPois.length > 0);
@@ -815,49 +816,21 @@ scenario("groups: search pick", async () => {
   return r;
 });
 
-scenario("groups: links", async () => {
-  const r = {};
-  let { context, page } = await open({ groups: {}, path: "#groups=Marshals" });
-  let state = await groupState(page);
-  r.groupsLink = { ...state, hashAfter: state.hash };
-  await reload(page);
-  r.groupsLink.mountedAfterReload = await mountedNames(page);
-  await context.close();
-
-  // Infield was turned off on an earlier visit; the link turns it on.
-  // Then the same tab is handed another link.
-  ({ context, page } = await open({ groups: {} }));
-  await flipGroup(page, "Infield");
-  const reopened = page.waitForEvent("load");
-  await page.evaluate(() => { location.hash = "#groups=Infield"; });
-  await reopened;
-  await booted(page);
-  r.linkInAnOpenTab = await groupState(page);
-  await context.close();
-
-  ({ context, page } = await open({ groups: {},
-    path: "#groups=Infield,Marshals&share=15/42.8/-83.18" }));
-  r.groupsAndShare = {
-    zoom: await page.evaluate(() => map.getZoom()),
-    center: await page.evaluate(() => map.getCenter().toArray()),
-    mounted: await mountedNames(page),
-  };
-  r.shareUrlWithMarshalsOn = await page.evaluate(() => buildShareUrl());
-  await context.close();
-
-  // A group that is gone and an escape cut short, ahead of a view.
+// A link from when a link could name groups, on a map where the rider
+// turned one of them off, with a stored choice for a group that is gone.
+scenario("groups: an old link", async () => {
   const errors = [];
-  ({ context, page } = await open({ groups: { Gone: true },
-    path: "#groups=Gone,%E0%A4%A,Marshals&share=15/42.8/-83.18",
-    before: (p) => p.on("pageerror", (e) => errors.push(String(e))) }));
-  r.staleGroup = { zoom: await page.evaluate(() => map.getZoom()), ...await groupState(page), errors };
+  const { context, page } = await open({ groups: { Gone: true, Infield: false },
+    path: "#groups=Gone,%E0%A4%A,Infield&share=15/42.8/-83.18",
+    before: (p) => p.on("pageerror", (e) => errors.push(String(e))) });
+  const r = { oldGroupsLink: { ...await groupState(page), errors, unavailable: await page.evaluate(
+    () => !!document.getElementById("map-unavailable")) } };
   await context.close();
   return r;
 });
 
 // The receiving side of a link to one point of a group that is off
-// there: once on a first visit, with another group named in front,
-// and once with the view alone, for a rider who turned the group off.
+// there.
 scenario("groups: a shared pick", async () => {
   const sender = await open({ groups: {} });
   await search(sender.page, "alpha");
@@ -866,26 +839,19 @@ scenario("groups: a shared pick", async () => {
   const hash = await sender.page.evaluate(() => new URL(buildShareUrl()).hash);
   await sender.context.close();
 
-  const receive = async (path, groups) => {
-    const { context, page } = await open({ groups, path });
-    await page.waitForFunction(() => _highlightedPois.length > 0);
-    const r = {
-      path,
-      picked: await page.evaluate(() => _highlightedPois.map((p) => p.name)),
-      mountedWhilePicked: await mountedNames(page),
-    };
-    await page.locator("#highlight-chip").click();
-    await page.waitForFunction(() => _highlightedPois.length === 0);
-    r.mountedAfterClear = await mountedNames(page);
-    const { on, stored } = await groupState(page);
-    await context.close();
-    return { ...r, on, stored };
+  const { context, page } = await open({ groups: { Marshals: false }, path: hash });
+  await page.waitForFunction(() => _highlightedPois.length > 0);
+  const r = {
+    path: hash,
+    picked: await page.evaluate(() => _highlightedPois.map((p) => p.name)),
+    mountedWhilePicked: await mountedNames(page),
   };
-  return { sharedPick: {
-    sent: hash,
-    withGroups: await receive(hash.replace("#", "#groups=Infield&"), {}),
-    viewOnly: await receive(hash, { Marshals: false }),
-  } };
+  await page.locator("#highlight-chip").click();
+  await page.waitForFunction(() => _highlightedPois.length === 0);
+  r.mountedAfterClear = await mountedNames(page);
+  const { on, stored } = await groupState(page);
+  await context.close();
+  return { sharedPick: { ...r, on, stored } };
 });
 
 // An index.html with no Places section for the rows, with this app.js.
@@ -918,36 +884,25 @@ scenario("groups: no Places section", async () => {
 scenario("groups: a hostile name", async () => {
   const name = "Food & Drink, 50% <b>";
   const build = { groups: {}, mapGroup: (g) => (g === "Marshals" ? name : g),
-    eventGroups: [{ name: "Infield", on: true, forced: false }, { name, on: false, forced: false }] };
-  let { context, page } = await open(build);
+    eventGroups: ["Infield", name] };
+  const { context, page } = await open(build);
   const before = await mountedNames(page);
   await flipGroup(page, name);
   const r = { hostileName: { before, ...await page.evaluate(() => {
     const label = document.querySelector("#toggle-event-group-1 .opt-toggle-row-label");
-    return { rowLabel: label.textContent, rowHasChildElements: label.childElementCount > 0,
-      shareHash: new URL(buildShareUrl()).hash };
+    return { rowLabel: label.textContent, rowHasChildElements: label.childElementCount > 0 };
   }) } };
   await reload(page);
   r.hostileName.mountedAfterReload = await mountedNames(page);
-  await context.close();
-  ({ context, page } = await open({ ...build, path: r.hostileName.shareHash }));
-  r.hostileName.mountedFromItsOwnShareLink = (await mountedNames(page)).includes("ALPHA");
+  await flipGroup(page, name);
+  r.hostileName.mountedAfterFlipBack = await mountedNames(page);
   await context.close();
   return r;
 });
 
 scenario("groups: none to toggle", async () => {
-  const r = {};
-  let { context, page } = await open({ groups: {}, mapGroup: () => "", eventGroups: [] });
-  r.noGroups = { ...await groupState(page), shareHash: await page.evaluate(
-    () => new URL(buildShareUrl()).hash) };
-  await context.close();
-  // Off in storage, from before the curator forced them.
-  ({ context, page } = await open({ groups: { Infield: false, Marshals: false },
-    eventGroups: GROUPS.map((name) => ({ name, on: false, forced: true })) }));
-  const state = await groupState(page);
-  r.onlyForced = { ...state, shareHash: await page.evaluate(() => new URL(buildShareUrl()).hash),
-    allMounted: await page.evaluate(() => eventPoiMarkers.every((m) => m.getElement().isConnected)) };
+  const { context, page } = await open({ groups: {}, mapGroup: () => "", eventGroups: [] });
+  const r = { noGroups: await groupState(page) };
   await context.close();
   return r;
 });

@@ -20,7 +20,7 @@ import console
 from colors import FRAMEWORK_DEFAULT_ACCENT
 from enrichment import resolve_color_modes
 from event_mode import _apply_event_mode_to_relations
-from event_relation import event_groups, has_points, has_shapes, listed_groups
+from event_relation import event_groups, has_points, has_shapes
 from font_trimmer import (
     check_webfont_coverage,
     collect_text_from_config,
@@ -705,21 +705,13 @@ def inject_config_into_template(template_content, config, trails_geojson):
     #   - hasEventPois: presence flag so addEventPoiMarkers runs at boot.
     #   - hasEventShapes: whether event.geojson exists, so a map without
     #     one never requests it.
-    #   - eventGroups: the group toggles, in row order, with each one's
-    #     first-visit state; a forced group is always on.
+    #   - eventGroups: the names of the group toggles, in row order.
     em = config.get("event_mode") or {}
     config_obj["eventModeActive"] = bool(em)
     config_obj["eventPoiColor"] = em.get("poi_color", "")
     config_obj["hasEventPois"] = has_points(config)
     config_obj["hasEventShapes"] = has_shapes(config)
-    config_obj["eventGroups"] = [
-        {
-            "name": name,
-            "on": name not in listed_groups(em, "hidden_groups"),
-            "forced": name in listed_groups(em, "forced_groups"),
-        }
-        for name in event_groups(config)
-    ]
+    config_obj["eventGroups"] = event_groups(config)
     # gpxDownloads: entries for the GPX download sheet ({name, url}).
     # Empty on maps without event_mode.gpx - the FAB markup is stripped
     # from index.html at build time in that case (see copy_templates),

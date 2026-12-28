@@ -5,4 +5,3 @@ event_mode:
   relation: auto
   direction_arrows: true
   poi_color: "#B3261E"
-  hidden_groups: [Marshals]

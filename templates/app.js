@@ -4490,12 +4490,6 @@ function currentViewHighlight() {
 // Format mirrors what consumeShareHash() parses on the receiving
 // side. Coordinates rounded to 5 decimals (~1.1 m precision; well under what the user
 // can perceive on the map and short enough to keep the URL compact).
-//
-// Event groups that are on go in front ("#groups=A,B&share=...").
-// First on purpose: a page still on a cached older app.js reads a
-// fragment that does not start with "share=" as nothing and opens the
-// home view, where groups at the end would have been read as part of
-// the highlight key.
 function buildShareUrl() {
     const c = map.getCenter();
     const zoom = map.getZoom().toFixed(2).replace(/\.?0+$/, "");
@@ -4527,12 +4521,6 @@ function buildShareUrl() {
         const key = h.kind === "rating" && h.key === "" ? "unrated" : encodeURIComponent(h.key);
         path += `/${code}/${key}`;
     }
-    // Only the groups that start off (hidden_groups): the rest are on
-    // for the receiver anyway, so an ordinary link names none.
-    const groups = CONFIG.eventGroups
-        .filter((g) => !g.forced && !g.on && eventGroupOn(g.name))
-        .map((g) => encodeURIComponent(g.name));
-    if (groups.length) path = `groups=${groups.join(",")}&${path}`;
     const url = new URL(shareBaseUrl());
     url.hash = path;
     return url.toString();
@@ -4725,42 +4713,6 @@ function isViewInRange(lon, lat, zoom) {
         && Number.isFinite(zoom) && zoom >= 0 && zoom <= 24;
 }
 
-// Turn on the event groups a "#groups=<name>,<name>[&share=...]" link
-// names, and leave the hash as the share part alone (or empty) for
-// consumeShareHash. Each name is percent-encoded, so a comma inside one
-// is not a separator. The choice is saved like the rider's own, so an
-// organizer's link still holds after an offline relaunch. It only adds:
-// a group already on stays on. A name the map does not have (an old
-// link, a rebuilt event) or a cut-short escape is skipped.
-// Returns the share part ("share=..." or "") for consumeShareHash, which
-// cannot count on finding it in the URL: where history is off limits
-// (some embedded contexts) the hash still starts with "groups=".
-function consumeGroupsHash() {
-    const raw = (window.location.hash || "").replace(/^#/, "");
-    if (!raw.startsWith("groups=")) return "";
-    const [list] = raw.slice("groups=".length).split("&", 1);
-    const rest = raw.slice("groups=".length + list.length + 1);
-    for (const encoded of list.split(",")) {
-        let name;
-        try {
-            name = decodeURIComponent(encoded);
-        } catch (e) {
-            continue;
-        }
-        if (CONFIG.eventGroups.some((g) => g.name === name && !g.forced)) {
-            setEventGroup(name, true);
-        }
-    }
-    try {
-        const url = new URL(window.location.href);
-        url.hash = rest.startsWith("share=") ? rest : "";
-        window.history.replaceState(null, "", url.toString());
-    } catch (e) {
-        // Best-effort, as in consumeShareHash.
-    }
-    return rest.startsWith("share=") ? rest : "";
-}
-
 // Parse a "#share=zoom[e]/lat/lon[/w][/r/<routeId>|/t/<trailName>|/s/<spotKey>|/d/<rating>|/p/<poiRef>]"
 // hash and return {center: [lon, lat], zoom, highlight: {kind, key} | null,
 // season: "summer" | "winter", emergency: boolean} or
@@ -4773,9 +4725,8 @@ function consumeGroupsHash() {
 //
 // Format chosen for: human-readable, URL-encoded for safety,
 // distinguishable from MapLibre's "#zoom/lat/lon" hash format.
-// `handedOn` is the share part consumeGroupsHash took off a groups link.
-function consumeShareHash(handedOn) {
-    const raw = handedOn || (window.location.hash || "").replace(/^#/, "");
+function consumeShareHash() {
+    const raw = (window.location.hash || "").replace(/^#/, "");
     if (!raw.startsWith("share=")) return null;
     // Strip it: the share view is one-shot, not ambient state.
     try {
@@ -5143,8 +5094,7 @@ async function init() {
     // /zoom as the initial view and stash any highlight for application
     // after trails load. The share hash is also stripped from the URL
     // here, it's a one-shot view restoration, not ambient state.
-    // Any event groups the link names come off the front first.
-    const shareState = consumeShareHash(consumeGroupsHash());
+    const shareState = consumeShareHash();
     // A share link opened in a tab already showing this map (pasted
     // into the address bar, or a PWA reusing its window) is a
     // same-document navigation: no boot, so nothing applied it, and
@@ -5152,7 +5102,7 @@ async function init() {
     // back to it. Reloading hands it to the boot path above, which
     // already orders the camera, highlight and lane builds.
     window.addEventListener("hashchange", () => {
-        if (/^#(share|groups)=/.test(window.location.hash)) window.location.reload();
+        if (window.location.hash.startsWith("#share=")) window.location.reload();
     });
     // Otherwise the saved view from the last session on this map, if
     // fresh: a share link is an explicit request and beats it.
@@ -12598,9 +12548,9 @@ function openEventShapePopup(props, lngLat) {
 // ============================================================
 // Parts of the event a rider turns on and off by name (Options, under
 // Places): the points, zones and lines tagged group=. CONFIG.eventGroups
-// lists them, empty on a map without any. `on` is a group's first-visit
-// state. A forced group is always on and has no row. Names are the only handle: a saved choice or a link
-// for a name the map no longer has does nothing.
+// lists their names, empty on a map without any. A group starts on, as
+// other points do. The name is the only handle: a saved choice for one
+// the map no longer has does nothing.
 //
 // Choices made on this page, over the stored ones, so a row still works
 // where the browser blocks storage.
@@ -12614,11 +12564,8 @@ function eventGroupKey(name) {
 }
 
 function eventGroupOn(name) {
-    const group = CONFIG.eventGroups.find((g) => g.name === name);
-    if (!group) return false;
-    if (group.forced) return true;
     if (_eventGroupChoice.has(name)) return _eventGroupChoice.get(name);
-    return !!LS.get(eventGroupKey(name), group.on);
+    return !!LS.get(eventGroupKey(name), true);
 }
 
 function setEventGroup(name, on) {
@@ -12634,7 +12581,7 @@ function setEventGroup(name, on) {
 // and again as each arrives.
 function applyEventGroups() {
     if (!map || !CONFIG.eventGroups.length) return;
-    const shown = CONFIG.eventGroups.map((g) => g.name)
+    const shown = CONFIG.eventGroups
         .filter((name) => eventGroupOn(name) || _forcedEventGroups.has(name));
     const isShown = (group) => !group || shown.includes(group);
     for (const m of eventPoiMarkers) {
@@ -14500,8 +14447,8 @@ function setupFloatingChrome() {
     // older index.html has too. Without it the map does without the rows
     // rather than failing to boot.
     const firstPlaceRow = document.getElementById("toggle-markers");
-    const rowGroups = firstPlaceRow ? CONFIG.eventGroups.filter((g) => !g.forced) : [];
-    rowGroups.forEach(({ name }, i) => {
+    const rowGroups = firstPlaceRow ? CONFIG.eventGroups : [];
+    rowGroups.forEach((name, i) => {
         const row = document.createElement("div");
         row.className = "opt-row opt-toggle-row";
         row.id = `toggle-event-group-${i}`;

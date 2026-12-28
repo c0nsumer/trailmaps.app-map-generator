@@ -1546,9 +1546,6 @@ def _event_mode_prepass(config):
     # (so the check sees the resolved value). The companion
     # relations-side pass runs in inject_config_into_template later.
     if config.get("event_mode"):
-        # Here as well as in resolve_into_config: a map without an event
-        # relation can still have groups, on event_mode.pois.
-        event_relation.check_group_lists(config)
         em = config["event_mode"] or {}
         em_routes_count = len(_as_list(em.get("routes")))
         em_featured_count = len(em.get("featured") or [])

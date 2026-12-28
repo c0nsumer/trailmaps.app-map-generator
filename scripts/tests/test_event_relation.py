@@ -397,8 +397,8 @@ def test_config_keys_follow_the_event():
     assert keys() == (False, False, [])
     assert keys(_event={**_event(), "zones": [], "lines": []}, event_mode={})[:2] == (True, False)
     pois = [{"name": "Lot", "coordinates": [0, 0], "group": "Parking"}]
-    assert keys(event_mode={"featured": [1], "pois": pois, "forced_groups": ["Parking"]}) == (
-        True, False, [{"name": "Parking", "on": True, "forced": True}])
+    assert keys(event_mode={"featured": [1], "pois": pois}) == (
+        True, False, ["Parking"])
 
 
 def test_the_basemap_stage_leaves_out_event_ways(monkeypatch, tmp_path):
@@ -521,37 +521,9 @@ def test_a_bad_relation_stops_the_build(capsys):
     assert "ref=winter" in capsys.readouterr().out
 
 
-def test_unknown_group_name_stops_the_build(capsys):
-    with pytest.raises(SystemExit):
-        _resolved(hidden_groups=["Infeild"])
-    out = capsys.readouterr().out
-    assert "Infeild" in out and "Infield" in out and "Marshals" in out
-
-
-def test_group_lists_are_stripped_like_the_groups():
-    em = _resolved(hidden_groups=["Infield "], forced_groups=[" Marshals"])["event_mode"]
-    groups = inject_config({**MINIMAL_CONFIG, "_event": _event(), "event_mode": em})["eventGroups"]
-    assert groups == [{"name": "Infield", "on": False, "forced": False},
-                      {"name": "Marshals", "on": True, "forced": True}]
-
-
 def test_groups_of_yaml_points_follow_the_relations():
-    c = _resolved(pois=[{"group": "Parking"}, {"group": "Infield"}, {}],
-                  forced_groups=["Parking"])
+    c = _resolved(pois=[{"group": "Parking"}, {"group": "Infield"}, {}])
     assert event_relation.event_groups(c) == ["Infield", "Marshals", "Parking"]
-
-
-def test_group_names_are_checked_without_a_relation(capsys):
-    from build import _event_mode_prepass
-
-    config = {"event_mode": {"featured": [1], "pois": [{"group": "Parking"}],
-                             "hidden_groups": ["Parking"]}}
-    _event_mode_prepass(config)
-    config["event_mode"]["forced_groups"] = ["Praking"]
-    with pytest.raises(SystemExit):
-        _event_mode_prepass(config)
-    out = capsys.readouterr().out
-    assert "Praking" in out and "Parking" in out
 
 
 def test_summary_line(capsys):

@@ -1589,33 +1589,10 @@ def _validate_about(report, config):
 
 
 _BACKGROUND_STYLE_ALLOWED = {"color", "pattern", "cap"}
-_GROUP_LIST_KEYS = ("hidden_groups", "forced_groups")
 
 
 def _is_name(value):
     return isinstance(value, str) and bool(value.strip())
-
-
-def _validate_group_lists(report, em):
-    """hidden_groups / forced_groups: group names as the .osm file spells
-    them. Whether a name exists is the build's check, not this one's."""
-    names = {}
-    for key in _GROUP_LIST_KEYS:
-        if key not in em:
-            continue
-        value = em[key]
-        if not isinstance(value, list) or not all(_is_name(v) for v in value):
-            report.err(f"event_mode.{key}", f"must be a list of group names, got {value!r}")
-            continue
-        # Trimmed as the build trims them, so the overlap below is seen.
-        names[key] = {v.strip() for v in value}
-    both = names.get("hidden_groups", set()) & names.get("forced_groups", set())
-    if both:
-        report.err(
-            "event_mode.forced_groups",
-            f"{sorted(both)} also in hidden_groups; a forced group has no toggle, "
-            "so list it in one only",
-        )
 
 
 def _validate_event_mode(report, config):
@@ -1641,8 +1618,6 @@ def _validate_event_mode(report, config):
         relation: auto           # "auto" or the ref= of a type=event
                                  # relation in osm_file.
         no_preride_style: {}     # dash dict (pattern, cap, colors).
-        hidden_groups: []        # group names off at first visit.
-        forced_groups: []        # group names on with no toggle.
 
     At least one of `routes`, `featured`, or `relation` must be given.
     """
@@ -1660,7 +1635,7 @@ def _validate_event_mode(report, config):
         em,
         {
             "routes", "featured", "background_style", "direction_arrows", "pois", "poi_color",
-            "gpx", "relation", "no_preride_style", *_GROUP_LIST_KEYS,
+            "gpx", "relation", "no_preride_style",
         },
     )
 
@@ -1707,8 +1682,6 @@ def _validate_event_mode(report, config):
             _validate_dash_dict(report, "event_mode.no_preride_style", style)
         else:
             report.err("event_mode.no_preride_style", f"expected dict, got {type(style).__name__}")
-
-    _validate_group_lists(report, em)
 
     # Trail labels name the ways a featured route runs on, and only OSM
     # relations have named ways; inline routes and custom_routes are bare

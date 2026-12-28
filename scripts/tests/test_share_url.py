@@ -24,7 +24,6 @@ APP_JS = REPO_ROOT / "templates" / "app.js"
 
 FUNCTIONS = [
     "isViewInRange",
-    "consumeGroupsHash",
     "consumeShareHash",
     "buildShareUrl",
     "currentViewHighlight",
@@ -54,12 +53,6 @@ for (const c of src.cases) {
             (c.winter && q.includes("season-field"))
             || (c.emergency && q.includes('toggle-emergency-routes') && q.includes('data-on="true"'))
                 ? {} : null) },
-        // [name, on, forced, startsOn] per group; most maps have none.
-        CONFIG: { eventGroups: (c.groups || []).map(([name, , forced, startsOn]) => (
-            { name, on: !!startsOn, forced })) },
-        eventGroupOn: (name) => c.groups.some(([n, on, forced]) => n === name && (on || forced)),
-        turnedOn: [],
-        setEventGroup: (name, on) => { if (on) ctx.turnedOn.push(name); },
         seasonMode: c.winter ? "winter" : "summer",
         emergencyOn: !!c.emergency,
         isRouteMode: () => true,
@@ -76,10 +69,7 @@ for (const c of src.cases) {
     };
     ctx.window = {
         location: { href: "https://example.test/map/", hash: "" },
-        history: { replaceState: (s, t, u) => {
-            if (c.historyBlocked) throw new Error("SecurityError");
-            ctx.window.location.hash = new URL(u).hash;
-        } },
+        history: { replaceState: (s, t, u) => { ctx.window.location.hash = new URL(u).hash; } },
     };
     vm.createContext(ctx);
     vm.runInContext(src.code, ctx);
@@ -90,10 +80,8 @@ for (const c of src.cases) {
     }
     ctx.window.location.href = "https://example.test/map/" + hash;
     ctx.window.location.hash = hash;
-    ctx.sharePart = vm.runInContext("consumeGroupsHash()", ctx);
-    const handedOn = ctx.window.location.hash;
-    const view = vm.runInContext("consumeShareHash(sharePart)", ctx);
-    results.push({ view, hash, handedOn, turnedOn: ctx.turnedOn, stripped: ctx.window.location.hash === "" });
+    const view = vm.runInContext("consumeShareHash()", ctx);
+    results.push({ view, hash, stripped: ctx.window.location.hash === "" });
 }
 process.stdout.write(JSON.stringify(results));
 """
@@ -219,59 +207,7 @@ def test_the_letter_adds_no_segment():
     assert res["view"]["emergency"] is True
 
 
-HOSTILE = ["Food & Drink", "A,B", "50% off", "<b>", "Départ", "share=1/2/3"]
-
-
-def test_groups_that_are_on_travel_ahead_of_the_view():
-    base = {"lng": -87.12345, "lat": 45.67891, "zoom": 14.5}
-    plain, none_on, on = _run([
-        base,
-        {**base, "groups": [["Marshals", False, False], ["Medical", False, True]]},
-        {**base, "highlight": {"kind": "route", "key": "12345"}, "groups": [
-            ["Medical", False, True], ["Off", False, False], *([n, True, False] for n in HOSTILE)]},
-    ])
-    assert plain["hash"] == none_on["hash"] == "#share=14.5/45.67891/-87.12345"
-    assert on["hash"] == (
-        "#groups=Food%20%26%20Drink,A%2CB,50%25%20off,%3Cb%3E,D%C3%A9part,share%3D1%2F2%2F3"
-        "&share=14.5/45.67891/-87.12345/r/12345")
-    assert on["turnedOn"] == HOSTILE
-    assert on["handedOn"] == "#share=14.5/45.67891/-87.12345/r/12345"
-    assert on["view"]["highlight"] == {"kind": "route", "key": "12345"} and on["stripped"]
-
-
-def test_a_link_leaves_out_groups_that_start_on():
-    base = {"lng": -87.12345, "lat": 45.67891, "zoom": 14.5}
-    ordinary, with_hidden = _run([
-        {**base, "groups": [["Infield", True, False, True], ["Marshals", False, False, False]]},
-        {**base, "groups": [["Infield", True, False, True], ["Marshals", True, False, False]]},
-    ])
-    assert ordinary["hash"] == "#share=14.5/45.67891/-87.12345"
-    assert with_hidden["hash"] == "#groups=Marshals&share=14.5/45.67891/-87.12345"
-
-
-def test_a_groups_link_keeps_its_view_where_history_is_off_limits():
-    # replaceState throws in some embedded contexts, so the hash still
-    # reads "#groups=..." when the share part is parsed.
-    [res] = _run([{"hash": "#groups=Marshals&share=14/45/-87/r/12345", "historyBlocked": True,
-                   "lng": 0, "lat": 0, "zoom": 0, "groups": [["Marshals", False, False]]}])
-    assert res["turnedOn"] == ["Marshals"] and not res["stripped"]
-    assert res["view"]["highlight"] == {"kind": "route", "key": "12345"}
-    [bare] = _run([{"hash": "#groups=Marshals", "historyBlocked": True,
-                    "lng": 0, "lat": 0, "zoom": 0, "groups": [["Marshals", False, False]]}])
-    assert bare["view"] is None
-
-
-@pytest.mark.parametrize("hash_, turned_on, handed_on", [
-    ("#groups=Marshals", ["Marshals"], ""),
-    # Unknown, forced, empty, and cut-short names are skipped one by one.
-    ("#groups=Gone,Medical,,%E0%A4%A,Marshals&share=14/45/-87", ["Marshals"], "#share=14/45/-87"),
-    ("#groups=&share=14/45/-87/t/A%26B", [], "#share=14/45/-87/t/A%26B"),
-    ("#groups=Marshals&other=1", ["Marshals"], ""),
-    ("#share=14/45/-87", [], "#share=14/45/-87"),
-    ("#elsewhere", [], "#elsewhere"),
-])
-def test_a_groups_link_hands_on_the_view(hash_, turned_on, handed_on):
-    [res] = _run([{"hash": hash_, "lng": 0, "lat": 0, "zoom": 0,
-                   "groups": [["Marshals", False, False], ["Medical", False, True]]}])
-    assert (res["turnedOn"], res["handedOn"]) == (turned_on, handed_on)
-    assert (res["view"] is not None) == ("share=" in hash_)
+@pytest.mark.parametrize("hash_", ["#groups=Marshals", "#groups=Marshals&share=14/45/-87", "#elsewhere"])
+def test_other_hashes_are_left_alone(hash_):
+    [res] = _run([{"hash": hash_, "lng": 0, "lat": 0, "zoom": 0}])
+    assert res["view"] is None and not res["stripped"]

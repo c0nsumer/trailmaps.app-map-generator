@@ -404,12 +404,6 @@ def event_groups(config):
     return list(dict.fromkeys(name for name in names if name))
 
 
-def listed_groups(em, key):
-    """The names in ``hidden_groups`` or ``forced_groups``, spelled as
-    event_groups spells them."""
-    return [group_name(name) for name in em.get(key) or []]
-
-
 def has_points(config):
     """Whether the map has any event point, from the relation or the YAML."""
     return bool((config.get("_event") or {}).get("points")
@@ -425,22 +419,6 @@ def has_shapes(config):
 def _exit_with(message):
     console.error(message)
     sys.exit(1)
-
-
-def check_group_lists(config):
-    """Stop the build when hidden_groups or forced_groups names a group
-    the map doesn't have. The validator can't tell: it never opens the
-    .osm file."""
-    em = config.get("event_mode") or {}
-    groups = event_groups(config)
-    problems = []
-    for key in ("hidden_groups", "forced_groups"):
-        unknown = [name for name in listed_groups(em, key) if name not in groups]
-        if unknown:
-            problems.append(f"event_mode.{key} names {', '.join(map(repr, unknown))}")
-    if problems:
-        _exit_with(f"{'; '.join(problems)}, but the map's groups are: "
-                   f"{', '.join(groups) or '(none)'}")
 
 
 def _with_new(existing, ids):
@@ -511,7 +489,6 @@ def resolve_into_config(config):
             "route; event mode needs something to feature")
 
     config["_event"] = event
-    check_group_lists(config)
 
     config["relations"] = _with_new(config.get("relations"), route_ids)
     em["featured"] = _with_new(em.get("featured"), route_ids)

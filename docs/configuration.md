@@ -131,8 +131,6 @@ into the same folder, and reference them by bare filename in the config.
 | `event_mode` | No | : | Optional event-mode block. Feature one or more routes prominently while every other route renders as muted context. Also carries `gpx:`, downloadable course files offered via a download FAB. See [Event mode](event-mode.md) for the schema and worked examples ([GPX downloads](event-mode.md#gpx-downloads)). |
 | `event_mode.relation` | No | : | `auto`, or the `ref=` tag of a `type=event` relation in `osm_file`. The map's event courses, points, zones, and lines come from that relation. Requires `osm_file`. Quote a `ref` that is all digits. A relation ID is not accepted, because JOSM renumbers negative IDs on every save. See [The event relation](event-mode.md#the-event-relation). |
 | `event_mode.no_preride_style` | No | `{pattern: [2, 1], cap: butt, colors: [black, "#FFD400"]}` | Dash for the event relation's `no_preride` routes. Takes `pattern`, `cap`, and `colors`. `colors` also sets the tape drawn where a course rides the same way. A part you leave out keeps its default. |
-| `event_mode.hidden_groups` | No | `[]` | Event group names that are off at a rider's first visit. Every other group starts on. A name the map doesn't have stops the build. It is a separate list from `default_visible`, which would replace the built-in layer set. See [Groups](event-mode.md#groups). |
-| `event_mode.forced_groups` | No | `[]` | Event group names that are always on and have no Options row. A name the map doesn't have stops the build. A group can't be in both this list and `hidden_groups`. |
 | `event_mode.pois[].kind` | No | : | One of `start`, `finish`, `aid`, `water`, `toilet`, `medical`, `parking`, `location`, `token`, `food`, `info`, `lap`, `neutral_support`, `split`, or `merge`. Picks how the POI draws. An unknown kind draws with the flag glyph. See [Points and kinds](event-mode.md#points-and-kinds). |
 | `event_mode.pois[].group` | No | : | Name of the event group the POI belongs to. A grouped POI shows and hides with its group. |
 
@@ -1471,10 +1469,6 @@ the device from the position fix the map already has for the Locate dot.
 A share link carries the camera plus an optional highlight, eg: `d/3` for a
 rating. Share links carry the technical rating only. An older `d/x2` link, from
 when exposure was a rating key, opens with no highlight.
-
-On an event map with [groups](event-mode.md#groups), a link can also name
-groups to turn on, as `#groups=<name>,<name>`. A share link names only the
-`hidden_groups` that are on. A position link follows as `&share=...`.
 
 The highlight, if any, is one token and its value after the camera, as `#share=<zoom>/<lat>/<lon>/<token>/<value>`. A share link carries at most one:
 

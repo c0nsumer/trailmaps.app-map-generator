@@ -12,7 +12,5 @@ title: "Example Event Map"
 osm_file: example-event.osm
 event_mode:
   relation: auto                   # the file's one type=event relation
-  # hidden_groups: []              # groups off at a first visit; the rest start on
-  # forced_groups: []              # always on, with no row in Options
   # no_preride_style:              # restyle the race-day-only dash and tape
   #   colors: [black, orange]
