@@ -9232,11 +9232,9 @@ const TAPE_LANE_STRIPE_LAYER = "race-day-lane-stripes";
 const TAPE_IMAGE = "race-day-tape-stripes";
 // px at the lane width stops (TRAIL_WIDTH_STOPS): the tape's width on
 // each side, and how far its outline reaches past each edge.
-const TAPE_WIDTH = [2.1, 4.5, 7.5];
+// Half a lane's width: wider, the tape outweighed the course it edges.
+const TAPE_WIDTH = [1.5, 3, 5];
 const TAPE_CASING = [0.5, 1, 1.5];
-// How far a selection moves the tape out. The lift's halo is wider than
-// the tape and would cover it; one px of overlap hides the seam.
-const TAPE_PUSH = ROUTE_LIFT_HALO_WIDTH - 1;
 
 function raceDayRouteIds() {
     return Object.keys(CONFIG.routes).filter((id) => CONFIG.routes[id].noPreride);
@@ -9380,9 +9378,9 @@ function joinTapePieces(pieces) {
 
 // One repeat of the diagonal stripes. MapLibre fits the tile's height to
 // the line's width, so its length alone sets how long a stripe is, and the
-// slant follows the width. A lane is within an eighth of the tape's width
-// at every zoom, which turns the slant by 3 degrees at most, so one image
-// serves both.
+// stripes scale with the width. One image serves the edge tape and a
+// lane that is tape itself: the lane is the wider, so its stripes come
+// out longer, at the same slant.
 function registerTapeImage() {
     if (!tapeIsStriped() || map.hasImage(TAPE_IMAGE)) return;
     const height = 16, width = 48, lean = 12;
@@ -9412,11 +9410,27 @@ function addRaceDayTapeLayers() {
     };
     const tape = {
         ...dim,
-        "line-offset": byZoom((i) => ["*", ["get", "side"],
-            ["+", (lane[i] + TAPE_WIDTH[i]) / 2, ["case", ["get", "pushed"], TAPE_PUSH, 0]]]),
+        "line-offset": byZoom((i) => ["*", ["get", "side"], (lane[i] + TAPE_WIDTH[i]) / 2]),
     };
+    // The lanes' own casing around the tape: without it a black stripe is
+    // lost on the dark basemap.
+    // Round ends, as a lane has: the casing then runs around the end of
+    // the tape, which a square cut left open.
+    add(TAPE_CASING_LAYER, "tape", "round", {
+        "line-color": laneCasingColor(),
+        "line-width": byZoom((i) => TAPE_WIDTH[i] + 2 * TAPE_CASING[i]),
+        ...tape,
+    });
+    add(TAPE_STRIPE_LAYER, "tape", "round", {
+        ...(tapeIsStriped() ? { "line-pattern": TAPE_IMAGE }
+            : { "line-color": CONFIG.routes[raceDayRouteIds()[0]].tapeColors[0] }),
+        "line-width": byZoom((i) => TAPE_WIDTH[i]),
+        ...tape,
+    });
     // The yellow a lifted lane would wear, for a selected race-day-only
-    // route, whose lane is clear or missing.
+    // route, whose lane is clear or missing. It lies over the edge tape,
+    // as a selected course's own glow does from the lanes layer: the
+    // selection reads first, and tape over the glow hid it.
     add(TAPE_LIFT_LAYER, "lift", "round", {
         "line-color": TAP_GLOW_COLOR,
         "line-width": byZoom((i) => lane[i] + 2 * ROUTE_LIFT_HALO_WIDTH),
@@ -9435,26 +9449,11 @@ function addRaceDayTapeLayers() {
             ...dim,
         });
     }
-    // The lanes' own casing around the tape: without it a black stripe is
-    // lost on the dark basemap.
-    // Round ends, as a lane has: the casing then runs around the end of
-    // the tape, which a square cut left open.
-    add(TAPE_CASING_LAYER, "tape", "round", {
-        "line-color": laneCasingColor(),
-        "line-width": byZoom((i) => TAPE_WIDTH[i] + 2 * TAPE_CASING[i]),
-        ...tape,
-    });
-    add(TAPE_STRIPE_LAYER, "tape", "round", {
-        ...(tapeIsStriped() ? { "line-pattern": TAPE_IMAGE }
-            : { "line-color": CONFIG.routes[raceDayRouteIds()[0]].tapeColors[0] }),
-        "line-width": byZoom((i) => TAPE_WIDTH[i]),
-        ...tape,
-    });
 }
 
 // Lays the tape out for the graph, the zoom, and the highlight in force:
-// lane positions are pixels at one zoom, and a selection moves the tape
-// or dims it with the lanes under it.
+// lane positions are pixels at one zoom, and a selection lights the tape
+// up or dims it with the lanes under it.
 let tapeToken = 0;
 function refreshRaceDayTape() {
     const src = map.getSource(TAPE_SOURCE);
@@ -9504,15 +9503,13 @@ function tapeFeatures(laneFeatures, graph) {
         const coords = pointsAlongEdge(f, edge.direction.get(route), laneFeatures);
         const forLane = tapeStandsFor(edge, lifted);
         if (forLane) lifts.push(tapeLine(coords, { part: "lift" }));
-        const pushed = forLane || route === lifted;
         const dimmed = lanesDimmed() && !routes.includes(lifted) && !bright.has(id);
         for (const side of tapeSides(route, routes)) {
-            pieces.push({ edge: id, coords, side, look: `${pushed}|${dimmed}`, pushed, dimmed });
+            pieces.push({ edge: id, coords, side, look: `${dimmed}`, dimmed });
         }
     }
     return lifts.concat(joinTapePieces(pieces).map(
-        ({ coords, side, pushed, dimmed }) =>
-            tapeLine(coords, { part: "tape", side, pushed, dimmed })));
+        ({ coords, side, dimmed }) => tapeLine(coords, { part: "tape", side, dimmed })));
 }
 
 // Build the full graph from the shipped features and order the
@@ -16401,13 +16398,14 @@ function laneLayerAnchor() {
     return map.getLayer(LANE_STACK_TOP_ID) ? LANE_STACK_TOP_ID : undefined;
 }
 
-// The wash directly under the tap glow, or under the lanes before the
-// glow exists, or, at style load before either, directly above the
+// The wash directly under the lowest of the race-day edge tape and the
+// glows, or under the lanes before any exists, or, at style load before either, directly above the
 // last basemap symbol layer (the glow and the lanes then insert above
 // it). Every path ends with basemap symbols < wash < glow < lanes.
 function placeWashUnderLift(basemapSymbolIds) {
     if (!map.getLayer("dim-tint")) return;
-    const lowestLift = [HERE_GLOW_LAYER, TAP_GLOW_LAYER].find((id) => map.getLayer(id));
+    const lowestLift = [TAPE_CASING_LAYER, HERE_GLOW_LAYER, TAP_GLOW_LAYER]
+        .find((id) => map.getLayer(id));
     if (lowestLift) {
         map.moveLayer("dim-tint", lowestLift);
         return;
@@ -16426,15 +16424,15 @@ function placeWashUnderLift(basemapSymbolIds) {
     map.moveLayer("dim-tint", next);
 }
 
-// The on-trail glow, the tap glow, the race-day tape, then the lanes.
-// No-op until the tap glow and the lanes exist. The tape is above the tap
-// glow, so a tapped stretch keeps its stripes and glows outside them.
+// The race-day edge tape, the on-trail glow, the tap glow, the race-day
+// route's own glow and striped lane, then the lanes. No-op until the tap
+// glow and the lanes exist. Every glow is above the edge tape: tape over a
+// glow hid the selection it marks.
 function moveTapLiftUnderLanes() {
     if (map.getLayer(LANE_LAYER_ID) && map.getLayer(TAP_GLOW_LAYER)) {
-        map.moveLayer(TAP_GLOW_LAYER, LANE_LAYER_ID);
-        if (map.getLayer(HERE_GLOW_LAYER)) map.moveLayer(HERE_GLOW_LAYER, TAP_GLOW_LAYER);
-        for (const id of [TAPE_LIFT_LAYER, TAPE_LANE_CASING_LAYER, TAPE_LANE_STRIPE_LAYER,
-            TAPE_CASING_LAYER, TAPE_STRIPE_LAYER]) {
+        const under = [TAPE_CASING_LAYER, TAPE_STRIPE_LAYER, HERE_GLOW_LAYER, TAP_GLOW_LAYER,
+            TAPE_LIFT_LAYER, TAPE_LANE_CASING_LAYER, TAPE_LANE_STRIPE_LAYER];
+        for (const id of under) {
             if (map.getLayer(id)) map.moveLayer(id, LANE_LAYER_ID);
         }
     }

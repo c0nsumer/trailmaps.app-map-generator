@@ -1011,26 +1011,25 @@ def test_the_example_tapes_only_the_stretch_its_course_shares(seen):
     assert sorted(g["edges"]) == [
         ["Field Crossing", ["-103"], None], ["Orchard Flow", ["-101"], "-103"]]
     assert g["order"] == [
-        "dim-tint", "trail-tap-glow", "race-day-tape-lift", "race-day-lane-casing",
-        "race-day-lane-stripes", "race-day-tape-casing", "race-day-tape-stripes",
+        "dim-tint", "race-day-tape-casing", "race-day-tape-stripes", "trail-tap-glow",
+        "race-day-tape-lift", "race-day-lane-casing", "race-day-lane-stripes",
         "trail-lanes"]
     assert g["courseHidden"] == [["-103"]]
 
 
 def test_the_tape_follows_the_selection(seen):
-    def tape(pushed, dimmed):
-        return [{"part": "tape", "side": side, "pushed": pushed, "dimmed": dimmed}
-                for side in (-1, 1)]
+    def tape(dimmed):
+        return [{"part": "tape", "side": side, "dimmed": dimmed} for side in (-1, 1)]
 
     def lane(dimmed):
         return [{"part": "lane", "dimmed": dimmed}]
     g = seen["tape"]
-    assert g["rest"] == tape(False, False) + lane(False)
-    assert g["course"] == tape(True, False) + lane(True)
-    assert g["other"] == tape(False, True) + lane(True)
+    assert g["rest"] == tape(False) + lane(False)
+    assert g["course"] == tape(False) + lane(True)
+    assert g["other"] == tape(True) + lane(True)
     # Both kinds glow: the taped stretch and the route's own lane.
     lift = {"part": "lift"}
-    assert [p for p in g["raceDay"] if p != lift] == tape(True, False) + lane(False)
+    assert [p for p in g["raceDay"] if p != lift] == tape(False) + lane(False)
     assert g["raceDay"][0] == g["raceDay"][-2] == lift
 
 
