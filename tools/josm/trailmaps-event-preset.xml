@@ -41,7 +41,7 @@
         <list_entry value="toilet" display_value="Toilets" icon="icons/toilet.svg" />
         <list_entry value="medical" display_value="Medical" icon="icons/medical.svg" />
         <list_entry value="parking" display_value="Parking" icon="icons/parking.svg" />
-        <list_entry value="post" display_value="Post" short_description="Named staff spot" icon="icons/post.svg" />
+        <list_entry value="post" display_value="Post" icon="icons/post.svg" />
         <list_entry value="token" display_value="Token" icon="icons/token.svg" />
         <list_entry value="food" display_value="Food" icon="icons/food.svg" />
         <list_entry value="info" display_value="Info" icon="icons/info.svg" />

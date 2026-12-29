@@ -215,19 +215,10 @@ def icon_files():
 # ----------------------------------------------------------------------
 
 
-KIND_NOTES = {"post": "Named staff spot"}
-
-
 def preset_kinds():
     lines = []
     for kind, (name, _mdi, _path) in KINDS.items():
-        if kind in KIND_NOTES:
-            lines.append(
-                f'        <list_entry value="{kind}" display_value="{name}" '
-                f'short_description="{KIND_NOTES[kind]}" icon="icons/{kind}.svg" />'
-            )
-        else:
-            lines.append(f'        <list_entry value="{kind}" display_value="{name}" icon="icons/{kind}.svg" />')
+        lines.append(f'        <list_entry value="{kind}" display_value="{name}" icon="icons/{kind}.svg" />')
     return "\n".join(lines)
 
 
