@@ -1,5 +1,5 @@
-"""The kinds of an event point: the one list the preset, the paint style, and
-the icons are made from. Run make.py after changing it.
+"""The kinds of an event point: the one list the preset, the paint style, the
+validator rules, and the icons are made from. Run make.py after changing it.
 
 The order and the names are the map generator's (EVENT_KINDS in
 scripts/validate_config.py, and the kind table in templates/app.js). The glyphs

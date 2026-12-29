@@ -11,24 +11,24 @@
 -->
 <presets xmlns="http://josm.openstreetmap.de/tagging-preset-1.0"
          author="Steve Vigneau"
-         version="0.2.0"
+         version="0.5.0"
          shortdescription="trailmaps.app Event Relations"
-         description="Tags and roles for a private trailmaps.app event file: the type=event relation, its courses, points, zones, and lines. These are not OpenStreetMap tags. Never upload them.">
+         description="Tags and roles for a private trailmaps.app event file. Not OpenStreetMap tags. Never upload.">
 
     <chunk id="private">
-        <label text="Private trailmaps.app tags, not OpenStreetMap tags. Never upload this file." />
+        <label text="Private trailmaps.app tags, not OpenStreetMap tags. Never upload." />
         <space />
     </chunk>
 
     <chunk id="group">
-        <combo key="group" text="Group (optional; only to put this in the other of the map's two sets, Infield and On Course)" editable="false" values_sort="false">
+        <combo key="group" text="Group (optional; overrides the default)" editable="false" values_sort="false">
             <list_entry value="infield" display_value="Infield" />
             <list_entry value="course" display_value="On Course" />
         </combo>
     </chunk>
 
     <chunk id="colour">
-        <text key="colour" text="Colour (optional; a CSS color name, or hex like #2E6FD9; with none, a zone is gray, and a line is dark on a light map and light on a dark map)" />
+        <text key="colour" text="Color (optional; CSS name or hex, eg: #2E6FD9)" />
     </chunk>
 
     <!-- The kind= values of a point, from kinds.py. -->
@@ -58,19 +58,17 @@
         <item name="Event" icon="icons/event.svg" type="relation" preset_name_label="true">
             <reference ref="private" />
             <key key="type" value="event" />
-            <text key="name" text="Name (the event's name)" />
-            <text key="ref" text="Ref (a short id like example-race; needed when the file holds more than one event, as the map's config finds the event by it)" />
+            <text key="name" text="Name" />
+            <text key="ref" text="Ref (short id, eg: example-race; needed if the file has more than one event)" />
             <space />
-            <label text="Add each course, point, zone, and line as a member, with its role:" />
-            <label text="course, no_preride (route relations), point (a node), zone (a closed way), line (a way)." />
-            <label text="A member with a mistyped role draws as nothing on the map." />
-            <label text="Keep upload='never' on the file's &lt;osm&gt; line." />
+            <label text="Roles: course, no_preride (route relations), point (node), zone (closed way), line (way)." />
+            <label text="A member with an unknown role is dropped. Keep upload='never' on the file's &lt;osm&gt; element." />
             <roles>
-                <role key="course" text="Course (a route relation)" requisite="optional" type="relation" member_expression="type=route" />
-                <role key="no_preride" text="Race day only (a route relation)" requisite="optional" type="relation" member_expression="type=route" />
-                <role key="point" text="Point (a node)" requisite="optional" type="node" />
-                <role key="zone" text="Zone (a closed way)" requisite="optional" type="closedway" />
-                <role key="line" text="Line (a way)" requisite="optional" type="way,closedway" />
+                <role key="course" text="Course (route relation)" requisite="optional" type="relation" member_expression="type=route" />
+                <role key="no_preride" text="Race-day-only route (route relation)" requisite="optional" type="relation" member_expression="type=route" />
+                <role key="point" text="Point (node)" requisite="optional" type="node" />
+                <role key="zone" text="Zone (closed way)" requisite="optional" type="closedway" />
+                <role key="line" text="Line (way)" requisite="optional" type="way,closedway" />
             </roles>
         </item>
 
@@ -80,69 +78,64 @@
             <reference ref="private" />
             <key key="type" value="route" />
             <key key="route" value="mtb" />
-            <text key="name" text="Name (required; shown in the map's routes panel)" />
-            <text key="colour" text="Colour (optional; a CSS color name, or hex like #7A1F5C; gray with none)" />
-            <check key="oneway" text="Set direction (ridden in the order of its members)" value_on="yes" disable_off="true" />
+            <text key="name" text="Name (required; shown in the routes panel)" />
+            <text key="colour" text="Color (optional; CSS name or hex, eg: #7A1F5C; default gray)" />
+            <check key="oneway" text="Directed (ridden in member order)" value_on="yes" disable_off="true" />
             <space />
-            <label text="Add the ways in riding order, and a way once for each time it is ridden." />
-            <label text="With a set direction, each way must share an end node with the one before it." />
-            <label text="The roles of the ways (eg: forward) are not read." />
-            <label text="Then add this relation to the event with the role 'course'." />
+            <label text="Add the ways in riding order, once per pass. Their roles (eg: forward) are ignored." />
+            <label text="If directed, each way must share an end node with the one before it." />
+            <label text="Add this relation to the event with the role 'course'." />
         </item>
 
         <item name="Event Race-Day-Only Route" icon="icons/no_preride.svg" type="relation" preset_name_label="true">
             <reference ref="private" />
             <key key="type" value="route" />
             <key key="route" value="mtb" />
-            <text key="name" text="Name (required; shown in the map's routes panel)" />
-            <check key="oneway" text="Set direction (ridden in the order of its members)" value_on="yes" disable_off="true" />
+            <text key="name" text="Name (required; shown in the routes panel)" />
+            <check key="oneway" text="Directed (ridden in member order)" value_on="yes" disable_off="true" />
             <space />
-            <label text="A stretch ridden on race day only. It draws as yellow and black hazard tape." />
-            <label text="A colour= tag here is not used." />
-            <label text="Leave Set direction off where this covers a one-way trail that the course rides in reverse." />
-            <label text="Then add this relation to the event with the role 'no_preride'." />
+            <label text="Draws as yellow and black hazard tape. A colour= is ignored." />
+            <label text="Leave Directed off if this covers a one-way trail ridden in reverse." />
+            <label text="Add this relation to the event with the role 'no_preride'." />
         </item>
 
         <separator />
 
         <item name="Event Point" icon="icons/flag.svg" type="node" preset_name_label="true">
             <reference ref="private" />
-            <text key="name" text="Name (optional; with none, the point goes by its kind's name)" />
+            <text key="name" text="Name (optional; default is the kind)" />
             <combo key="kind" text="Kind (picks the icon; with none, a flag and a build warning)" editable="false" values_searchable="true" values_sort="false" match="key">
                 <reference ref="kinds" />
             </combo>
-            <text key="colour" text="Colour (optional; a CSS color name, or hex like #2E6FD9; with none, the event's red)" />
+            <text key="colour" text="Color (optional; CSS name or hex, eg: #2E6FD9; default red)" />
             <text key="description" text="Description (optional; shown in the popup)" />
-            <check key="directions" text="Add a Get Directions link to the popup" value_on="yes" disable_off="true" />
+            <check key="directions" text="Get Directions link in the popup" value_on="yes" disable_off="true" />
             <reference ref="group" />
             <space />
-            <label text="With no group, the kind picks the set. On Course: start, finish, lap, split, merge, token, aid, water, post, neutral support." />
-            <label text="Infield: parking, toilets, medical, food, info, awards. A point with no kind and no group is always shown." />
-            <label text="Draw a new node. Don't reuse one of the park's own nodes." />
-            <label text="Then add this node to the event with the role 'point'." />
+            <label text="Default group, by kind. On Course: start, finish, lap, split, merge, token, aid, water, post, neutral_support." />
+            <label text="Infield: parking, toilet, medical, food, info, awards. No kind and no group: always shown." />
+            <label text="Draw a new node (not one of the park's) and add it to the event with the role 'point'." />
         </item>
 
         <item name="Event Zone" icon="icons/zone.svg" type="closedway" preset_name_label="true">
             <reference ref="private" />
-            <text key="name" text="Name (optional; the zone's label)" />
+            <text key="name" text="Name (optional)" />
             <reference ref="colour" />
-            <text key="description" text="Description (optional; shown when the zone is tapped)" />
+            <text key="description" text="Description (optional; shown in the popup)" />
             <reference ref="group" />
             <space />
-            <label text="With no group, a zone is Infield." />
-            <label text="Draw a new closed way. Don't reuse one of the park's own ways." />
-            <label text="Then add this way to the event with the role 'zone'." />
+            <label text="Default group: Infield." />
+            <label text="Draw a new closed way (not one of the park's) and add it to the event with the role 'zone'." />
         </item>
 
         <item name="Event Line" icon="icons/line.svg" type="way,closedway" preset_name_label="true">
             <reference ref="private" />
-            <text key="name" text="Name (optional; shown when the line is tapped)" />
+            <text key="name" text="Name (optional; shown in the popup)" />
             <reference ref="colour" />
             <reference ref="group" />
             <space />
-            <label text="With no group, a line is Infield." />
-            <label text="Draw a new way. Don't reuse one of the park's own ways." />
-            <label text="Then add this way to the event with the role 'line'." />
+            <label text="Default group: Infield." />
+            <label text="Draw a new way (not one of the park's) and add it to the event with the role 'line'." />
         </item>
 
     </group>

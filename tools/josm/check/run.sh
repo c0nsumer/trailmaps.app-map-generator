@@ -13,7 +13,7 @@
 #   3. loads the zip as a preset and as a paint style, and the validator
 #      rules, with JOSM's classes; applies the style and the rules to the
 #      example event and to check/mistakes.osm; and fails on any parse error,
-#      missing icon, unreadable colour, warning in JOSM's log, or a validator
+#      missing icon, unreadable color, warning in JOSM's log, or a validator
 #      finding that the test file does not expect (or the lack of one it does);
 #   4. renders both files with JOSM's renderer to dist/check-example.png and
 #      dist/check-mistakes.png, to look at.

@@ -1,11 +1,10 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <!-- A test file for tools/josm/check/run.sh, at an invented spot. It holds one
-     point of every kind, points and zones in each sort of colour= (used and
-     not), and each mistake the paint style marks in magenta. The check:ink and
-     check:fill tags say what Check.java expects a point to draw as, and
-     check:flag names the level (error, warning, or other) the validator
-     rules should flag an object at. It is not an
-     example of a good event file: see configs/example/example-event.osm. -->
+     point of every kind, points and zones in each sort of colour= (usable and
+     not), ways in one or more routes, and each mistake the paint style or the
+     validator rules mark. Its check: tags (ink, fill, bands, tape, label,
+     text, mistake, flag) say what Check.java expects. It is not an example of
+     a good event file: see configs/example/example-event.osm. -->
 <osm version='0.6' upload='never' generator='hand'>
   <!-- One point of every kind, in the event red -->
   <node id='-1' lat='43.605600' lon='-83.089900'><tag k='kind' v='start' /></node>
@@ -24,7 +23,7 @@
   <node id='-14' lat='43.605600' lon='-83.086013'><tag k='kind' v='split' /></node>
   <node id='-15' lat='43.605600' lon='-83.085714'><tag k='kind' v='merge' /></node>
   <node id='-972' lat='43.605600' lon='-83.085415'><tag k='kind' v='awards' /></node>
-  <!-- Points with a colour=: the first six are used, the last three are not -->
+  <!-- Points with a colour=: all usable but Not a colour and Has alpha -->
   <node id='-16' lat='43.605420' lon='-83.089900'><tag k='name' v='Dark hex' /><tag k='check:ink' v='light' /><tag k='check:fill' v='#1B5E20' /><tag k='kind' v='aid' /><tag k='colour' v='#1B5E20' /></node>
   <node id='-17' lat='43.605420' lon='-83.089422'><tag k='name' v='Pale hex' /><tag k='check:ink' v='dark' /><tag k='check:fill' v='#FFEB3B' /><tag k='kind' v='water' /><tag k='colour' v='#FFEB3B' /></node>
   <node id='-18' lat='43.605420' lon='-83.088943'><tag k='name' v='Short hex' /><tag k='check:ink' v='dark' /><tag k='check:fill' v='#00AAFF' /><tag k='kind' v='info' /><tag k='colour' v='#0af' /></node>
@@ -49,7 +48,7 @@
   <way id='-102'><nd ref='-32' /><nd ref='-33' /><tag k='highway' v='path' /><tag k='name' v='Race day only trail' /><tag k='check:bands' v='' /><tag k='check:label' v='Race Day Only' /><tag k='check:tape' v='lane' /></way>
   <node id='-34' lat='43.605040' lon='-83.088340' />
   <node id='-35' lat='43.605040' lon='-83.087820' />
-  <way id='-103'><nd ref='-34' /><nd ref='-35' /><tag k='highway' v='path' /><tag k='name' v='Course with a bad colour' /><tag k='check:bands' v='#9E9E9E' /><tag k='check:label' v='Bad colour course' /><tag k='check:tape' v='' /></way>
+  <way id='-103'><nd ref='-34' /><nd ref='-35' /><tag k='highway' v='path' /><tag k='name' v='Course with an unusable colour=' /><tag k='check:bands' v='#9E9E9E' /><tag k='check:label' v='Bad colour course' /><tag k='check:tape' v='' /></way>
   <node id='-36' lat='43.604920' lon='-83.089900' />
   <node id='-37' lat='43.604920' lon='-83.089510' />
   <node id='-38' lat='43.604810' lon='-83.089510' />
@@ -86,13 +85,13 @@
   <way id='-111'><nd ref='-58' /><nd ref='-59' /><nd ref='-60' /><tag k='name' v='Open zone' /><tag k='check:flag' v='error' /></way>
   <node id='-61' lat='43.604450' lon='-83.089380' />
   <node id='-62' lat='43.604450' lon='-83.088990' />
-  <way id='-112'><nd ref='-61' /><nd ref='-62' /><tag k='name' v='Role is lines' /><tag k='check:flag' v='warning' /></way>
+  <way id='-112'><tag k='check:mistake' v='yes' /><nd ref='-61' /><nd ref='-62' /><tag k='name' v='Role is lines' /><tag k='check:flag' v='warning' /></way>
   <node id='-63' lat='43.604450' lon='-83.088860' />
   <node id='-64' lat='43.604450' lon='-83.088470' />
-  <way id='-113'><nd ref='-63' /><nd ref='-64' /><tag k='name' v='Way as a point' /><tag k='check:flag' v='warning' /></way>
+  <way id='-113'><tag k='check:mistake' v='yes' /><nd ref='-63' /><nd ref='-64' /><tag k='name' v='Way as a point' /><tag k='check:flag' v='warning' /></way>
   <node id='-65' lat='43.604450' lon='-83.088340' />
   <node id='-66' lat='43.604450' lon='-83.087950' />
-  <way id='-114'><nd ref='-65' /><nd ref='-66' /><tag k='highway' v='path' /><tag k='name' v='Way as a course' /><tag k='check:flag' v='error' /></way>
+  <way id='-114'><tag k='check:mistake' v='yes' /><nd ref='-65' /><nd ref='-66' /><tag k='highway' v='path' /><tag k='name' v='Way as a course' /><tag k='check:flag' v='error' /></way>
   <node id='-67' lat='43.604390' lon='-83.087820'><tag k='name' v='Node as a zone' /><tag k='check:flag' v='warning' /></node>
   <node id='-68' lat='43.604390' lon='-83.086960'><tag k='name' v='No role' /><tag k='check:flag' v='warning' /></node>
   <!-- More for the validator: one of the park's own nodes used as a point, a
@@ -106,9 +105,9 @@
   <relation id='-204'><member type='way' ref='-190' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Course with a group' /><tag k='colour' v='navy' /><tag k='group' v='infield' /><tag k='check:flag' v='warning' /></relation>
   <relation id='-205'><member type='way' ref='-190' role='' /><tag k='type' v='route' /><tag k='route' v='mtb' /><tag k='name' v='Race day only with a colour' /><tag k='colour' v='red' /><tag k='check:flag' v='other' /></relation>
   <relation id='-301'><member type='relation' ref='-201' role='course' /><tag k='type' v='event' /><tag k='check:flag' v='other' /></relation>
-  <!-- Ways in more than one route: check:bands is the colour of each band, from
-       the middle out, and check:label is the route label along the way; check:tape is lane, sides, or
-       nothing -->
+  <!-- Ways in more than one route: check:bands is the color of each band, from
+       the middle out, check:label is the route label along the way, and
+       check:tape is lane, sides, or nothing -->
   <node id='-910' lat='43.604050' lon='-83.089900' />
   <node id='-911' lat='43.604050' lon='-83.089280' />
   <way id='-191'><nd ref='-910' /><nd ref='-911' /><tag k='highway' v='path' /><tag k='name' v='In two courses' /><tag k='check:bands' v='#7A1F5C,#FFA500' /><tag k='check:label' v='Course + Second course' /><tag k='check:tape' v='' /></way>

@@ -1,7 +1,7 @@
-// Loads the zip the way JOSM does, as a tagging preset, as a map paint style,
-// and as validator rules, applies the style and the rules to every object of
-// each .osm file, and fails on anything JOSM complains about. Run by
-// check/run.sh.
+// Loads the zip as a tagging preset and as a map paint style, and the validator
+// rules from their own file, applies the style and the rules to every object
+// of each .osm file, and fails on anything JOSM complains about or a check:
+// tag does not expect. Run by check/run.sh.
 
 import java.io.FileInputStream;
 import java.util.ArrayList;
@@ -108,7 +108,7 @@ public class Check {
             }
         }
 
-        // Every CSS colour name but the ones named is a colour JOSM knows, and
+        // Every CSS color name but the ones named is a color JOSM knows, and
         // the same one.
         for (int i = 2; i < args.length; i++) {
             if (!args[i].endsWith("css_colors.py")) {
@@ -121,13 +121,13 @@ public class Check {
                 java.awt.Color color = CSSColors.get(line.group(1));
                 if (color == null) {
                     if (!"rebeccapurple".equals(line.group(1))) {
-                        problems.add("JOSM does not know the colour name " + line.group(1));
+                        problems.add("JOSM does not know the color name " + line.group(1));
                     }
                     continue;
                 }
                 known++;
                 if (!line.group(2).equals(String.format("#%02X%02X%02X", color.getRed(), color.getGreen(), color.getBlue()))) {
-                    problems.add("JOSM has another colour for " + line.group(1) + " than css_colors.py");
+                    problems.add("JOSM has another color for " + line.group(1) + " than css_colors.py");
                 }
             }
             System.out.println("colours: JOSM knows " + known + " of the names in css_colors.py");
@@ -190,6 +190,10 @@ public class Check {
                 if (any) {
                     styled++;
                 }
+                // A point that lost its fill layer would pass the checks above.
+                if (primitive.get("check:fill") != null && !cascades.hasLayer("tm_fill")) {
+                    problems.add(args[i] + ": '" + primitive.get("name") + "' has no fill");
+                }
 
                 // What the test file says a way's course bands and route label are.
                 String bands = primitive.get("check:bands");
@@ -219,7 +223,7 @@ public class Check {
                     Cascade names = cascades.getCascade("tm_route_names");
                     String label = names == null ? "" : names.get("text", "", String.class);
                     if (!primitive.get("check:label").equals(label)) {
-                        problems.add(args[i] + ": '" + primitive.get("name") + "' should be labelled '" + primitive.get("check:label") + "', got '" + label + "'");
+                        problems.add(args[i] + ": '" + primitive.get("name") + "' should be labeled '" + primitive.get("check:label") + "', got '" + label + "'");
                     }
                     // Zoomed out to where a way of the test file is some 40 px
                     // long, the label does not fit and must be left off.
@@ -230,9 +234,11 @@ public class Check {
                     if (!farLabel.isEmpty()) {
                         problems.add(args[i] + ": '" + primitive.get("name") + "' should have no label when zoomed out, got '" + farLabel + "'");
                     }
+                }
+                if (primitive instanceof org.openstreetmap.josm.data.osm.Way) {
                     boolean mistake = cascades.hasLayer("tm_mistake") && cascades.getCascade("tm_mistake").get("color") != null;
                     if (mistake != "yes".equals(primitive.get("check:mistake"))) {
-                        problems.add(args[i] + ": '" + primitive.get("name") + "' is " + (mistake ? "" : "not ") + "drawn as a mistake");
+                        problems.add(args[i] + ": " + primitive.getPrimitiveId() + " '" + primitive.get("name") + "' is " + (mistake ? "" : "not ") + "drawn as a mistake");
                     }
                 }
                 String text = primitive.get("check:text");

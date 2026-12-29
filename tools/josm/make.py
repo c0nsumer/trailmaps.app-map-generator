@@ -14,8 +14,8 @@ It writes:
   load. It is kept in git, so it can be downloaded and used as it is. The
   validator rules load from their own file.
 
-The kinds are in kinds.py and the CSS color names are in css_colors.py. Nothing
-else names a kind by hand. The README says how to add one.
+The kinds are in kinds.py and the CSS color names are in css_colors.py. The
+README says how to add a kind.
 """
 
 import io
@@ -118,7 +118,7 @@ def menu_chip(path):
 def map_chip(path, ink):
     """The chip's white border and glyph, with a clear middle.
 
-    The paint style draws the fill under it, so one icon serves every colour.
+    The paint style draws the fill under it, so one icon serves every color.
     """
     m = MARGIN
     outer = _rounded_rect(m, m, CHIP, RADIUS)
@@ -141,9 +141,9 @@ def map_shadow():
     )
 
 
-# The hazard tape of a race-day-only stretch: diagonal stripes in the map's two
-# default colours. One repeat is three times as long as the tape is wide, half
-# in each colour, and leans by three quarters of the width, as the map's own
+# The hazard tape of a race-day-only route: diagonal stripes in the map's two
+# default colors. One repeat is three times as long as the tape is wide, half
+# in each color, and leans by three quarters of the width, as the map's own
 # tile does (registerTapeImage in templates/app.js).
 TAPE = ("#000000", "#FFD400")
 TAPE_LANE = 6  # px: a race-day-only way that no course rides
@@ -211,7 +211,7 @@ def icon_files():
 
 
 # ----------------------------------------------------------------------
-# The generated parts of the preset and the style
+# The generated parts of the preset, the style, and the validator rules
 # ----------------------------------------------------------------------
 
 
@@ -245,7 +245,7 @@ def style_colours():
     pale = {name for name, value in CSS_COLORS.items() if ink_for(value) == "dark"}
     member = "relation[type=event] > *"
     rules = [
-        "/* A colour= the map would use: a 3 or 6 digit hex colour, or a CSS colour name. */",
+        "/* A colour= the map would use: a 3 or 6 digit hex color, or a CSS color name. */",
         f'{member}[colour=~/^{HEX}$/] {{ tm_colour: tag("colour"); }}',
         f'{member}[colour=~{_names_regex(known)}] {{ tm_colour: lower(tag("colour")); }}',
     ]
@@ -263,7 +263,7 @@ def style_colours():
     )
     rules += [
         "",
-        "/* A point on a pale colour takes the dark glyph, by the app's rule: white",
+        "/* A point on a pale color takes the dark glyph, by the app's rule: white",
         f"   unless {INK['dark']} has the higher WCAG contrast. That is a luminance",
         f"   over {DARK_ABOVE:.4f}. The names are worked out by make.py. */",
         f'{POINT}[colour=~{_names_regex(pale)}] {{ tm_ink: "dark"; }}',
@@ -274,7 +274,7 @@ def style_colours():
     return "\n".join(rules)
 
 
-# How many of a way's routes the style looks at: the colours of its courses,
+# How many of a way's routes the style looks at: the colors of its courses,
 # and the names of its event routes. JOSM gives a way the colour= values (and
 # the name= values) of all the relations it is in, as one sorted list each, so
 # the park's own routes take up places in it too.
@@ -283,8 +283,8 @@ BAND = 11  # px: the band of a way's first course
 RING = 8  # px: what each further course adds to the width (half on each side)
 NO_COLOUR = "#9E9E9E"
 LABEL_GLYPH = 6  # px: room allowed for each character of a route label
-# Web Mercator metres to a pixel at zoom 0. A way is at least this many pixels
-# long at zoom z: its length in metres, times 2 to the z, divided by this.
+# Web Mercator meters to a pixel at zoom 0. A way is at least this many pixels
+# long at zoom z: its length in meters, times 2 to the z, divided by this.
 ZOOM_0 = 156543.03
 LABEL_ZOOMS = range(15, 24)
 
@@ -296,11 +296,12 @@ def style_courses():
     MapCSS matches a way to one parent relation only, so a way in two courses
     cannot be styled once for each. Instead the way asks for the colour= of
     every relation it is in, and a search then says which of those belong to
-    one of the event's courses. Each such colour takes the next band out."""
+    one of the event's courses. Each such color takes the next band out."""
     in_course = 'way[is_prop_set("tm_in_course", "default")]'
     in_plain_course = 'way[is_prop_set("tm_in_plain_course", "default")]'
     in_no_preride = 'way[is_prop_set("tm_in_no_preride", "default")]'
     and_in_course = '[is_prop_set("tm_in_course", "default")]'
+    and_in_plain_course = '[is_prop_set("tm_in_plain_course", "default")]'
     not_in_course = '[!is_prop_set("tm_in_course", "default")]'
     by_hand = "rebeccapurple"  # JOSM knows every CSS name but this one
     usable = "^(#([0-9a-f]{3}|[0-9a-f]{6})|" + "|".join(sorted(CSS_COLORS)) + ")$"
@@ -315,11 +316,10 @@ def style_courses():
 
     last = f'any(prop("tm_next", "tm_course_{ROUTE_SLOTS - 1}"), 0)'
     rules = [
-        "/* Which ways are in the event's routes. These are the only rules that run",
-        "   on every way that is in a relation; the rest run on these ways alone.",
-        "   They mark the way on its default layer, where the rules below look. */",
+        "/* Which ways are in the event's routes. They are marked on the default",
+        "   layer, so the rules below run on these ways alone. */",
         f"{is_role('course')} {{ tm_in_course: 1; }}",
-        f"{is_role('course', '[!colour]')} {{ tm_in_plain_course: 1; }}",
+        f"{is_role('course', '[!colour]')}{and_in_course} {{ tm_in_plain_course: 1; }}",
         f"{is_role('no_preride')} {{ tm_in_no_preride: 1; }}",
         "",
     ]
@@ -328,7 +328,7 @@ def style_courses():
         before = f'any(prop("tm_next", "tm_course_{slot - 1}"), 0)' if slot else "0"
         colour = f'prop("tm_route_colour", "{layer}")'
         # A search takes no account of case, so "Orange" and "orange" would
-        # each find the same course: a colour is drawn once.
+        # each find the same course: a color is drawn once.
         new = "".join(
             f'[lower({colour}) != any(prop("tm_drawn", "tm_course_{earlier}"), "")]' for earlier in range(slot)
         )
@@ -347,7 +347,6 @@ def style_courses():
             f'cond(regexp_test("{usable}", lower(prop("tm_route_colour"))), lower(prop("tm_route_colour")), '
             f'"{NO_COLOUR}")));\n'
             "    opacity: 0.85;\n"
-            "    linecap: none;\n"
             '    tm_drawn: eval(lower(prop("tm_route_colour")));\n'
             '    tm_next: eval(prop("tm_rank") + 1);\n'
             "}",
@@ -358,7 +357,6 @@ def style_courses():
         f"    width: eval({BAND} + {RING} * {last});\n"
         f"    color: {NO_COLOUR};\n"
         "    opacity: 0.85;\n"
-        "    linecap: none;\n"
     )
     outer = f'({BAND} + {RING} * (prop("tm_bands", "tm_tape") - 1)) * 0.5 + {TAPE_SIDE / 2:g}'
     side = "\n".join(
@@ -377,11 +375,11 @@ def style_courses():
         f"{in_course}[{last} == 0]::tm_course_plain {{\n{plain}}}",
         f"{in_plain_course}::tm_course_plain {{\n{plain}}}",
         "",
-        "/* Race day only. Where no course rides the way, it is a lane of hazard tape.",
+        "/* A race-day-only route. Where no course rides the way, it is a lane of hazard tape.",
         "   Where one does, the tape runs down both sides of the course's bands, which",
         "   are as wide as the number of them (tm_bands) makes them. */",
-        f"{in_course}::tm_tape {{ tm_bands: eval(max(1, {last})); }}",
-        f"{in_plain_course}[{last} > 0]::tm_tape {{ tm_bands: eval({last} + 1); }}",
+        f"{in_no_preride}{and_in_course}::tm_tape {{ tm_bands: eval(max(1, {last})); }}",
+        f"{in_no_preride}{and_in_plain_course}[{last} > 0]::tm_tape {{ tm_bands: eval({last} + 1); }}",
         f"{in_no_preride}{not_in_course}::tm_tape_lane {{\n"
         "    z-index: -4;\n"
         '    repeat-image: "icons/tape/lane.svg";\n'
@@ -407,18 +405,21 @@ def style_courses():
         f'{in_no_preride}[setting("show_route_names")]::tm_route_names {{\n{body}\n}}',
         "",
         "/* The label is drawn only where the way is long enough for it: JOSM draws a",
-        "   label that is longer than its way in a corner of the map. A way is at",
-        "   least as many pixels long as these rules work out, and there is no label",
-        f"   below zoom {LABEL_ZOOMS[0]}. */",
+        "   label that is longer than its way in a corner of the map. tm_min_z is the",
+        "   first zoom at which the way is long enough, and there is no label below",
+        f"   zoom {LABEL_ZOOMS[0]}. One rule matches a way, so its style is worked out again at one",
+        "   zoom only, not at each. */",
     ]
+    need = f'length(prop("tm_names")) * {LABEL_GLYPH} + {2 * LABEL_GLYPH}'
+    min_z = "0"
+    for zoom in reversed(LABEL_ZOOMS):
+        min_z = f"cond(waylength() * {2**zoom / ZOOM_0:.6f} >= {need}, {zoom}, {min_z})"
+    named = '[is_prop_set("tm_names", "tm_route_names")][prop("tm_names", "tm_route_names") != ""]'
+    rules.append(f"way{named}::tm_route_names {{ tm_min_z: eval({min_z}); }}")
     for zoom in LABEL_ZOOMS:
-        last_zoom = zoom == LABEL_ZOOMS[-1]
-        fits = (
-            f'waylength() * {2**zoom / ZOOM_0:.6f} >= length(prop("tm_names")) * {LABEL_GLYPH} + {2 * LABEL_GLYPH}'
-        )
         rules.append(
-            f'way|z{zoom}{"-" if last_zoom else ""}[is_prop_set("tm_names", "tm_route_names")]::tm_route_names {{ '
-            f'text: eval(cond({fits}, prop("tm_names"), "")); }}'
+            f'way|z{zoom}-[is_prop_set("tm_min_z", "tm_route_names")][prop("tm_min_z", "tm_route_names") == {zoom}]'
+            '::tm_route_names { text: prop("tm_names"); }'
         )
     return "\n".join(rules)
 
@@ -434,7 +435,7 @@ def validator_kinds():
             _warning(
                 f"{POINT}[kind][kind!~/^({kinds})$/]",
                 "throwWarning",
-                "event point with an unknown kind= (it draws as a flag)",
+                "event point with an unknown kind= (draws as a flag)",
             ),
             _warning(
                 ",\n".join(
@@ -443,7 +444,7 @@ def validator_kinds():
                     for key in ("kind", "group")
                 ),
                 "throwOther",
-                "new node or way with kind= or group= that is in no event relation (add it to the event)",
+                "new node or way with kind= or group= that is in no event",
             ),
         ]
     )
@@ -454,7 +455,7 @@ def validator_colours():
     return _warning(
         f"relation[type=event] >[role=~/^(course|point|zone|line)$/] *[colour][colour!~{usable}]",
         "throwWarning",
-        "colour= that the map cannot use (it takes a CSS color name, or a 3 or 6 digit hex color; the default is drawn)",
+        "unusable colour= (use a CSS color name or 3 or 6 digit hex; ignored)",
     )
 
 
@@ -469,7 +470,7 @@ def _fill(text, name, body, opener, closer):
 
 
 def text_files():
-    """The preset and the style with their generated parts filled in."""
+    """The preset, the style, and the validator rules with their generated parts filled in."""
     preset = (ROOT / PRESET).read_text()
     style = (ROOT / STYLE).read_text()
     validator = (ROOT / VALIDATOR).read_text()
