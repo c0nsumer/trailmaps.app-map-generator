@@ -8,6 +8,7 @@ that offers a value the build refuses, or the other way around.
 """
 
 import ast
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -28,6 +29,20 @@ def _literal(path, name):
 
 def test_josm_kinds_are_the_engines_in_order():
     assert list(_literal(JOSM / "kinds.py", "KINDS")) == list(EVENT_KINDS)
+
+
+def test_josm_groups_are_the_maps_names_and_glyphs():
+    src = (JOSM.parents[1] / "templates" / "app.js").read_text(encoding="utf-8")
+    names = dict(re.findall(
+        r'(\w+): "([^"]+)"',
+        re.search(r"const EVENT_GROUP_NAMES = \{(.*?)\};", src).group(1)))
+    glyphs = dict(re.findall(
+        r'(\w+): "(M[^"]+)"',
+        re.search(r"const EVENT_GROUP_GLYPHS = \{(.*?)\n\};", src, re.S).group(1)))
+    groups = _literal(JOSM / "kinds.py", "GROUPS")
+    assert list(groups) == list(names)
+    assert {key: (name, path) for key, (name, _icon, path) in groups.items()} == {
+        key: (names[key], glyphs[key]) for key in names}
 
 
 def test_josm_color_names_are_the_engines():

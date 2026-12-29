@@ -7,11 +7,12 @@
     to OpenStreetMap. The schema is defined by the map generator, in its
     docs/event-mode.md.
 
-    The kind list and the icons in icons/ are written by make.py from kinds.py.
+    The kind and group lists and the icons in icons/ are written by make.py from
+    kinds.py.
 -->
 <presets xmlns="http://josm.openstreetmap.de/tagging-preset-1.0"
          author="Steve Vigneau"
-         version="0.5.0"
+         version="0.6.0"
          shortdescription="trailmaps.app Event Relations"
          description="Tags and roles for a private trailmaps.app event file. Not OpenStreetMap tags. Never upload.">
 
@@ -22,8 +23,10 @@
 
     <chunk id="group">
         <combo key="group" text="Group (optional; overrides the default)" editable="false" values_sort="false">
-            <list_entry value="infield" display_value="Infield" />
-            <list_entry value="course" display_value="On Course" />
+            <!-- BEGIN GENERATED: groups (by make.py; do not edit) -->
+            <list_entry value="infield" display_value="Infield" icon="icons/group-infield.svg" />
+            <list_entry value="course" display_value="On Course" icon="icons/group-course.svg" />
+            <!-- END GENERATED: groups -->
         </combo>
     </chunk>
 

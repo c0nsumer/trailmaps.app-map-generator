@@ -15,7 +15,7 @@ The kind and color lists are written by make.py from kinds.py and css_colors.py.
 meta {
     title: "trailmaps.app Event Relations";
     description: "Checks the tags and roles of a private trailmaps.app type=event relation. Not for OpenStreetMap data.";
-    version: "0.5.0";
+    version: "0.6.0";
     author: "Steve Vigneau";
 }
 
@@ -74,10 +74,12 @@ relation[type=event] >[role=zone] way!:closed {
 /* ------------------------------------------------------------------ */
 /* Points, zones, and lines are new objects, never the park's own: an  */
 /* event member is left out of the park's paths and points of          */
-/* interest.                                                           */
+/* interest. One of the park's own is an object that is not new (it    */
+/* came with the export), or a new one with one of the park's tags.    */
 /* ------------------------------------------------------------------ */
 
-relation[type=event] >[role=~/^(point|zone|line)$/] *[/^(highway|amenity|tourism|leisure|natural|landuse|barrier|man_made|information)$/] {
+relation[type=event] >[role=~/^(point|zone|line)$/] *!:new,
+relation[type=event] >[role=~/^(point|zone|line)$/] *:new[/^(highway|amenity|tourism|leisure|natural|landuse|barrier|man_made|information)$/] {
     throwWarning: tr("event member that is one of the park''s own objects (draw a new one; this one is dropped from the park''s data)");
     group: tr("trailmaps.app Event");
 }
@@ -101,7 +103,7 @@ node:new[kind][!JOSM_search("child type=event")],
 node:new[group][!JOSM_search("child type=event")],
 way:new[kind][!JOSM_search("child type=event")],
 way:new[group][!JOSM_search("child type=event")] {
-    throwOther: tr("new node or way with kind= or group= that is in no event");
+    throwWarning: tr("new node or way with kind= or group= that is in no event");
     group: tr("trailmaps.app Event");
 }
 /* END GENERATED: kinds */

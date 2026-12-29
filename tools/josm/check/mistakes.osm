@@ -94,11 +94,12 @@
   <way id='-114'><tag k='check:mistake' v='yes' /><nd ref='-65' /><nd ref='-66' /><tag k='highway' v='path' /><tag k='name' v='Way as a course' /><tag k='check:flag' v='error' /></way>
   <node id='-67' lat='43.604390' lon='-83.087820'><tag k='name' v='Node as a zone' /><tag k='check:flag' v='warning' /></node>
   <node id='-68' lat='43.604390' lon='-83.086960'><tag k='name' v='No role' /><tag k='check:flag' v='warning' /></node>
-  <!-- More for the validator: one of the park's own nodes used as a point, a
+  <!-- More for the validator: two of the park's own nodes used as points, a
        node with a kind that is in no event, a course with a group, a
        race-day-only route with a colour, and an event with no ref or name -->
   <node id='-900' lat='43.604250' lon='-83.089900'><tag k='amenity' v='toilets' /><tag k='kind' v='toilet' /><tag k='check:flag' v='warning' /></node>
-  <node id='-901' lat='43.604250' lon='-83.089400'><tag k='name' v='Left out of the event' /><tag k='kind' v='aid' /><tag k='check:flag' v='other' /></node>
+  <node id='900' version='1' lat='43.604250' lon='-83.089650'><tag k='name' v='Not a new node' /><tag k='kind' v='water' /><tag k='check:flag' v='warning' /></node>
+  <node id='-901' lat='43.604250' lon='-83.089400'><tag k='name' v='Left out of the event' /><tag k='kind' v='aid' /><tag k='check:flag' v='warning' /></node>
   <node id='-902' lat='43.604250' lon='-83.088900' />
   <node id='-903' lat='43.604250' lon='-83.088500' />
   <way id='-190'><nd ref='-902' /><nd ref='-903' /><tag k='highway' v='path' /><tag k='name' v='Trail of the tagged routes' /></way>
@@ -160,7 +161,7 @@
        a zone and a point with a group and no name -->
   <node id='-960' lat='43.603750' lon='-83.089900' />
   <node id='-961' lat='43.603750' lon='-83.089500' />
-  <way id='-181'><nd ref='-960' /><nd ref='-961' /><tag k='name' v='Line left out of the event' /><tag k='group' v='infield' /><tag k='check:flag' v='other' /></way>
+  <way id='-181'><nd ref='-960' /><nd ref='-961' /><tag k='name' v='Line left out of the event' /><tag k='group' v='infield' /><tag k='check:flag' v='warning' /></way>
   <node id='-962' lat='43.603750' lon='-83.089200'><tag k='name' v='Directions is true' /><tag k='kind' v='info' /><tag k='directions' v='true' /><tag k='check:flag' v='warning' /></node>
   <node id='-963' lat='43.603750' lon='-83.088700'><tag k='group' v='infield' /><tag k='check:flag' v='warning' /><tag k='check:text' v='[Infield]' /></node>
   <node id='-964' lat='43.603800' lon='-83.088300' />
@@ -237,6 +238,7 @@
     <member type='node' ref='-67' role='zone' />
     <member type='node' ref='-68' role='' />
     <member type='node' ref='-900' role='point' />
+    <member type='node' ref='900' role='point' />
     <member type='relation' ref='-204' role='course' />
     <member type='relation' ref='-205' role='no_preride' />
     <tag k='type' v='event' />

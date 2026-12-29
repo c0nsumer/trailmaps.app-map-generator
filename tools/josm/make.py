@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from css_colors import CSS_COLORS  # noqa: E402
-from kinds import FALLBACK_GLYPH, KINDS  # noqa: E402
+from kinds import FALLBACK_GLYPH, GROUPS, KINDS  # noqa: E402
 
 PRESET = "trailmaps-event-preset.xml"
 STYLE = "trailmaps-event.mapcss"
@@ -148,17 +148,25 @@ def map_shadow():
 TAPE = ("#000000", "#FFD400")
 TAPE_LANE = 6  # px: a race-day-only way that no course rides
 TAPE_SIDE = 4  # px: down each side of a course's band
+TAPE_EDGE = 1  # px: the outline past each edge of the tape
+# The outline, by the background the labels are set for: the map's trailCasing
+# in its light and dark looks (templates/app.js). Without it the black stripes
+# are lost on a dark background.
+TAPE_EDGES = {"light": ("#000000", 0.5), "dark": ("#FFFFFF", 0.3)}
 
 
-def tape_tile(width):
-    """One repeat of the stripes, for JOSM to lay end to end along a way."""
-    w, h, lean = 3 * width, width, 0.75 * width
+def tape_tile(width, background):
+    """One repeat of the stripes and their outline, for JOSM to lay end to end
+    along a way."""
+    w, h, lean, e = 3 * width, width, 0.75 * width, TAPE_EDGE
     stripe = "".join(
-        f"M{x:g},0H{x + w / 2:g}L{x + w / 2 - lean:g},{h}H{x - lean:g}Z" for x in (0, w)
+        f"M{x:g},{e}H{x + w / 2:g}L{x + w / 2 - lean:g},{e + h}H{x - lean:g}Z" for x in (0, w)
     )
+    color, alpha = TAPE_EDGES[background]
+    edge = f'<path fill="{color}" fill-opacity="{alpha}" d="M0,0H{w}V{e}H0ZM0,{e + h}H{w}V{h + 2 * e}H0Z"/>'
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
-        f'<rect width="{w}" height="{h}" fill="{TAPE[0]}"/><path fill="{TAPE[1]}" d="{stripe}"/></svg>\n'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h + 2 * e}" viewBox="0 0 {w} {h + 2 * e}">'
+        f'<rect y="{e}" width="{w}" height="{h}" fill="{TAPE[0]}"/><path fill="{TAPE[1]}" d="{stripe}"/>{edge}</svg>\n'
     )
 
 
@@ -203,8 +211,11 @@ def icon_files():
         for ink in INK:
             files[f"chip/{name}-{ink}.svg"] = map_chip(path, ink)
     files["chip/shadow.svg"] = map_shadow()
-    files["tape/lane.svg"] = tape_tile(TAPE_LANE)
-    files["tape/side.svg"] = tape_tile(TAPE_SIDE)
+    for background in TAPE_EDGES:
+        files[f"tape/lane-on-{background}.svg"] = tape_tile(TAPE_LANE, background)
+        files[f"tape/side-on-{background}.svg"] = tape_tile(TAPE_SIDE, background)
+    for group, (_name, _mdi, path) in GROUPS.items():
+        files[f"group-{group}.svg"] = menu_chip(path)
     for name, body in MENU_ICONS.items():
         files[f"{name}.svg"] = _svg(24, body)
     return files
@@ -213,6 +224,13 @@ def icon_files():
 # ----------------------------------------------------------------------
 # The generated parts of the preset, the style, and the validator rules
 # ----------------------------------------------------------------------
+
+
+def preset_groups():
+    return "\n".join(
+        f'            <list_entry value="{group}" display_value="{name}" icon="icons/group-{group}.svg" />'
+        for group, (name, _mdi, _path) in GROUPS.items()
+    )
 
 
 def preset_kinds():
@@ -358,11 +376,17 @@ def style_courses():
         f"    color: {NO_COLOUR};\n"
         "    opacity: 0.85;\n"
     )
-    outer = f'({BAND} + {RING} * (prop("tm_bands", "tm_tape") - 1)) * 0.5 + {TAPE_SIDE / 2:g}'
+    def tape_image(name):
+        return (
+            f'eval(cond(setting("dark_background"), "icons/tape/{name}-on-dark.svg", '
+            f'"icons/tape/{name}-on-light.svg"))'
+        )
+
+    outer = f'({BAND} + {RING} * (prop("tm_bands", "tm_tape") - 1)) * 0.5 + {TAPE_SIDE / 2 + TAPE_EDGE:g}'
     side = "\n".join(
         f"{in_no_preride}{and_in_course}::tm_tape_{name} {{\n"
         "    z-index: -4;\n"
-        '    repeat-image: "icons/tape/side.svg";\n'
+        f"    repeat-image: {tape_image('side')};\n"
         "    repeat-image-align: center;\n"
         f"    repeat-image-offset: eval({sign}({outer}));\n"
         "}"
@@ -382,7 +406,7 @@ def style_courses():
         f"{in_no_preride}{and_in_plain_course}[{last} > 0]::tm_tape {{ tm_bands: eval({last} + 1); }}",
         f"{in_no_preride}{not_in_course}::tm_tape_lane {{\n"
         "    z-index: -4;\n"
-        '    repeat-image: "icons/tape/lane.svg";\n'
+        f"    repeat-image: {tape_image('lane')};\n"
         "    repeat-image-align: center;\n"
         "}",
         side,
@@ -443,7 +467,7 @@ def validator_kinds():
                     for what in ("node", "way")
                     for key in ("kind", "group")
                 ),
-                "throwOther",
+                "throwWarning",
                 "new node or way with kind= or group= that is in no event",
             ),
         ]
@@ -482,7 +506,9 @@ def text_files():
             "/*",
             "*/",
         ),
-        PRESET: _fill(preset, "kinds", preset_kinds(), "<!--", "-->"),
+        PRESET: _fill(
+            _fill(preset, "kinds", preset_kinds(), "<!--", "-->"), "groups", preset_groups(), "<!--", "-->"
+        ),
         STYLE: _fill(
             _fill(
                 _fill(style, "kinds", style_kinds(), "/*", "*/"),

@@ -16,7 +16,7 @@ make.py from kinds.py.
 meta {
     title: "trailmaps.app Event Relations";
     description: "Draws a private trailmaps.app type=event relation. Not for OpenStreetMap data.";
-    version: "0.5.0";
+    version: "0.6.0";
     author: "Steve Vigneau";
     icon: "icons/event.svg";
 }
@@ -64,6 +64,7 @@ relation[type=route] > way[setting("only_event_routes")]::route {
 /* A race-day-only route is the map's yellow and black hazard tape: a  */
 /* lane of it where no course rides the way, and a strip down each     */
 /* side of the course's bands where one does. Its colour= is ignored.  */
+/* The tape's outline follows the dark background setting.             */
 /* The rules are in the generated part named courses, below.           */
 /* ------------------------------------------------------------------ */
 
@@ -241,20 +242,20 @@ way[is_prop_set("tm_in_no_preride", "default")][is_prop_set("tm_in_course", "def
 way[is_prop_set("tm_in_no_preride", "default")][is_prop_set("tm_in_plain_course", "default")][any(prop("tm_next", "tm_course_5"), 0) > 0]::tm_tape { tm_bands: eval(any(prop("tm_next", "tm_course_5"), 0) + 1); }
 way[is_prop_set("tm_in_no_preride", "default")][!is_prop_set("tm_in_course", "default")]::tm_tape_lane {
     z-index: -4;
-    repeat-image: "icons/tape/lane.svg";
+    repeat-image: eval(cond(setting("dark_background"), "icons/tape/lane-on-dark.svg", "icons/tape/lane-on-light.svg"));
     repeat-image-align: center;
 }
 way[is_prop_set("tm_in_no_preride", "default")][is_prop_set("tm_in_course", "default")]::tm_tape_left {
     z-index: -4;
-    repeat-image: "icons/tape/side.svg";
+    repeat-image: eval(cond(setting("dark_background"), "icons/tape/side-on-dark.svg", "icons/tape/side-on-light.svg"));
     repeat-image-align: center;
-    repeat-image-offset: eval(((11 + 8 * (prop("tm_bands", "tm_tape") - 1)) * 0.5 + 2));
+    repeat-image-offset: eval(((11 + 8 * (prop("tm_bands", "tm_tape") - 1)) * 0.5 + 3));
 }
 way[is_prop_set("tm_in_no_preride", "default")][is_prop_set("tm_in_course", "default")]::tm_tape_right {
     z-index: -4;
-    repeat-image: "icons/tape/side.svg";
+    repeat-image: eval(cond(setting("dark_background"), "icons/tape/side-on-dark.svg", "icons/tape/side-on-light.svg"));
     repeat-image-align: center;
-    repeat-image-offset: eval(-((11 + 8 * (prop("tm_bands", "tm_tape") - 1)) * 0.5 + 2));
+    repeat-image-offset: eval(-((11 + 8 * (prop("tm_bands", "tm_tape") - 1)) * 0.5 + 3));
 }
 
 /* The names of the event routes a way is in, of the names of all its

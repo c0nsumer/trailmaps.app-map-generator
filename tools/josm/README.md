@@ -94,7 +94,7 @@ There are six items, under Presets -> trailmaps.app Event:
   `colour`, as the map doesn't use it.
 - Event Point: a node, with `name`, `kind` (a list of the sixteen kinds, each
   with its icon), `colour`, `description`, `directions=yes`, and `group`
-  (`infield` or `course`).
+  (`infield` or `course`, each with the map's glyph for it).
 - Event Zone: a closed way, with `name`, `colour`, `description`, and `group`.
 - Event Line: a way, with `name`, `colour`, and `group`.
 
@@ -129,7 +129,7 @@ below.)
   each of the others is a ring around it, 4 px to a side. A course with no
   `colour=` is the outermost ring, in gray.
 - Race-day-only route: the map's hazard tape, in diagonal yellow (#FFD400) and
-  black stripes. Where no course rides the way, the way is a lane of it.
+  black stripes with a thin outline. Where no course rides the way, the way is a lane of it.
   Where a course does, the course keeps its band, and a strip of tape runs down
   each side of it.
 - Route label: the names of the event routes a way is in, in small bold text
@@ -174,7 +174,7 @@ The style has four settings, in the Map Paint Styles panel's right-click menu:
 
 Run JOSM's validator (Shift+V, or the Validate button in the Validation Results
 panel) and the findings are listed under "trailmaps.app Event". Every rule but
-the last one below selects through a `type=event` relation, so the park's own
+one (the new object that is in no event) selects through a `type=event` relation, so the park's own
 data is left alone.
 
 Errors, which stop the build:
@@ -186,8 +186,11 @@ Warnings, which the build drops, ignores, or warns about:
 
 - A member with an unknown role.
 - A point that isn't a node, or a zone or line that isn't a way.
-- A point, zone, or line that is one of the park's own objects (it has eg:
-  `highway=` or `amenity=`). It would be gone from the park's data.
+- A point, zone, or line that is one of the park's own objects: one that isn't
+  new, or a new one with eg: `highway=` or `amenity=`. It would be gone from
+  the park's data. (New means never uploaded, which is every object you draw
+  in an event file.)
+- A new node or way with a `kind=` or a `group=` that is in no event relation.
 - A point with no `kind=`, or an unknown one (it draws as a flag).
 - An unusable `colour=` on a course, point, zone, or line.
 - An unknown `group=` on a point, zone, or line (not `infield` or `course`).
@@ -204,8 +207,6 @@ Informational, which are allowed but worth a look:
 - A course or race-day-only route with no `name=`, or that isn't tagged
   `type=route`.
 - A `colour=` on a race-day-only route, where it isn't used.
-- A new node or way with a `kind=` or a `group=` that is in no event relation.
-  (New means never uploaded, which is every object you draw in an event file.)
 
 JOSM hides the informational level by default. To see those, turn on Edit ->
 Preferences -> Data validator -> Tests -> Show informational level.
@@ -247,7 +248,7 @@ events share a `ref=`.
   members connect in order.
 - A tagged point, zone, or line that was never added to the event looks like any
   other node or way. (The validator rules find one by its `kind=` or `group=`,
-  at the informational level. A zone or line with no `group=` has no tag to find
+  as a warning. A zone or line with no `group=` has no tag to find
   it by.)
 
 ## Adding a kind
@@ -324,9 +325,9 @@ object. It isn't an example of a good event file.
 
 ## Icons
 
-The kind glyphs are [Material Design Icons](https://pictogrammers.com/library/mdi/)
+The kind and group glyphs are [Material Design Icons](https://pictogrammers.com/library/mdi/)
 by Pictogrammers (@mdi/svg 7.4.47), under the Apache 2.0 license. They're the
 same glyphs the built map uses. The license text is in
 `icons/LICENSE-material-design-icons.txt`. The other menu icons (event, course,
-race-day-only, zone, line, and warning) are drawn by `make.py`. So are the two
+race-day-only, zone, line, and warning) are drawn by `make.py`. So are the
 tape tiles in `icons/tape/`, which JOSM lays end to end along a way.
