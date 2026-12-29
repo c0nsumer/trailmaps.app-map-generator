@@ -71,7 +71,12 @@ VENDOR_LIBS = {
     # to the map, `cap: square` draws real square caps, and a dashed
     # lane ends in its dash's shape. An older build draws a solid
     # casing under the whole pattern, which shows in the gaps as a line.
-    "maplibre-gl-lanes.js": "https://unpkg.com/maplibre-gl-lanes@1.9.0/dist/maplibre-gl-lanes.js",
+    #
+    # app.js calls `setArrowsFor`, which needs 1.10.0: the map decides
+    # which stretches show a direction arrow and which way it points,
+    # and the plugin draws them on the lanes. An older build has no
+    # such method, and the lanes fail to load.
+    "maplibre-gl-lanes.js": "https://unpkg.com/maplibre-gl-lanes@1.10.0/dist/maplibre-gl-lanes.js",
 }
 
 # SHA-256 of each file above, checked after a download and on every cache
@@ -89,7 +94,7 @@ VENDOR_SHA256 = {
     "basemaps.js": "551864f01da1bfe3005e99987197f22f56d0c35f9a10fa1727a889e2434af16d",
     "maplibre-contour.js": "055e45d0a76aaeaaf5a96765b8ce524abba3272456be75e715081e235ebd1262",
     "uqr.mjs": "7f0e61c2f13bb3724edee7bfb876e13c54ac9ee4fcfa283c9fa93cfb1241c325",
-    "maplibre-gl-lanes.js": "8776510aa2312adff47cbfbcf68dd24f29330fafa5390ae45471deda9d751b8e",
+    "maplibre-gl-lanes.js": "91733ba1204aad6be4123817d7c429368daed22ce087b08c2d01a36eb0d3d0da",
 }
 
 # Local fixes to a file above, as (old, new) text pairs, applied to the
