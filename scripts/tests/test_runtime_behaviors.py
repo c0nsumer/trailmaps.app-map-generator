@@ -239,6 +239,11 @@ def test_the_shoreline_is_the_generated_one_not_the_polygons_outline(seen):
     assert area == 2 * river == 2 * stream, shown
 
 
+def test_swimming_pools_are_not_drawn_as_water(seen):
+    g, shown = _group(seen, "ground")
+    assert g["waterFilter"] == '["all",["==","$type","Polygon"],["!=","kind","swimming_pool"]]', shown
+
+
 def test_a_stream_is_a_ribbon_with_edges_not_a_hairline(seen):
     g, shown = _group(seen, "ground")
     ribbon, gap = g["streamWidths"]

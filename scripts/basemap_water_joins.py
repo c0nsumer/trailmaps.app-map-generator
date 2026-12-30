@@ -54,6 +54,10 @@ from shapely.validation import make_valid
 
 KIND_FUNNEL = "join"
 KIND_SHORE = "shore"
+# The extract's kind for leisure=swimming_pool, which it files under
+# water. A backyard pool is no landmark to a rider, and a suburb's
+# worth of them is blue speckle beside the trails.
+KIND_POOL = "swimming_pool"
 
 # The funnel's narrow end. The ribbon is never drawn narrower than
 # about 2.5 m on the ground (12 px at z18), so an end this thin is
@@ -240,6 +244,10 @@ def read_water(extract_path, zoom):
         geom = feature.get("geometry") or {}
         kind = (feature.get("properties") or {}).get("kind")
         gtype, coords = geom.get("type"), geom.get("coordinates")
+        if kind == KIND_POOL:
+            # Not drawn (the runtime filters it out of the water fill),
+            # so it gets no shoreline either.
+            continue
         if gtype == "Polygon":
             polygons.extend(clip_to_tile(coords, bounds))
         elif gtype == "MultiPolygon":

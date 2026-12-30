@@ -886,6 +886,10 @@ function styleBasemapLayers(layers, scheme) {
     // them. Each is a tint plus a marks layer; the marks fade in over
     // one zoom level from `from`.
     const water = byId("water");
+    // The extract files swimming pools under water. They are not
+    // drawn; the build leaves them out of the shoreline to match
+    // (basemap_water_joins.py KIND_POOL).
+    if (water) water.filter = ["all", water.filter, ["!=", "kind", "swimming_pool"]];
     const park = byId("landuse_park");
     if (water && park) {
         const ground = (id, kind, pattern, tint, from) => [{

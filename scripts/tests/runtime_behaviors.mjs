@@ -455,6 +455,7 @@ group("ground", async () => {
       swatchCaps: ["butt", "square", "round"].map((c) => /stroke-linecap="(\w+)"/.exec(svg(c))[1]),
       shore: ((l) => ({ type: l.type, filter: JSON.stringify(l.filter) }))(map.getLayer("water_shore")),
       waterOutline: map.getStyle().layers.find((x) => x.id === "water").paint["fill-outline-color"] ?? null,
+      waterFilter: JSON.stringify(map.getStyle().layers.find((x) => x.id === "water").filter),
       shoreWidths: ["water_shore", "water_river_shore", "water_stream_shore"].map((id) =>
         map.getStyle().layers.find((x) => x.id === id).paint["line-width"][4]),
       streamEdge: ((l) => ({ opacity: JSON.stringify(l.paint["line-opacity"]), cap: l.layout["line-cap"],

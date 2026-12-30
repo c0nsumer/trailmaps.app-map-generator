@@ -1,5 +1,6 @@
 """River funnels and the shoreline (basemap_water_joins): synthetic water, in meters."""
 
+import json
 import math
 
 import basemap_water_joins as wj
@@ -444,3 +445,29 @@ def test_a_river_leaving_through_a_notch_still_gets_its_funnel():
 def test_a_way_that_ends_a_hair_inside_the_water_still_gets_its_funnel():
     # Hines Park: the way's last vertex is a millimeter past the shore.
     assert _funnels([[(199.999, 0), (500, 0)]], [BANKS])[1]
+
+
+def test_a_swimming_pool_is_not_water(monkeypatch):
+    # The extract files pools under water; the map does not draw them,
+    # so they must not get a shoreline.
+    def feature(kind, x):
+        ring = [[x, 46.0], [x + 0.0001, 46.0], [x + 0.0001, 46.0001], [x, 46.0001], [x, 46.0]]
+        rest = json.dumps({"properties": {"kind": kind},
+                           "geometry": {"type": "Polygon", "coordinates": [ring]}})
+        return '{ "type": "Feature", ' + rest[1:] + ","
+
+    # The z14 tile holding 46.0 N, -87.45 E.
+    out = "\n".join([
+        '{ "type": "FeatureCollection", "properties": { "zoom": 14, "x": 4212, "y": 5828 },',
+        feature("swimming_pool", -87.4500),
+        feature("water", -87.4490),
+    ])
+
+    class Done:
+        stdout, returncode, stderr = out, 0, ""
+
+    monkeypatch.setattr(wj.shutil, "which", lambda _: "tippecanoe-decode")
+    monkeypatch.setattr(wj.subprocess, "run", lambda *a, **k: Done)
+    _, polygons, _ = wj.read_water("x.pmtiles", 14)
+    assert len(polygons) == 1
+    assert abs(polygons[0][0][0][0] - -87.4490) < 1e-6
