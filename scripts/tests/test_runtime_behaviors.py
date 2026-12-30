@@ -244,6 +244,17 @@ def test_swimming_pools_are_not_drawn_as_water(seen):
     assert g["waterFilter"] == '["all",["==","$type","Polygon"],["!=","kind","swimming_pool"]]', shown
 
 
+def test_buildings_stay_faint_until_z14_then_firm_up_with_an_edge(seen):
+    g, shown = _group(seen, "ground")
+    b = g["buildings"]
+    # Through z14 they are the stock half-strength fill, part of the
+    # ground; by z16 they are solid landmarks.
+    assert b["colorZooms"] == [14, 16], shown
+    assert b["opacity"] == [14, 0.5, 16, 1], shown
+    assert (b["next"], b["edgeType"]) == ("buildings_edge", "line"), shown
+    assert b["edgeFrom"] == 15.5 and b["edgeFilter"], shown
+
+
 def test_a_stream_is_a_ribbon_with_edges_not_a_hairline(seen):
     g, shown = _group(seen, "ground")
     ribbon, gap = g["streamWidths"]

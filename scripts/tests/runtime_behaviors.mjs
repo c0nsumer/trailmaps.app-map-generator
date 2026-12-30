@@ -456,6 +456,16 @@ group("ground", async () => {
       shore: ((l) => ({ type: l.type, filter: JSON.stringify(l.filter) }))(map.getLayer("water_shore")),
       waterOutline: map.getStyle().layers.find((x) => x.id === "water").paint["fill-outline-color"] ?? null,
       waterFilter: JSON.stringify(map.getStyle().layers.find((x) => x.id === "water").filter),
+      buildings: ((ls) => {
+        const i = ls.findIndex((x) => x.id === "buildings");
+        const stops = (v) => v.filter((_, n) => n >= 3 && n % 2 === 1);
+        return {
+          colorZooms: stops(ls[i].paint["fill-color"]),
+          opacity: ls[i].paint["fill-opacity"].slice(3),
+          next: ls[i + 1].id, edgeType: ls[i + 1].type, edgeFrom: ls[i + 1].minzoom,
+          edgeFilter: JSON.stringify(ls[i + 1].filter) === JSON.stringify(ls[i].filter),
+        };
+      })(map.getStyle().layers),
       shoreWidths: ["water_shore", "water_river_shore", "water_stream_shore"].map((id) =>
         map.getStyle().layers.find((x) => x.id === id).paint["line-width"][4]),
       streamEdge: ((l) => ({ opacity: JSON.stringify(l.paint["line-opacity"]), cap: l.layout["line-cap"],

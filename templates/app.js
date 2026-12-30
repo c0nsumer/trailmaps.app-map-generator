@@ -472,11 +472,13 @@ function resolvedNamedFlavor(name) {
 const BASEMAP_COLOR_FIXED = {
     light: {
         earth: "#f5efdd", sand: "#f2e3b1", buildings: "#e3dac6",
+        buildingsNear: "#d0c5aa",
         landcover: { farmland: "#ebe8c3", barren: "#ece3cc", urban_area: "#efe9d9" },
         rock: "#e2dbcd",
     },
     dark: {
         earth: "#262b2d", sand: "#3b3729", buildings: "#21262a",
+        buildingsNear: "#3d4447",
         landcover: { farmland: "#30382b", barren: "#34322b", urban_area: "#252a2d" },
         rock: "#36352f",
     },
@@ -697,6 +699,7 @@ function basemapGround(name) {
         background: css(land), earth: css(land),
         wood: css(wood), park: between(wood, land, 0.12), scrub,
         water: css(water), sand: fixedCss(fixed.sand), buildings: fixedCss(fixed.buildings),
+        buildingsNear: fixedCss(fixed.buildingsNear),
         landcover: {
             forest: css(wood), scrub, grassland: between(wood, land, 0.45),
             farmland: fixedCss(fixed.landcover.farmland),
@@ -795,8 +798,30 @@ function styleBasemapLayers(layers, scheme) {
     const earthColor = g.earth;
     const byId = (id) => layers.find((l) => l.id === id);
 
+    // Buildings are part of the ground at the zooms a rider reads a
+    // trail system at, where a suburb's houses would be speckle under
+    // the lanes. Closer in they are landmarks (the pavilion at a
+    // venue, the shop at a trailhead), so from z14 to z16 they firm up
+    // and take a hairline in the built system's edge color.
     const buildings = byId("buildings");
-    if (buildings) buildings.paint["fill-opacity"] = 0.5;
+    if (buildings) {
+        buildings.paint["fill-color"] = ["interpolate", ["linear"], ["zoom"],
+            14, g.buildings, 16, g.buildingsNear];
+        buildings.paint["fill-opacity"] = ["interpolate", ["linear"], ["zoom"], 14, 0.5, 16, 1];
+        layers.splice(layers.indexOf(buildings) + 1, 0, {
+            id: "buildings_edge",
+            type: "line",
+            source: buildings.source,
+            "source-layer": "buildings",
+            filter: buildings.filter,
+            minzoom: 15.5,
+            paint: {
+                "line-color": built.edge,
+                "line-width": ["interpolate", ["linear"], ["zoom"], 16, 0.5, 19, 1],
+                "line-opacity": ["interpolate", ["linear"], ["zoom"], 15.5, 0, 16.5, 0.8],
+            },
+        });
+    }
 
     // County, township, and city limits (kind_detail is the OSM
     // admin_level; 4 is a state) say nothing to a rider, and in survey
