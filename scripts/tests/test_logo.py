@@ -2,7 +2,8 @@
 
 import os
 
-from logo import aspect_mismatch, process_logo, resolve_logo_dark_source
+import pytest
+from logo import aspect_mismatch, brand_logo_heights, process_logo, resolve_logo_dark_source
 from PIL import Image, ImageDraw
 
 
@@ -134,3 +135,25 @@ def test_aspect_mismatch_needs_known_sizes_and_a_real_difference():
     assert aspect_mismatch((400, 96), (200, 96))
     assert not aspect_mismatch((400, 96), (398, 96))
     assert not aspect_mismatch((400, 96), (None, None))
+
+
+@pytest.mark.parametrize("size, heights", [
+    ((600, 150), (48, 64)),    # wider than the 3:1 reference: the base
+    ((300, 100), (48, 64)),    # the reference itself
+    ((340, 200), (64, 85)),    # 1.7:1
+    ((500, 500), (83, 111)),   # square
+    ((800, 1200), (96, 128)),  # a tall badge stops at twice the base
+    ((100, 900), (96, 128)),
+])
+def test_the_main_logos_height_follows_its_shape(size, heights):
+    assert brand_logo_heights(*size) == heights
+
+
+def test_only_the_main_logo_is_built_to_its_shape(tmp_path):
+    # A secondary logo keeps the 48 px box (area sizing was tried on
+    # them and reverted, 2026-10-07).
+    src = tmp_path / "badge.png"
+    Image.new("RGB", (800, 1200), "red").save(src)
+    # The file is twice the size the page shows it at.
+    assert process_logo(str(src), str(tmp_path / "a.webp")) == (64, 96)
+    assert process_logo(str(src), str(tmp_path / "b.webp"), brand=True) == (128, 192)

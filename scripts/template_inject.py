@@ -32,6 +32,7 @@ from inject_clip_arrow import inject_clip_arrow
 from logo import (
     DEFAULT_BRAND_CORNER_RATIO,
     aspect_mismatch,
+    brand_logo_heights,
     logo_output_filename,
     process_logo,
     resolve_icon_source,
@@ -1043,7 +1044,17 @@ def _process_index_html(content, config):
         w, h = dims or (None, None)
         return f' width="{w}" height="{h}"' if w and h else ""
 
-    content = content.replace("__BRAND_IMG_DIMS__", _dims_attr(config.get("_brand_img_dims")))
+    # The main logo's height caps for its shape, as custom properties
+    # that style.css reads. Unknown dimensions leave the fixed caps.
+    def _brand_attrs(dims):
+        w, h = dims or (None, None)
+        if not (w and h):
+            return ""
+        phone, desktop = brand_logo_heights(w, h)
+        return (f'{_dims_attr(dims)} style="--brand-logo-h:{phone}px;'
+                f'--brand-logo-h-wide:{desktop}px"')
+
+    content = content.replace("__BRAND_IMG_DIMS__", _brand_attrs(config.get("_brand_img_dims")))
 
     # Dark-scheme logo. A map with `logo_dark:` gets a second brand img
     # beside the first, and style.css shows one of the pair per
@@ -1057,7 +1068,7 @@ def _process_index_html(content, config):
         content = content.replace(
             "__BRAND_IMG_DARK__",
             f'\n        <img src="{dark_name}" alt="__BRAND_TITLE__" id="brand-img-dark"'
-            f' class="logo-dark"{_dims_attr(config.get("_brand_img_dark_dims"))}>',
+            f' class="logo-dark"{_brand_attrs(config.get("_brand_img_dark_dims"))}>',
         )
     else:
         content = content.replace("__BRAND_IMG_CLASS__", "")
@@ -1309,13 +1320,14 @@ def copy_assets(config, output_dir):
         config["_brand_img_dims"] = process_logo(
             logo_src, out_path,
             corner_ratio=DEFAULT_BRAND_CORNER_RATIO if config.get("_default_brand") else None,
+            brand=True,
         )
         ship(config, out_name)
 
     def _process_dark(dark_src, stem, light_dims, label):
         """Write a logo's dark-scheme file. Returns (name, (w, h))."""
         name = logo_output_filename(dark_src, stem)
-        dims = process_logo(dark_src, os.path.join(output_dir, name))
+        dims = process_logo(dark_src, os.path.join(output_dir, name), brand=stem == "logo-dark")
         ship(config, name)
         if aspect_mismatch(light_dims, dims):
             console.warn(

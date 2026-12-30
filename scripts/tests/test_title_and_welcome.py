@@ -213,6 +213,15 @@ def test_logo_dark_ships_a_light_dark_pair(tmp_path):
     assert inject_config(config)["logoDarkUrl"] == "logo-dark.webp"
 
 
+def test_the_main_logo_carries_its_height_caps():
+    # style.css reads the pair; a logo of unknown size keeps the fixed caps.
+    config = dict(MINIMAL_CONFIG, _brand_img_dims=(128, 192))
+    out = _process_index_html(_index_html(), config)
+    assert ('width="128" height="192" style="--brand-logo-h:96px;'
+            '--brand-logo-h-wide:128px"') in out
+    assert "--brand-logo-h" not in _process_index_html(_index_html(), dict(MINIMAL_CONFIG))
+
+
 def test_no_logo_dark_leaves_a_single_brand_img(tmp_path):
     logo = tmp_path / "logo.png"
     logo.write_bytes(b"x")

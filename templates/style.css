@@ -3518,7 +3518,9 @@ button.highlight-chip::after {
 #brand-img,
 #brand-img-dark {
     max-width: 200px;
-    max-height: 48px;
+    /* The build sets the cap for the logo's shape (logo.py
+     * brand_logo_heights): a square or tall mark gets more height. */
+    max-height: var(--brand-logo-h, 48px);
     width: auto;
     height: auto;
     opacity: 0.95;
@@ -3552,7 +3554,7 @@ button.highlight-chip::after {
     #brand-img,
     #brand-img-dark {
         max-width: 280px;
-        max-height: 64px;
+        max-height: var(--brand-logo-h-wide, 64px);
     }
 }
 

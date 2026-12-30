@@ -307,7 +307,7 @@ See [Logo and icon assets](#logo-and-icon-assets) for rendering specifics.
 
 | Key | Required | Default | Description |
 |-----|----------|---------|-------------|
-| `logo` | No | : | Path (config-folder-relative) to logo image (any web format: PNG, WebP, JPEG, or SVG). A raster is resampled at build time to fit a 200x48 px box. An SVG is copied as `logo.svg`. The About modal shows the logo in a 140x56 px box. If omitted, the `icon:` source is used as the logo automatically. |
+| `logo` | No | : | Path (config-folder-relative) to logo image (any web format: PNG, WebP, JPEG, or SVG). A raster is resampled at build time to the size the map shows it at. That size depends on the logo's shape (see [Logo](#logo-logo)). An SVG is copied as `logo.svg`. The About modal shows the logo in a 140x56 px box. If omitted, the `icon:` source is used as the logo automatically. |
 | `logo_dark` | No | : | Path (config-folder-relative) to the logo shown on the dark color scheme in place of `logo`. Same formats and pipeline as `logo`. Needs `logo` set, and can't be combined with `invert_logo_dark: true`. See [Dark logo](#dark-logo-logo_dark). |
 | `icon` | No | : | Path (config-folder-relative) to source image (PNG / WebP, at least 256 px on the longer side) for automatic icon + PWA-manifest generation. Any aspect ratio works: non-square sources are auto-padded to square (centered, transparent background). If omitted, the `logo:` source is used as the icon source automatically, provided the logo is a Pillow-readable raster (PNG/WebP/JPEG/…). An SVG logo can't be rasterized into icons; if the logo is an SVG, set `icon:` explicitly to a raster. Most maps only need to set one of the two. |
 | `additional_logos` | No | `[]` | Secondary brand images (an event logo, one or more sponsor logos) stacked vertically **under** the primary logo in the top-left brand mark. They render top-to-bottom in the order listed. Each entry takes `path:` (required, config-folder-relative, same image pipeline as `logo:`), `invert_dark:` (optional, default `false`; set `true` for a plain dark mark that would vanish in dark mode), and `path_dark:` (optional; a separate image for the dark color scheme, not combinable with `invert_dark: true`). Display-only: icon generation, `accent_color: auto`, the About modal image, and social-share previews all stay keyed to the primary `logo:` no matter how many logos are listed here. See [Additional logos](#additional-logos-additional_logos). |
@@ -1311,10 +1311,10 @@ source is copied as `logo.svg` instead, and it gets pixel dimensions from its
 | Property | Detail |
 |---|---|
 | **Purpose** | Map overlay branding; also shown in the About modal header |
-| **Map overlay render** | A raster is built to fit a 200x48 px box. The overlay displays it at up to 200x48 px on mobile, and up to 280x64 px on desktop (≥768px). |
+| **Map overlay render** | The height follows the logo's shape, so a square or tall logo is not a fraction of a wordmark's size. A logo 3:1 or wider is 48 px tall on mobile and 64 px tall on desktop (≥768px). A narrower logo gets the height that gives it the same area as a 3:1 wordmark, up to twice that (96 px and 128 px). The width limit is 200 px on mobile and 280 px on desktop. |
 | **About modal render** | Inside a 140x56 px box (all screen sizes) |
-| **Binding axis** | Wide wordmarks (aspect wider than ~4.17:1, the 200:48 box) land at 200 px wide; square or tall logos land at 48 px tall |
-| **Pre-resize target** | Source is resampled to ~2x the render size (max longer side ~400 px on desktop). Never upscaled; smaller sources are preserved. |
+| **Binding axis** | Wide wordmarks (aspect wider than ~4.17:1, the 200:48 box) land at 200 px wide; every other logo lands at its height. Eg: on mobile a square logo is 83 px tall, and a 2:3 badge is 96 px tall. |
+| **Pre-resize target** | Source is resampled to ~2x the mobile render size (max longer side ~400 px). Never upscaled; smaller sources are preserved. |
 | **Recommended source** | At least 2x the expected render size on its long side (eg: 400+ px wide for a wordmark); higher is fine, the framework resizes down |
 | **Recommended format** | Any Pillow-readable raster format; output is always WebP |
 | **Transparency** | Supported: the logo floats over the map with a subtle drop shadow |

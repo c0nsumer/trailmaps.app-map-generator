@@ -12,14 +12,31 @@ import xml.etree.ElementTree as ET
 
 import console
 
-# Logo render bounding box, matching #brand-img in templates/style.css
-# (max-width 200px, max-height 48px); the About modal uses similar bounds.
-# The source is resampled to ~2× this on its longer side, so retina
-# displays render cleanly without shipping the often much larger
-# original. Height is 48, not more, so square icons come out ~96×96
-# (~1-2KB) rather than ~12KB; wide wordmarks stay width-bound at 200px.
+# Logo render bounding box: secondary logos fit it as is, and the main
+# logo (#brand-img in templates/style.css) keeps its 200 px width but
+# takes its height from brand_logo_heights below. The source is
+# resampled to ~2× the box on its longer side, so retina displays
+# render cleanly without shipping the often much larger original.
 LOGO_DESKTOP_W = 200
 LOGO_DESKTOP_H = 48
+
+# The main logo's height follows its shape, so a square or tall mark is
+# not a fraction of a wordmark's size: the height that gives it the area
+# of a 3:1 wordmark at the base height, held between the base and twice
+# the base. (phone, desktop) px; style.css reads them as --brand-logo-h
+# and --brand-logo-h-wide.
+BRAND_BASE_HEIGHTS = (48, 64)
+BRAND_REFERENCE_ASPECT = 3
+
+
+def brand_logo_heights(width, height):
+    """The main logo's (phone, desktop) height caps in px for its shape."""
+    aspect = width / height
+    return tuple(
+        round(min(2 * base, max(base, (base * base * BRAND_REFERENCE_ASPECT / aspect) ** 0.5)))
+        for base in BRAND_BASE_HEIGHTS
+    )
+
 
 # Corner radius, as a fraction of the shorter side, for the bundled
 # placeholder's on-page copy. The placeholder is a square full-bleed
@@ -312,14 +329,15 @@ def _round_corners(img, ratio):
     return img
 
 
-def process_logo(source_path, output_path, corner_ratio=None):
+def process_logo(source_path, output_path, corner_ratio=None, brand=False):
     """Resample a logo source down to ~2× its on-screen render size and save.
 
     For raster sources the output is always WebP (even if the input was PNG/
     JPEG/etc.) with render dimensions inside the LOGO_DESKTOP_W × LOGO_DESKTOP_H
     box: wide wordmarks (aspect wider than the 200×48 box, ≈ 4.17:1) are
-    width-bound at 200 px, anything else is height-bound at 48 px. We never
-    upscale; small sources are saved at their original dimensions.
+    width-bound at 200 px, anything else is height-bound at 48 px (the
+    main logo at its own height, see `brand`). We never upscale; small
+    sources are saved at their original dimensions.
 
     SVG sources skip Pillow entirely; they are copied with one defensive
     rewrite -- if the root <svg> uses percentage width/height (or omits them)
@@ -327,6 +345,9 @@ def process_logo(source_path, output_path, corner_ratio=None):
     intrinsic size for our `width: auto; height: auto; max-*` CSS to anchor.
     Without this, e.g. `<svg width="100%" height="100%" viewBox="0 0 600 600">`
     renders at 0x0 inside an <img>.
+
+    `brand` marks the main logo, whose height cap follows its shape
+    (brand_logo_heights) in place of the fixed 48 px.
 
     `corner_ratio` (raster only) rounds the output's corners to that
     fraction of its shorter side; see DEFAULT_BRAND_CORNER_RATIO.
@@ -362,12 +383,13 @@ def process_logo(source_path, output_path, corner_ratio=None):
         # Bounding-box decision: wider than the target box -> width-bound,
         # else height-bound. (target box aspect = LOGO_DESKTOP_W /
         # LOGO_DESKTOP_H - see constants at top of file)
-        if aspect >= LOGO_DESKTOP_W / LOGO_DESKTOP_H:
+        box_h = brand_logo_heights(src_w, src_h)[0] if brand else LOGO_DESKTOP_H
+        if aspect >= LOGO_DESKTOP_W / box_h:
             render_w = LOGO_DESKTOP_W
             render_h = LOGO_DESKTOP_W / aspect
         else:
-            render_h = LOGO_DESKTOP_H
-            render_w = LOGO_DESKTOP_H * aspect
+            render_h = box_h
+            render_w = box_h * aspect
 
         # Preserve alpha when present; otherwise convert to RGB so WEBP
         # encoding doesn't choke on palette-based modes. Before the
