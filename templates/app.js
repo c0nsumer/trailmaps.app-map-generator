@@ -12625,14 +12625,17 @@ function addEventShapeLayers() {
 // The zone or line a tap answers for: a line within `buffer` px (it is
 // 3 px wide), else the zone under the exact point, since next to a
 // zone's edge a buffered tap could name the neighbor. The topmost shape
-// with something to say wins.
+// with something to say wins. A zone's name is its label on the map, so
+// a zone with no description has nothing more to say, as a point with
+// none has no card. A line has no label, so its name is worth a card.
 function eventShapeAt(point, buffer) {
     if (!map.getLayer("event-zone-fill")) return null;
     const box = [[point.x - buffer, point.y - buffer], [point.x + buffer, point.y + buffer]];
     return [
         ...map.queryRenderedFeatures(box, { layers: ["event-line"] }),
         ...map.queryRenderedFeatures(point, { layers: ["event-zone-fill"] }),
-    ].map((f) => f.properties).find((p) => p.name || p.description) || null;
+    ].map((f) => f.properties)
+        .find((p) => p.description || (p.shape === "line" && p.name)) || null;
 }
 
 // The popup is held as _trailPopup, so everything that closes a trail's

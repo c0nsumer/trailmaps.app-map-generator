@@ -562,10 +562,10 @@ scenario("zones and lines", async () => {
 scenario("shape taps", async () => {
   const { context, page } = await open({
     addShapes: [
-      zone(-83.1838, 42.7985, -83.1816, 42.8001, { name: "Over the trail" }),
+      zone(-83.1838, 42.7985, -83.1816, 42.8001, { name: "Over the trail", description: "Spectators" }),
       zone(-83.1860, 42.8000, -83.1855, 42.8005,
         { name: "<b>Tent</b>", description: '<img src="x"> & <u>more</u>' }),
-      zone(-83.1860, 42.8010, -83.1855, 42.8015, {}),
+      zone(-83.1860, 42.8010, -83.1855, 42.8015, { name: "Quiet" }),
       line([[-83.1860, 42.8002], [-83.1855, 42.8002]], { name: "<i>Chute</i>" }),
     ],
     addPoints: [point(-83.1836, 42.7999,
@@ -588,7 +588,7 @@ scenario("shape taps", async () => {
   r.hostileZonePopups = await tap(page, [-83.18575, 42.8004]);
   r.hostileLinePopups = await tap(page, [-83.18575, 42.8002]);
   await lookAt(page, [-83.18575, 42.80125], 18);
-  r.namelessZonePopups = await tap(page, [-83.18575, 42.80125]);
+  r.nameOnlyZonePopups = await tap(page, [-83.18575, 42.80125]);
   await context.close();
   return r;
 });

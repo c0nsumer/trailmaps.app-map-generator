@@ -344,12 +344,13 @@ trails and points.
 
 A zone's name is its label. The label is hidden until the zone is wide enough on
 screen to hold it. The map's maximum zoom is 18, so a very small zone never shows
-its label. Tapping a zone shows its name and `description`.
+its label. Tapping a zone that has a `description` shows its name and the
+`description`. A zone with no `description` has no popup, as a point has none.
 
 A line draws above the zones and below the trails, in its `colour=` tag. A line
 with no `colour` draws in a theme color: dark in light mode, and light in dark
 mode. A line never joins the parallel lanes and has no label on the map.
-Tapping a line shows its name.
+Tapping a line shows its name and `description`.
 
 A course's, zone's, line's, or point's `colour` is a CSS color name or an opaque hex color.
 If it is anything else, the build drops it, draws the default color, and warns:

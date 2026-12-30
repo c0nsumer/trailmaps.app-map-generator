@@ -574,8 +574,9 @@ def test_shape_names_and_descriptions_are_text(seen):
     assert zone["tags"] == line["tags"] == 0
 
 
-def test_a_zone_with_nothing_to_say_opens_no_popup(seen):
-    assert seen["namelessZonePopups"] == []
+def test_a_zone_with_only_a_name_opens_no_popup(seen):
+    # Its name is its label on the map, so a card would only repeat it.
+    assert seen["nameOnlyZonePopups"] == []
 
 
 def test_zones_are_not_in_search(seen):
