@@ -598,18 +598,23 @@ def test_upload_policy_reads_the_root_element(tmp_path):
     assert upload_policy(str(bare)) is None
 
 
-def test_missing_upload_never_warns(tmp_path, capsys):
-    text = "event_fixture.osm is not marked upload='never'"
-    _resolved()
-    assert text not in capsys.readouterr().out
+@pytest.mark.parametrize("attr, warns", [
+    (" upload='never'", False),   # JOSM refuses to upload the file
+    (" upload='false'", False),   # JOSM's "Discourage upload" layer option
+    ("", True),
+])
+def test_the_file_must_be_marked_against_upload(tmp_path, capsys, attr, warns):
+    text = ("event_fixture.osm has neither upload='never' nor upload='false'; the event "
+            "relation is private and must not be uploaded to OpenStreetMap")
     with open(FIX, encoding="utf-8") as f:
         source = f.read()
+    assert source.count(" upload='never'") == 1
     osm = tmp_path / "event_fixture.osm"
-    osm.write_text(source.replace(" upload='never'", ""), encoding="utf-8")
+    osm.write_text(source.replace(" upload='never'", attr), encoding="utf-8")
     config = load_config(FIXTURE_YAML)
     config["osm_file"] = str(osm)
     event_relation.resolve_into_config(config)
-    assert text in capsys.readouterr().out
+    assert (text in capsys.readouterr().out) == warns
 
 
 def test_strays_warn_once(tmp_path, capsys):

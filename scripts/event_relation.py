@@ -498,10 +498,13 @@ def resolve_into_config(config):
     strays = stray_event_objects(parsed)
     if strays:
         console.warn(f"tagged like event objects but in no event relation: {'; '.join(strays)}")
-    if upload_policy(osm_file) != "never":
+    # 'false' is what JOSM's "Discourage upload" layer option writes: it
+    # asks before an upload where 'never' refuses one. Either shows the
+    # file was marked on purpose.
+    if upload_policy(osm_file) not in ("never", "false"):
         console.warn(
-            f"{os.path.basename(osm_file)} is not marked upload='never'; the event relation "
-            "is private and must not be uploaded to OpenStreetMap")
+            f"{os.path.basename(osm_file)} has neither upload='never' nor upload='false'; "
+            "the event relation is private and must not be uploaded to OpenStreetMap")
 
     # A course's colour= is held to the rule a point's is. The route fetch
     # only keeps url() out of CSS, so a typo would otherwise reach the map

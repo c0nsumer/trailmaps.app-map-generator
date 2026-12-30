@@ -72,8 +72,11 @@ members' roles say what the event is made of.
 > So an event file is for local use only, as the input to a build:
 >
 > - Never upload it to the public OpenStreetMap servers, in whole or in part.
-> - Keep `upload='never'` on its root `<osm>` element. JOSM then refuses to
->   upload the file, and the build warns when the attribute is missing.
+> - Mark the file against upload. The easy way is JOSM's **Discourage upload**
+>   layer option, which writes `upload='false'` on the root `<osm>` element.
+>   JOSM then asks before it uploads the file. The stricter way is to edit that
+>   to `upload='never'` by hand: JOSM then refuses to upload the file at all.
+>   The build warns when the file has neither.
 > - If you find something to fix in the real trail data, make that edit in a
 >   separate, ordinary OSM session, not from the event file.
 
@@ -188,9 +191,14 @@ To make a file of your own:
    JOSM, not only the trails: the build reads the park's parking, toilets, and
    trail markers from this file too. Save the file beside the map's YAML. See
    [Local .osm file support](building.md#local-osm-file-support).
-2. Mark the file private. Open it in a text editor and add `upload='never'` to
-   the `<osm>` line at the top, as the example has it. The build warns when the
-   attribute is missing, so you'll know if it gets lost.
+2. Mark the file against upload. The easy way: right-click the layer in JOSM's
+   Layers panel, choose **Discourage upload**, and save. (JOSM shows that
+   option when Expert mode is on, under View.) JOSM writes `upload='false'` on
+   the `<osm>` line at the top of the file, and asks before it uploads the
+   layer. The stricter way: open the file in a text editor and make that
+   `upload='never'`, as the example has it. JOSM then refuses to upload the
+   file at all. The build warns when the file has neither, so you'll know if
+   the mark gets lost.
 3. Make a route relation for each course, tagged `type=route`, `route=mtb`,
    `name=`, and `colour=`. Add the course's ways in riding order (JOSM's relation
    editor then shows whether the course is unbroken), and add a way once for
@@ -1129,7 +1137,7 @@ These warnings let the build carry on:
   `no_preride` route of the event). If riders may pre-ride the way in that
   direction, there is nothing to fix. The build prints this one only when it
   reads the trails from the `.osm` file again, eg: after you save the file.
-- `<file> is not marked upload='never'; the event relation is private and must not be uploaded to OpenStreetMap`
+- `<file> has neither upload='never' nor upload='false'; the event relation is private and must not be uploaded to OpenStreetMap`
 
 The YAML checks report these against the key they name:
 
