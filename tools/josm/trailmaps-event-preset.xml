@@ -65,7 +65,7 @@
             <text key="ref" text="Ref (short id, eg: example-race; needed if the file has more than one event)" />
             <space />
             <label text="Roles: course, no_preride (route relations), point (node), zone (closed way), line (way)." />
-            <label text="A member with an unknown role is dropped. Keep upload='never' on the file's &lt;osm&gt; element." />
+            <label text="A member with an unknown role is dropped. Keep upload='false' or 'never' on the file's &lt;osm&gt; element." />
             <roles>
                 <role key="course" text="Course (route relation)" requisite="optional" type="relation" member_expression="type=route" />
                 <role key="no_preride" text="Race-day-only route (route relation)" requisite="optional" type="relation" member_expression="type=route" />

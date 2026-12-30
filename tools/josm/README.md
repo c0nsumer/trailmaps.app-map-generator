@@ -10,7 +10,10 @@ or stop on.
 
 These tags are trailmaps.app's own. They are not OpenStreetMap tags or presets,
 and a file that holds an event relation is private: it must never be uploaded to
-OpenStreetMap. Keep `upload='never'` on the file's `<osm>` element.
+OpenStreetMap. Keep `upload='false'` or `upload='never'` on the file's `<osm>`
+element. JOSM writes `upload='false'` when you right-click the layer and choose
+Discourage upload (shown when View -> Expert mode is on), and then asks before
+it uploads. With `upload='never'`, set by hand, JOSM refuses to upload the file.
 
 The schema itself is in [`docs/event-mode.md`](../../docs/event-mode.md). As of
 this writing (2026-Dec-29) these files match it, and were checked against JOSM
@@ -212,9 +215,9 @@ JOSM hides the informational level by default. To see those, turn on Edit ->
 Preferences -> Data validator -> Tests -> Show informational level.
 
 The rules don't cover everything the build checks. Among what they can't see:
-whether the file has `upload='never'`, whether a directed course's ways connect
-in order, whether a course rides a one-way trail in reverse, and whether two
-events share a `ref=`.
+whether the file has `upload='false'` or `upload='never'`, whether a directed
+course's ways connect in order, whether a course rides a one-way trail in
+reverse, and whether two events share a `ref=`.
 
 ## Where JOSM differs from the map
 
