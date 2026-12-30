@@ -463,7 +463,8 @@ async function tap(page, lngLat) {
     text: p.textContent,
     title: p.querySelector(".popup-title")?.textContent ?? null,
     tags: p.querySelectorAll("b, i, u, img").length,
-    raceDayStriped: !!p.querySelector(".popup-race-day .popup-route-swatch.is-striped"),
+    raceDayRow: !!p.querySelector(".popup-race-day"),
+    stripedSwatches: p.querySelectorAll(".popup-route-swatch.is-striped").length,
   })));
 }
 const popupText = (popups) => popups.map((p) => p.text).join(" | ");
@@ -1276,7 +1277,7 @@ scenario("race-day lane", async () => {
   await page.evaluate(() => highlightRoute("-103"));
   r.chip = await swatchesOf(page, "#highlight-chip .highlight-chip-swatch");
   await page.evaluate(() => clearHighlight());
-  r.popup = (await tapLaneOn(page, "Field Crossing")).map((p) => p.raceDayStriped);
+  r.popup = (await tapLaneOn(page, "Field Crossing")).map((p) => [p.raceDayRow, p.stripedSwatches]);
   await page.evaluate(() => showColorScheme("dark"));
   await page.waitForTimeout(500);
   r.imageAfterFlip = await page.evaluate(() => map.hasImage(TAPE_IMAGE));

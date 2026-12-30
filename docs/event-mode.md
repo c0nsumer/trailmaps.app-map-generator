@@ -129,8 +129,10 @@ What a `no_preride` stretch looks like depends on whether a course rides it:
 - Where no course rides it, the `no_preride` route's own line is a strip of the
   same diagonal tape.
 
-Tapping either kind shows "Race day only" in the popup. If only part of the
-highlighted trail is race day only, the popup says "Race day only in part".
+Tapping a taped stretch of a course shows "Race day only" in the popup. If only
+part of the highlighted trail is race day only, the popup says "Race day only in
+part". Tapping the `no_preride` route's own line lists the route by its name, as
+any route is listed, with no "Race day only" row above it.
 Selecting the `no_preride` route highlights both kinds.
 
 The tape follows the ways that both relations list. A course from

@@ -16275,11 +16275,18 @@ function trailPopupHtml(laneHit, section) {
     const raceDayRoutes = (glowEdges || [laneHit.edge]).map(
         (id) => (laneGraph?.edges[id] ? raceDayRoutesOn(laneGraph.edges[id]) : []));
     const raceDayRoute = raceDayRoutes.flat()[0];
-    if (raceDayRoute) {
+    const raceDayWhole = raceDayRoutes.every((ids) => ids.length);
+    // Where the race-day-only route draws its own lane it is in the list
+    // of routes below, in the same tape, and the row above that list
+    // only said it twice. The row is for the taped stretch of a course,
+    // where the list names the course alone, and for a glow that is
+    // race day only in part.
+    const raceDayListed = raceDayWhole && raceDayRoutes.flat().every(
+        (id) => matchedRoutes.includes(CONFIG.routes[id]));
+    if (raceDayRoute && !raceDayListed) {
         const swatch = routeSwatchEl(
             routeSwatchModel(CONFIG.routes[raceDayRoute]), "popup-route-swatch").outerHTML;
-        const text = raceDayRoutes.every((ids) => ids.length)
-            ? "Race day only" : "Race day only in part";
+        const text = raceDayWhole ? "Race day only" : "Race day only in part";
         html += `<div class="popup-race-day" style="${POPUP_ROW_STYLE}">${swatch}<span>${text}</span></div>`;
     }
     if (routeItems) {

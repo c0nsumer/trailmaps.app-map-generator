@@ -1049,7 +1049,8 @@ def test_the_race_day_swatches_are_striped(seen):
     assert g["models"] == {"raceDay": [True, "svg"], "course": [False, "span"]}
     striped = {"striped": True, "fills": ["black", "#FFD400"]}
     assert [s for s in g["panel"] if s["striped"]] == [striped]
-    assert g["chip"] == [striped] and g["popup"] == [True]
+    # The route's own lane: listed once in its tape, with no row above.
+    assert g["chip"] == [striped] and g["popup"] == [[False, 1]]
 
 
 def test_one_race_day_color_draws_solid(seen):
@@ -1063,9 +1064,13 @@ def test_one_race_day_color_draws_solid(seen):
 
 def test_the_popup_says_race_day_only(seen):
     taps = seen["tape"]["taps"]
-    for key in ("taped", "alone"):
-        (popup,) = taps[key]
-        assert "Race day only" in popup["text"] and "in part" not in popup["text"], popup
+    (popup,) = taps["taped"]
+    assert "Race day only" in popup["text"] and "in part" not in popup["text"], popup
+    assert popup["raceDayRow"] and popup["stripedSwatches"] == 1, popup
+    # Where the route draws its own lane it is in the list of routes, so
+    # the row would only say it twice.
+    (popup,) = taps["alone"]
+    assert not popup["raceDayRow"] and "Part of Route:Race Day Only" in popup["text"], popup
     (popup,) = taps["course"]
     assert "ace day" not in popup["text"], popup
 
