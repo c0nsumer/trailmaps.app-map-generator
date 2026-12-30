@@ -239,6 +239,23 @@ def test_the_shoreline_is_the_generated_one_not_the_polygons_outline(seen):
     assert area == 2 * river == 2 * stream, shown
 
 
+def test_private_paths_roads_and_streets_carry_xs(seen):
+    g, shown = _group(seen, "ground")
+    r = g["restricted"]
+    access = '["in","access","private","no"]'
+    # Paths, and the service roads and minor streets the build generates.
+    for marks in (r["path"], r["road"]):
+        assert marks["overRoads"], shown
+        assert marks["type"] == "symbol" and marks["text"] == "\u00d7", shown
+        assert access in marks["filter"], shown
+    assert '["==","kind","minor_road"]' in r["road"]["filter"], shown
+    # The name label says why, for all of them, and a route drawn over
+    # the way hides the Xs with the line.
+    assert '["other","path","minor_road"]' in r["note"], shown
+    assert "Private" in r["note"] and "No Access" in r["note"], shown
+    assert r["hidesWithRoute"], shown
+
+
 def test_swimming_pools_are_not_drawn_as_water(seen):
     g, shown = _group(seen, "ground")
     assert g["waterFilter"] == '["all",["==","$type","Polygon"],["!=","kind","swimming_pool"]]', shown

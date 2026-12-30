@@ -787,6 +787,7 @@ const _shoreWidth = (k) => ["interpolate", ["linear"], ["zoom"],
 const BASEMAP_PATH_FILL_LAYERS = ["roads_other", "roads_bridges_other", "roads_tunnels_other"];
 const BASEMAP_PATH_CASING_LAYER = "roads_other_casing";
 const BASEMAP_RESTRICTED_MARKS_LAYER = "roads_other_restricted";
+const BASEMAP_RESTRICTED_ROAD_MARKS_LAYER = "roads_minor_restricted";
 
 function styleBasemapLayers(layers, scheme) {
     const dark = scheme === "dark";
@@ -1041,30 +1042,43 @@ function styleBasemapLayers(layers, scheme) {
     // only made the way harder to find; Xs with no line under them read
     // as noise. Upright Xs: rotated
     // with the line, an X on a diagonal stretch reads as a plus sign.
+    //
+    // The service roads and minor streets the build generates carry the
+    // same tag (a private drive off a trailhead road, a gated street),
+    // and get the same Xs, in a layer of their own above the road fills.
+    // Their halo is the road's fill and not the ground, which would show
+    // as a tan smudge on a white road, and on dusk's grey road the X
+    // takes the road's dark edge, as the path's grey X is lost on it.
+    const restrictedMarks = (id, filter, color, halo) => ({
+        id,
+        type: "symbol",
+        source: other.source,
+        "source-layer": "roads",
+        filter: ["all", filter, ["in", "access", "private", "no"]],
+        layout: {
+            "symbol-placement": "line",
+            "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 14, 14, 17, 20, 20, 30],
+            "text-field": "\u00d7",
+            "text-font": ["Noto Sans Regular"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 14, 9, 17, 12, 20, 16],
+            "text-allow-overlap": true,
+            "text-ignore-placement": true,
+            "text-rotation-alignment": "viewport",
+            "text-padding": 0,
+        },
+        paint: { "text-color": color, "text-halo-color": halo, "text-halo-width": 0.8 },
+    });
     if (other) {
-        layers.splice(layers.indexOf(other) + 1, 0, {
-            id: BASEMAP_RESTRICTED_MARKS_LAYER,
-            type: "symbol",
-            source: other.source,
-            "source-layer": "roads",
-            filter: ["all", other.filter, ["in", "access", "private", "no"]],
-            layout: {
-                "symbol-placement": "line",
-                "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 14, 14, 17, 20, 20, 30],
-                "text-field": "\u00d7",
-                "text-font": ["Noto Sans Regular"],
-                "text-size": ["interpolate", ["linear"], ["zoom"], 14, 9, 17, 12, 20, 16],
-                "text-allow-overlap": true,
-                "text-ignore-placement": true,
-                "text-rotation-alignment": "viewport",
-                "text-padding": 0,
-            },
-            paint: {
-                "text-color": dark ? "#9d9d98" : "#87847c",
-                "text-halo-color": earthColor,
-                "text-halo-width": 0.8,
-            },
-        });
+        const pathX = dark ? "#9d9d98" : "#87847c";
+        layers.splice(layers.indexOf(other) + 1, 0,
+            restrictedMarks(BASEMAP_RESTRICTED_MARKS_LAYER, other.filter, pathX, earthColor));
+        const minor = byId("roads_minor");
+        if (minor) {
+            layers.splice(layers.indexOf(minor) + 1, 0, restrictedMarks(
+                BASEMAP_RESTRICTED_ROAD_MARKS_LAYER,
+                ["all", ["!has", "is_tunnel"], ["!has", "is_bridge"], ["==", "kind", "minor_road"]],
+                dark ? built.edge : pathX, built.fill));
+        }
     }
 
     // The Xs say "keep off" but not why; the name label says it in
@@ -1083,7 +1097,7 @@ function styleBasemapLayers(layers, scheme) {
         labels.layout["text-field"] = ["case",
             ["all",
                 ["match", access, ["private", "no"], true, false],
-                ["match", ["get", "kind"], ["other", "path"], true, false]],
+                ["match", ["get", "kind"], ["other", "path", "minor_road"], true, false]],
             ["format",
                 ["case", ["has", "name"], ["concat", ["get", "name"], " (", note, ")"], note], {}],
             labels.layout["text-field"]];
@@ -16502,6 +16516,7 @@ const BASEMAP_GENERATED_LINE_LAYERS = [
     // Ours too. A symbol layer, but it marks path lines, so a route
     // drawn over a restricted way has to hide its Xs with the line.
     BASEMAP_RESTRICTED_MARKS_LAYER,
+    BASEMAP_RESTRICTED_ROAD_MARKS_LAYER,
 ];
 let basemapStockFilters = new Map();  // layer id -> the flavor's own filter
 

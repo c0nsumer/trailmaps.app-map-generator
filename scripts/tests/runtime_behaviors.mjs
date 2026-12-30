@@ -455,6 +455,17 @@ group("ground", async () => {
       swatchCaps: ["butt", "square", "round"].map((c) => /stroke-linecap="(\w+)"/.exec(svg(c))[1]),
       shore: ((l) => ({ type: l.type, filter: JSON.stringify(l.filter) }))(map.getLayer("water_shore")),
       waterOutline: map.getStyle().layers.find((x) => x.id === "water").paint["fill-outline-color"] ?? null,
+      restricted: ((ls) => {
+        const at = (id) => ls.findIndex((x) => x.id === id);
+        const marks = (id) => ({ overRoads: at(id) > at("roads_minor"), type: ls[at(id)].type,
+          filter: JSON.stringify(ls[at(id)].filter), text: ls[at(id)].layout["text-field"] });
+        return {
+          path: marks("roads_other_restricted"), road: marks("roads_minor_restricted"),
+          note: JSON.stringify(ls[at("roads_labels_minor")].layout["text-field"]),
+          hidesWithRoute: [BASEMAP_RESTRICTED_MARKS_LAYER, BASEMAP_RESTRICTED_ROAD_MARKS_LAYER]
+            .every((id) => BASEMAP_GENERATED_LINE_LAYERS.includes(id)),
+        };
+      })(map.getStyle().layers),
       waterFilter: JSON.stringify(map.getStyle().layers.find((x) => x.id === "water").filter),
       buildings: ((ls) => {
         const i = ls.findIndex((x) => x.id === "buildings");
