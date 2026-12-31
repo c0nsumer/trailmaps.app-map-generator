@@ -26,6 +26,8 @@ from test_boot_smoke import (
     _wait_for_port,
 )
 
+pytestmark = pytest.mark.browser
+
 DRIVER = Path(__file__).with_name("event_runtime.mjs")
 FIXTURE_YAML = Path(__file__).with_name("event_fixture.yaml")
 EXAMPLE_YAML = REPO_ROOT / "configs" / "example" / "example-event.yaml"

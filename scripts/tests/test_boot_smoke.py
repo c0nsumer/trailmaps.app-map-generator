@@ -28,6 +28,8 @@ from unittest import mock
 
 import pytest
 
+pytestmark = pytest.mark.browser
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PLAYWRIGHT = REPO_ROOT / "node_modules" / "playwright-core"
 DRIVER = Path(__file__).with_name("boot_smoke.mjs")
@@ -56,6 +58,17 @@ def _find_chromium():
     return None
 
 
+def _find_browser():
+    """(Playwright browser name, executable) for the browser tests that can
+    run in more than Chromium, or (None, None). WebKit is opt-in through
+    TRAILMAPS_BROWSER=webkit; Playwright finds its own WebKit build."""
+    if os.environ.get("TRAILMAPS_BROWSER", "chromium") == "webkit":
+        cache = os.path.expanduser("~/.cache/ms-playwright")
+        return ("webkit", None) if glob.glob(os.path.join(cache, "webkit-*")) else (None, None)
+    chromium = _find_chromium()
+    return ("chromium", chromium) if chromium else (None, None)
+
+
 def _free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -73,8 +86,9 @@ def _wait_for_port(port, proc, timeout=15):
     return False
 
 
-def _run_build(config_path, out_dir, cache_dir, *flags):
-    """Build a map in this process, without tiles; returns what it printed."""
+def _run_build(config_path, out_dir, cache_dir, *flags, minify=False):
+    """Build a map in this process, without tiles; returns what it printed.
+    ``minify`` builds the scripts as a deploy does."""
     import console
 
     import build
@@ -91,8 +105,8 @@ def _run_build(config_path, out_dir, cache_dir, *flags):
         with mock.patch.dict(os.environ, dead_proxy), contextlib.redirect_stdout(printed):
             build.main([
                 str(config_path), "--output-dir", out_dir, "--cache-dir", cache_dir,
-                "--no-basemap", "--no-terrain", "--no-minify", "--no-precompress",
-                *flags,
+                "--no-basemap", "--no-terrain", "--no-precompress",
+                *(() if minify else ("--no-minify",)), *flags,
             ])
     finally:
         console.set_verbosity()

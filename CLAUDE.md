@@ -40,6 +40,12 @@ ruff check scripts/ tools/ map_generator/
 # skip without the tooling.
 corepack pnpm lint
 
+# Quick run without the browser tests (about 25 s). Not enough for a
+# commit; the browser tests are the only ones that run the built page,
+# the service worker (test_offline_update.py) and a minified build with
+# real tiles (test_production_boot.py).
+python -m pytest scripts/tests/ -q -m "not browser"
+
 # Single test file / single test
 python -m pytest scripts/tests/test_validate_config.py -q
 python -m pytest scripts/tests/test_build_smoke.py -k <pattern> -q
@@ -56,7 +62,7 @@ Cached remote data never expires: rebuilds are offline and reproducible until yo
 - **`templates/`** is the entire runtime web app, shipped with every map: `app.js` (~14k lines, MapLibre GL JS application), `index.html`, `style.css` (light + dark via `[data-color-scheme]`), `sw.js`. `template_inject.py` substitutes config-derived values at build time. There is no JS build step; `app.js` is plain JS, minified only at build time. Because nothing compiles it, a runtime `ReferenceError` ships silently - always run the template lint (`corepack pnpm lint`) after editing template JS, and verify non-trivial changes in a real browser.
 - **`map_generator/`** is a thin facade so `python -m map_generator build …` forwards to `scripts/build.py`. Both entry points are interchangeable.
 - **`configs/`** is gitignored except `example/` and `reference/`. `configs/reference/reference.yaml` is the annotated schema; `reference-minimal.yaml` is the skeleton to copy. `validate_config.py` (`KNOWN_KEYS`) is the schema's source of truth.
-- **`tools/`** are maintainer helpers: `build_and_deploy.sh` (validate → build → rsync), `clean_config.py` (re-align a production YAML against the reference template, with a parse-equality gate), `list_relations.py` (cache-only diagnostic of which OSM relations a map uses), `update_webfont_coverage.py` (regenerates the committed webfont coverage sidecars).
+- **`tools/`** are maintainer helpers: `build_and_deploy.sh` (validate → build → rsync), `clean_config.py` (re-align a production YAML against the reference template, with a parse-equality gate), `list_relations.py` (cache-only diagnostic of which OSM relations a map uses), `update_webfont_coverage.py` (regenerates the committed webfont coverage sidecars). `snap.mjs` (contact sheet of built maps in light and dark, phone size, real tiles; `--plugin <file.js>` swaps in a candidate lanes build; exit 1 on a page error, so it doubles as a boot check of real maps before a deploy).
 - Caching: Overpass responses in `cache/` keyed by query hash; `cache_signatures.py` decides when basemap/terrain need re-extraction. `--output-dir` / `--cache-dir` redirect both away from the repo.
 
 ## Hard constraints

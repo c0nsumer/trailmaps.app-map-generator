@@ -27,6 +27,8 @@ from test_boot_smoke import (
     _wait_for_port,
 )
 
+pytestmark = pytest.mark.browser
+
 DRIVER = Path(__file__).with_name("runtime_behaviors.mjs")
 
 

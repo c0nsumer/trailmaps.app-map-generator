@@ -459,6 +459,28 @@ switch, the off-screen arrow's flight, Search in a very short
 window, and the toast's close button. It skips under the same
 conditions, and adds about half a minute to the test run.
 
+Two more run the map as a deploy ships it. `scripts/tests/test_offline_update.py`
+is the only test that runs the service worker. It walks a first visit, a
+visit with no network through a link carrying `?utm_source=`, an update
+that applies by itself, an update taken from the toast's Reload, and a
+Reload tapped before the new build has downloaded. It takes about 45
+seconds. `scripts/tests/test_production_boot.py` boots a minified build
+with real basemap and terrain archives in light and in dark. It fails on a
+failed request, a content security policy refusal, or a map that did not
+draw. It needs the archives a full build of the example leaves in
+`build/example`, and skips without them.
+
+Both run in Chromium by default. `TRAILMAPS_BROWSER=webkit` runs them in
+Playwright's WebKit, the closest thing to Safari on Linux. Install it once
+with `node node_modules/playwright-core/cli.js install webkit`, then
+`sudo node node_modules/playwright-core/cli.js install-deps webkit` for
+its system libraries.
+
+The browser tests are most of the suite's run time. They carry the
+`browser` marker, so `python -m pytest scripts/tests/ -q -m "not browser"`
+is the quick run for a change that cannot reach the built page. Run the
+whole suite before committing.
+
 ## Validate a config without building
 
 ```bash

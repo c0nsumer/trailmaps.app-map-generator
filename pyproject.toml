@@ -23,3 +23,7 @@ Documentation = "https://github.com/c0nsumer/trailmaps.app-map-generator/tree/ma
 # The engine modules live in scripts/ and the maintainer helpers in tools/;
 # neither is a package, so the tests import them by bare module name.
 pythonpath = ["scripts", "tools"]
+# The browser tests build maps and drive a headless browser, which is
+# most of the suite's run time. `-m "not browser"` is the quick run for
+# an edit that cannot reach the built page; a commit still needs them all.
+markers = ["browser: builds a map and drives it in a headless browser"]
