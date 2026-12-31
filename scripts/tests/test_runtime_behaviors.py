@@ -249,6 +249,12 @@ def test_private_paths_roads_and_streets_carry_xs(seen):
         assert marks["type"] == "symbol" and marks["text"] == "\u00d7", shown
         assert access in marks["filter"], shown
     assert '["==","kind","minor_road"]' in r["road"]["filter"], shown
+    # Bridge and tunnel stretches carry them too: neither layer may
+    # exclude a level, and the path layer still names its kinds.
+    assert '["in","kind","other","path"]' in r["path"]["filter"], shown
+    for marks in (r["path"], r["road"]):
+        assert "is_bridge" not in marks["filter"], shown
+        assert "is_tunnel" not in marks["filter"], shown
     # The name label says why, for all of them, and a route drawn over
     # the way hides the Xs with the line.
     assert '["other","path","minor_road"]' in r["note"], shown

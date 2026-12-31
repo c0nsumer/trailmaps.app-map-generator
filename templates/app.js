@@ -1049,6 +1049,14 @@ function styleBasemapLayers(layers, scheme) {
     // Their halo is the road's fill and not the ground, which would show
     // as a tan smudge on a white road, and on dusk's grey road the X
     // takes the road's dark edge, as the path's grey X is lost on it.
+    //
+    // Bridge and tunnel stretches carry the Xs too: the flavor draws
+    // them in layers of their own, and a private way whose Xs stopped
+    // at a bridge read as open across it. One layer per kind covers all
+    // three levels, since the promote lifts every basemap symbol above
+    // the road fills anyway.
+    const anyLevel = (filter) => filter.filter((c) =>
+        !(Array.isArray(c) && c[0] === "!has" && ["is_tunnel", "is_bridge"].includes(c[1])));
     const restrictedMarks = (id, filter, color, halo) => ({
         id,
         type: "symbol",
@@ -1071,12 +1079,12 @@ function styleBasemapLayers(layers, scheme) {
     if (other) {
         const pathX = dark ? "#9d9d98" : "#87847c";
         layers.splice(layers.indexOf(other) + 1, 0,
-            restrictedMarks(BASEMAP_RESTRICTED_MARKS_LAYER, other.filter, pathX, earthColor));
+            restrictedMarks(BASEMAP_RESTRICTED_MARKS_LAYER, anyLevel(other.filter), pathX, earthColor));
         const minor = byId("roads_minor");
         if (minor) {
             layers.splice(layers.indexOf(minor) + 1, 0, restrictedMarks(
                 BASEMAP_RESTRICTED_ROAD_MARKS_LAYER,
-                ["all", ["!has", "is_tunnel"], ["!has", "is_bridge"], ["==", "kind", "minor_road"]],
+                ["==", "kind", "minor_road"],
                 dark ? built.edge : pathX, built.fill));
         }
     }
