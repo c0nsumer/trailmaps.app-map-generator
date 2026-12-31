@@ -70,8 +70,14 @@ async function boot(scheme) {
     });
   }, scheme);
   const page = await context.newPage();
+  let shooting = false;
   page.on("pageerror", (e) => seen.pageErrors.push(String(e && e.message ? e.message : e)));
-  page.on("console", (m) => { if (m.type() === "error") seen.consoleErrors.push(m.text()); });
+  // Safari does not know the viewport's interactive-widget key and says
+  // so on every load; the key is for Chrome's on-screen keyboard.
+  page.on("console", (m) => {
+    if (m.type() !== "error" || shooting || /interactive-widget/.test(m.text())) return;
+    seen.consoleErrors.push(m.text());
+  });
   page.on("response", (r) => { if (r.status() >= 400) seen.badResponses.push(`${r.status()} ${r.url()}`); });
   // MapLibre cancels tile reads it no longer needs; that is not a failure.
   page.on("requestfailed", (r) => {
@@ -118,7 +124,12 @@ async function boot(scheme) {
   }).catch((e) => ({ evaluateFailed: String(e) }));
 
   const blank = await context.newPage();
-  const pixels = await readPixels(blank, await page.screenshot());
+  // Playwright adds a style element of its own for the screenshot;
+  // WebKit holds it to the page's policy and reports it as the page's.
+  shooting = true;
+  const shot = await page.screenshot();
+  shooting = false;
+  const pixels = await readPixels(blank, shot);
   await context.close();
   return { ...seen, ...state, pixels };
 }
