@@ -1,0 +1,31 @@
+# The checks a fresh clone can run: no map data cache, no tile tools, no
+# browser. The tests that need those skip here, so this does not replace
+# the full run on a development machine; it catches what only shows on a
+# machine that has never built a map.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt pytest ruff
+      - run: ruff check scripts/ tools/ map_generator/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable && corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm lint
+      - run: python -m pytest scripts/tests/ -q -m "not browser"
