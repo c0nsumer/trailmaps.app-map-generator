@@ -16785,8 +16785,9 @@ if ("serviceWorker" in navigator) {
     // The toast's Reload. The worker swaps only if its cache still
     // holds the core (it checks again, see skipWaitingIfReady in
     // sw.js), so a tap can never trade a working map for a broken one.
+    const SW_RELOAD_SETTLE_MS = 3000;
     async function applySwUpdateNow(reg) {
-        const sw = reg.waiting;
+        let sw = reg.waiting;
         if (!sw) {
             // registration.waiting cleared between toast-show and
             // click: another tab applied it. Reloading picks up the
@@ -16794,10 +16795,20 @@ if ("serviceWorker" in navigator) {
             reloadForUpdate();
             return;
         }
-        // The reload follows activation, which waits for the old worker's
-        // in-flight requests, so it can come minutes after the tap. The
-        // bar says the tap was heard; it goes when the page does.
+        // The reload follows activation, which can come minutes after the
+        // tap if the browser holds the new worker back. The bar says the
+        // tap was heard; it goes when the page does.
         if (window.__showMapUpdating) window.__showMapUpdating();
+        // A tap can land while the map is still loading tiles; give it a
+        // moment to go quiet first (see mapSettledForSwap). The rider
+        // asked, so the swap goes ahead after the limit either way.
+        await mapSettledForSwap(SW_RELOAD_SETTLE_MS);
+        // The slot can change during the wait; take what is there now.
+        sw = reg.waiting;
+        if (!sw) {
+            reloadForUpdate();
+            return;
+        }
         // One-shot, so a later controllerchange can't reload again.
         let reloaded = false;
         const onControllerChange = () => {
@@ -16893,42 +16904,47 @@ if ("serviceWorker" in navigator) {
         }
     }
 
-    // The silent path: show the "Updating map" bar, poll the waiting
-    // worker until its core files are verified cached, then swap and
-    // reload. Hands off to the toast if the grace window expires
-    // first (slow connection) so the rider is never left stale with
-    // no indication at all.
-    // Resolves once the map has drawn what it was loading, or after
-    // SW_SWAP_SETTLE_MAX_MS. The silent swap waits on this: a takeover
-    // asked for while the map is still reading tiles through the old
-    // worker can leave Chromium holding the new worker back for minutes,
-    // and a refresh in that state hangs too. Measured headless, 7 of 60
-    // returning-visit updates stalled without the wait and 0 of 60 with
-    // it, for about 0.1 s. The cap keeps one slow tile, or a rider who
-    // never stops panning, from blocking the update.
-    const SW_SWAP_SETTLE_MAX_MS = 20000;
-    function mapSettledForSwap() {
+    // Whether the page has gone quiet: the document has loaded and the
+    // map has drawn what it was loading. Waits up to maxMs for that.
+    //
+    // A takeover must not be asked for on a busy page. To apply it,
+    // Chromium stops the old worker; if one of the page's requests
+    // reaches that worker in the few milliseconds of the stop, Chromium
+    // restarts it instead, the takeover is left pending for about five
+    // minutes, and a refresh in that time hangs as well. Its own trace
+    // shows this (StopWorker with "Restart": true, then no activation).
+    // Measured headless, a returning visit that asked at once stalled in
+    // about 1 update in 10; asking on a quiet page, 0 in 140, for about
+    // 0.1 s. WebKit did not stall either way.
+    function mapSettledForSwap(maxMs) {
         const settled = () => {
             try {
-                return map.loaded() && map.areTilesLoaded();
+                return document.readyState === "complete" &&
+                    map.loaded() && map.areTilesLoaded();
             } catch (_) {
                 // No map yet. Boot may still be under way; if it failed,
-                // the cap ends the wait.
+                // the limit ends the wait.
                 return false;
             }
         };
         return new Promise((resolve) => {
-            if (settled()) return resolve();
+            if (settled()) return resolve(true);
             const started = Date.now();
             const timer = setInterval(() => {
-                if (settled() || Date.now() - started > SW_SWAP_SETTLE_MAX_MS) {
+                const ok = settled();
+                if (ok || Date.now() - started > maxMs) {
                     clearInterval(timer);
-                    resolve();
+                    resolve(ok);
                 }
             }, 200);
         });
     }
 
+    // The silent path: show the "Updating map" bar, poll the waiting
+    // worker until its core files are verified cached, then swap and
+    // reload. Hands off to the toast if the grace window expires
+    // first (slow connection) so the rider is never left stale with
+    // no indication at all.
     async function trySilentSwap(reg) {
         // One attempt per page load. A second updatefound during the
         // window is still covered: the poll below reads reg.waiting
@@ -16948,7 +16964,11 @@ if ("serviceWorker" in navigator) {
                     return;
                 }
                 if (await querySwCoreStatus(sw)) {
-                    await mapSettledForSwap();
+                    // Never swap silently on a busy page (see
+                    // mapSettledForSwap). If it stays busy to the end
+                    // of the window, the toast offers the update.
+                    const left = SW_SILENT_SWAP_WINDOW_MS - (Date.now() - _pageLoadedAt);
+                    if (!(await mapSettledForSwap(left))) break;
                     // The slot can change during the wait (another tab
                     // applied it, or a newer build arrived): look again.
                     if (reg.waiting !== sw) continue;
