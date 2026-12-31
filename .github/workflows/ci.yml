@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-      - run: pip install -r requirements.txt pytest ruff
+      - run: pip install -r requirements.txt pytest ruff==0.16.0
       - run: ruff check scripts/ tools/ map_generator/
       - uses: actions/setup-node@v4
         with:

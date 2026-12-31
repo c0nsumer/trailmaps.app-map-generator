@@ -33,6 +33,12 @@ ignore = [
     "B905",
 ]
 
+[lint.isort]
+# scripts/build.py is imported as `build`. Ruff sorts it as first-party
+# only where a build/ output directory happens to exist, so a checkout
+# that has built a map and a fresh clone disagreed about import order.
+known-first-party = ["build"]
+
 [lint.per-file-ignores]
 # build.py intentionally runs `sys.path.insert(0, SCRIPTS_DIR)` before its
 # sibling-module imports so both `python scripts/build.py` and
