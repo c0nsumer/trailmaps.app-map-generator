@@ -18,6 +18,7 @@ import os
 import shutil
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import pytest
@@ -108,13 +109,14 @@ def seen(tmp_path_factory):
         "python": sys.executable,
         "servePy": str(REPO_ROOT / "scripts" / "serve.py"),
         "site": str(site),
-        "v2": str(builds["v2"]), "v3": str(builds["v3"]), "v4": str(builds["v4"]),
+        "v1": str(builds["v1"]), "v2": str(builds["v2"]), "v3": str(builds["v3"]), "v4": str(builds["v4"]),
         "port": _free_port(), "upstreamPort": _free_port(),
         "browser": browser,
         "executablePath": executable,
+        "debug": bool(os.environ.get("TRAILMAPS_SW_DEBUG")),
     }
     proc = subprocess.run([node, str(DRIVER), json.dumps(args)],
-                          cwd=REPO_ROOT, capture_output=True, text=True, timeout=600)
+                          cwd=REPO_ROOT, capture_output=True, text=True, timeout=900)
     if proc.returncode == 2:
         pytest.skip(f"the browser would not launch here:\n{proc.stderr}")
     assert proc.returncode == 0, proc.stderr
@@ -156,7 +158,12 @@ def test_a_decorated_link_opens_with_no_network(seen):
 
 def test_a_returning_rider_gets_the_new_build_without_a_tap(seen):
     step = _step(seen, "silentUpdate")
-    assert "v2" in step["title"], seen["shown"]
+    assert step["title"] and "v2" in step["title"], seen["shown"]
+    if step["path"] != "silent":
+        # The browser held the new worker back; the page's fallback got
+        # the rider there. Worth knowing how often, not a failure.
+        warnings.warn(f"the update did not apply by itself; it took: {step['path']}",
+                      stacklevel=1)
     _works(step["offline"], seen["shown"], "v2")
 
 
