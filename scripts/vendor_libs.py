@@ -76,7 +76,12 @@ VENDOR_LIBS = {
     # which stretches show a direction arrow and which way it points,
     # and the plugin draws them on the lanes. An older build has no
     # such method, and the lanes fail to load.
-    "maplibre-gl-lanes.js": "https://unpkg.com/maplibre-gl-lanes@1.10.0/dist/maplibre-gl-lanes.js",
+    #
+    # 1.11.0 stacks crossing routes in one order per map, the same at
+    # every zoom. No app.js option goes with it; it is pinned for the
+    # look: an older build picks the order again at each zoom, so two
+    # routes can swap which one is on top as the map zooms.
+    "maplibre-gl-lanes.js": "https://unpkg.com/maplibre-gl-lanes@1.11.0/dist/maplibre-gl-lanes.js",
 }
 
 # SHA-256 of each file above, checked after a download and on every cache
@@ -94,7 +99,7 @@ VENDOR_SHA256 = {
     "basemaps.js": "551864f01da1bfe3005e99987197f22f56d0c35f9a10fa1727a889e2434af16d",
     "maplibre-contour.js": "055e45d0a76aaeaaf5a96765b8ce524abba3272456be75e715081e235ebd1262",
     "uqr.mjs": "7f0e61c2f13bb3724edee7bfb876e13c54ac9ee4fcfa283c9fa93cfb1241c325",
-    "maplibre-gl-lanes.js": "91733ba1204aad6be4123817d7c429368daed22ce087b08c2d01a36eb0d3d0da",
+    "maplibre-gl-lanes.js": "040f8de6b8de166dbd6cbe2efbe0e718e7f40a7b577e4fcf773ee1aac2043954",
 }
 
 # Local fixes to a file above, as (old, new) text pairs, applied to the
