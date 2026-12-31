@@ -16898,6 +16898,37 @@ if ("serviceWorker" in navigator) {
     // reload. Hands off to the toast if the grace window expires
     // first (slow connection) so the rider is never left stale with
     // no indication at all.
+    // Resolves once the map has drawn what it was loading, or after
+    // SW_SWAP_SETTLE_MAX_MS. The silent swap waits on this: a takeover
+    // asked for while the map is still reading tiles through the old
+    // worker can leave Chromium holding the new worker back for minutes,
+    // and a refresh in that state hangs too. Measured headless, 7 of 60
+    // returning-visit updates stalled without the wait and 0 of 60 with
+    // it, for about 0.1 s. The cap keeps one slow tile, or a rider who
+    // never stops panning, from blocking the update.
+    const SW_SWAP_SETTLE_MAX_MS = 20000;
+    function mapSettledForSwap() {
+        const settled = () => {
+            try {
+                return map.loaded() && map.areTilesLoaded();
+            } catch (_) {
+                // No map yet. Boot may still be under way; if it failed,
+                // the cap ends the wait.
+                return false;
+            }
+        };
+        return new Promise((resolve) => {
+            if (settled()) return resolve();
+            const started = Date.now();
+            const timer = setInterval(() => {
+                if (settled() || Date.now() - started > SW_SWAP_SETTLE_MAX_MS) {
+                    clearInterval(timer);
+                    resolve();
+                }
+            }, 200);
+        });
+    }
+
     async function trySilentSwap(reg) {
         // One attempt per page load. A second updatefound during the
         // window is still covered: the poll below reads reg.waiting
@@ -16917,6 +16948,10 @@ if ("serviceWorker" in navigator) {
                     return;
                 }
                 if (await querySwCoreStatus(sw)) {
+                    await mapSettledForSwap();
+                    // The slot can change during the wait (another tab
+                    // applied it, or a newer build arrived): look again.
+                    if (reg.waiting !== sw) continue;
                     // Flag BEFORE the reload so the next load (and
                     // only it) shows the confirmation toast. Best
                     // effort: private mode just skips the toast.
