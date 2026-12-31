@@ -14,7 +14,7 @@
 // Exit 2 means the browser could not launch.
 
 import { spawn } from "node:child_process";
-import { cpSync } from "node:fs";
+import { cpSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { connect } from "node:net";
 import * as playwright from "playwright-core";
@@ -230,15 +230,75 @@ try {
   async function soakRound(i) {
     const dirs = [cfg.v2, cfg.v3, cfg.v4, cfg.v1];
     const labels = ["v2", "v3", "v4", "v1"];
+    if (cfg.soakReload) {
+      // The toast's Reload, tapped while the map is loading new tiles.
+      await setSkew(0);
+      await page.goto(url, { waitUntil: "load" });
+      await booted();
+      await setSkew(120000);
+      deploy(dirs[i % 4]);
+      await checkForUpdate();
+      await until("the update toast", () => {
+        const el = document.getElementById("map-toast");
+        return el && el.classList.contains("visible") && el.innerText.includes("Updated map available");
+      }, null, 60000);
+      const t = Date.now();
+      await tryEval(() => {
+        const c = map.getCenter();
+        map.jumpTo({ center: [c.lng + (Math.random() - 0.5) * 0.06, c.lat + (Math.random() - 0.5) * 0.06],
+          zoom: 11 + Math.random() * 4 });
+        [...document.querySelectorAll(".map-toast-action")].find((b) => b.innerText.includes("Reload")).click();
+      });
+      const title = await titleHas(labels[i % 4], 25000).catch(() => null);
+      out.soak.runs++;
+      if (!title) { out.soak.stalls++; out.soak.stallAt.push(i); return "stalled"; }
+      out.soak.ms.push(Date.now() - t);
+      await precached();
+      return "ok";
+    }
     {
       deploy(dirs[i % 4]);
       const t = Date.now();
+      if (cfg.trace) {
+        await browser.startTracing(page, {
+          categories: ["ServiceWorker"],
+        });
+      }
       await page.goto(url, { waitUntil: "load" });
       let title = await titleHas(labels[i % 4], 25000).catch(() => null);
+      if (cfg.trace) {
+        const buf = await browser.stopTracing();
+        if (!title) {
+          writeFileSync(cfg.trace, buf);
+          out.soak.traced = i;
+          out.soak.diagnose = await globalThis.__diagnose();
+          return "traced a stall";
+        }
+        if (i === 0) writeFileSync(`${cfg.trace}.good`, buf);
+      }
       out.soak.runs++;
       if (!title) {
         out.soak.stalls++;
         out.soak.stallAt.push(i);
+        if (cfg.watch) {
+          // Left alone, with nothing sent to either worker: how long
+          // until the browser applies the update by itself?
+          const t1 = Date.now();
+          let applied = null;
+          while (Date.now() - t1 < cfg.watch * 1000) {
+            const st = await tryEval(async () => {
+              const reg = await navigator.serviceWorker.getRegistration();
+              return { waiting: !!(reg && reg.waiting), title: document.title };
+            });
+            if (st && !st.waiting) { applied = { s: Math.round((Date.now() - t1) / 1000), title: st.title }; break; }
+            await new Promise((r) => setTimeout(r, 1000));
+          }
+          (out.soak.watched ||= []).push(applied || "not applied");
+          const t2 = Date.now();
+          const ok = await page.reload({ waitUntil: "load", timeout: 120000 }).then(() => true, () => false);
+          (out.soak.refreshMs ||= []).push(ok ? Date.now() - t2 : "hung");
+          if (out.soak.watched.length >= 3) return "watched enough";
+        }
         // What the rider can do next: refresh, then leave and come back.
         const refreshed = await page.reload({ waitUntil: "load", timeout: 30000 })
           .then(() => true, () => false);
@@ -310,6 +370,12 @@ try {
       el.innerText.includes("Updated map available") && el.innerText.trim();
   }, null, 60000);
   out.steps.toastUpdate = { toast: offered, titleBefore: await tryEval(() => document.title) };
+  // Tapped while the map is loading tiles for a new view: the page
+  // waits for it to go quiet before it asks for the takeover.
+  await tryEval(() => {
+    const c = map.getCenter();
+    map.jumpTo({ center: [c.lng + 0.02, c.lat + 0.02], zoom: 13 });
+  });
   await page.locator(".map-toast-action", { hasText: "Reload" }).click();
   out.steps.toastUpdate.title = await titleHas("v3", 60000);
   await precached();
