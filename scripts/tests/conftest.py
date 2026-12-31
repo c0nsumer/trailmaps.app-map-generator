@@ -4,7 +4,19 @@ import copy
 import json
 import re
 
+import console
+import pytest
 from template_inject import inject_config_into_template
+
+
+@pytest.fixture(autouse=True)
+def _default_verbosity():
+    """Verbosity is one global, and a test that runs build.main(--quiet)
+    leaves it quiet. A later test that reads printed output then passed
+    or failed by which tests ran before it: two did on a clone with no
+    map cache, where the builds that happened to reset it are skipped."""
+    yield
+    console.set_verbosity()
 
 EMPTY_TRAILS = {"metadata": {"routes": {}}, "features": []}
 
